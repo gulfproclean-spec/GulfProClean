@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import { sendContactNotificationEmail } from '../_lib/email.js';
+import { sendContactNotificationEmail, sendContactAutoReplyEmail } from '../_lib/email.js';
 import { checkRateLimit, clientIp } from '../_lib/rate-limit.js';
 
 function json(obj, status = 200) {
@@ -44,12 +44,62 @@ export async function onRequestPost({ env, request }) {
     returning id, created_at
   `;
 
-  await sendContactNotificationEmail(env, {
-    name: name.trim(), email: email.trim(),
-    phone: typeof phone === 'string' && phone.trim() ? phone.trim() : null,
-    message: message.trim(),
-    page: typeof page === 'string' ? page.trim() : null,
-  });
+  const id = rows[0].id;
+  const cleanEmail = email.trim();
+  const cleanName = name.trim();
 
-  return json({ ok: true, id: rows[0].id }, 201);
+  // At most one thank-you per address per 24 hours, so a script can't use
+  // the form to flood someone else's inbox from our sender. Only a reply
+  // that actually went out counts, so a failed one is retried next time.
+  let alreadyReplied = false;
+  try {
+    const recent = await sql`
+      select 1 from contact_messages
+      where lower(email) = lower(${cleanEmail})
+        and id <> ${id}
+        and auto_reply_status = 'sent'
+        and created_at > now() - interval '24 hours'
+      limit 1
+    `;
+    alreadyReplied = recent.length > 0;
+  } catch {
+    // Fails before migrations/037 adds auto_reply_status. Fall through and
+    // send; the IP rate limit above still applies.
+  }
+
+  const autoReply = alreadyReplied
+    ? Promise.resolve({ status: 'skipped', error: 'already sent to this address in the last 24 hours' })
+    : sendContactAutoReplyEmail(env, { name: cleanName, email: cleanEmail });
+
+  const [, replyOutcome] = await Promise.allSettled([
+    sendContactNotificationEmail(env, {
+      name: cleanName, email: cleanEmail,
+      phone: typeof phone === 'string' && phone.trim() ? phone.trim() : null,
+      message: message.trim(),
+      page: typeof page === 'string' ? page.trim() : null,
+    }),
+    autoReply,
+  ]);
+
+  const result = replyOutcome.status === 'fulfilled' && replyOutcome.value
+    ? replyOutcome.value
+    : { status: 'failed', error: 'unexpected error' };
+
+  // Record the outcome on the row. Best-effort: before
+  // migrations/037_contact_auto_reply_status.sql is run these columns don't
+  // exist, and the submission must still succeed.
+  try {
+    await sql`
+      update contact_messages set
+        auto_reply_status = ${result.status},
+        auto_reply_error = ${result.error || null},
+        auto_reply_message_id = ${result.messageId || null},
+        auto_reply_at = now()
+      where id = ${id}
+    `;
+  } catch {
+    // ignore - see above
+  }
+
+  return json({ ok: true, id }, 201);
 }
