@@ -23,6 +23,38 @@
     { id: 'nextdoor',  name: 'Nextdoor',  blurb: 'Neighbor reviews', url: 'https://nextdoor.com/page/gulf-proclean-fort-walton-beach-fl/', icon: 'M12 2.5 1.5 11.2h2.9V21h6v-6.2h3.2V21h6v-9.8h2.9z' }
   ];
 
+  // Each platform's own colors and mark, so visitors recognize it at a glance.
+  // bg: badge background. round: circle instead of rounded square.
+  // svg(path): the inside of the badge, built only from the constant paths above.
+  var IG_GRADIENT = 'radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285aeb 90%)';
+  function glyph(d, fill, size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" focusable="false"><path fill="' + fill + '" d="' + esc(d) + '"/></svg>';
+  }
+  var BADGES = {
+    facebook:  { bg: '#ffffff', round: true, border: false, svg: function (d) { return glyph(d, '#1877F2', 34); } },
+    instagram: { bg: IG_GRADIENT, svg: function (d) { return glyph(d, '#ffffff', 19); } },
+    tiktok:    { bg: '#000000', svg: function (d) {
+      return '<svg width="19" height="19" viewBox="0 0 24 24" focusable="false">' +
+        '<path fill="#25F4EE" transform="translate(-0.9 -0.7)" d="' + esc(d) + '"/>' +
+        '<path fill="#FE2C55" transform="translate(0.9 0.7)" d="' + esc(d) + '"/>' +
+        '<path fill="#ffffff" d="' + esc(d) + '"/></svg>'; } },
+    youtube:   { bg: '#ffffff', border: true, svg: function (d) { return glyph(d, '#FF0000', 26); } },
+    google:    { bg: '#ffffff', round: true, border: true, svg: function () {
+      return '<svg width="20" height="20" viewBox="0 0 48 48" focusable="false">' +
+        '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>' +
+        '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>' +
+        '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>' +
+        '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>'; } },
+    yelp:      { bg: '#D32323', svg: function (d) { return glyph(d, '#ffffff', 19); } },
+    nextdoor:  { bg: '#8ED500', svg: function (d) { return glyph(d, '#ffffff', 20); } }
+  };
+  function badgeHtml(p) {
+    var b = BADGES[p.id] || { bg: NAVY, svg: function (d) { return glyph(d, CREAM, 17); } };
+    var style = 'background:' + b.bg + ';border-radius:' + (b.round ? '50%' : '9px') + ';' +
+      (b.border ? 'box-shadow:inset 0 0 0 1px #e3ded4;' : '');
+    return '<span class="gpc-social-icon" aria-hidden="true" style="' + style + '">' + b.svg(p.icon) + '</span>';
+  }
+
   // Opens Google's "write a review" box for the business profile.
   var GOOGLE_REVIEW_URL = 'https://g.page/r/CcS69nb8JRiqEBM/review';
 
@@ -53,7 +85,7 @@
       '.gpc-social a.gpc-social-link{box-sizing:border-box;height:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 11px;border:1px solid ' + RULE + ';border-radius:8px;background:' + CREAM + ';color:' + NAVY + ';text-decoration:none;transition:border-color .15s,background .15s,transform .15s;}' +
       '.gpc-social a.gpc-social-link:hover{border-color:' + GOLD_DARK + ';background:#fff;transform:translateY(-1px);}' +
       '.gpc-social a.gpc-social-link:focus-visible,.gpc-social a.gpc-social-review:focus-visible{outline:3px solid ' + GOLD_DARK + ';outline-offset:2px;}' +
-      '.gpc-social .gpc-social-icon{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:' + NAVY + ';display:inline-flex;align-items:center;justify-content:center;}' +
+      '.gpc-social .gpc-social-icon{flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:' + NAVY + ';display:inline-flex;align-items:center;justify-content:center;overflow:hidden;}' +
       '.gpc-social .gpc-social-name{display:block;font-weight:600;font-size:14px;line-height:1.2;}' +
       '.gpc-social .gpc-social-blurb{display:block;font-size:12px;line-height:1.3;color:#7a746a;margin-top:2px;}' +
       '.gpc-social a.gpc-social-review{display:inline-block;margin-top:14px;font-size:13px;font-weight:600;color:' + GOLD_DARK + ';}' +
@@ -74,7 +106,7 @@
       if (!url) return '';
       return '<li><a class="gpc-social-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" ' +
         'data-gpc-social="' + esc(p.id) + '" aria-label="Gulf ProClean on ' + esc(p.name) + ' (opens in a new tab)">' +
-        '<span class="gpc-social-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="' + CREAM + '" focusable="false"><path d="' + esc(p.icon) + '"/></svg></span>' +
+        badgeHtml(p) +
         '<span><span class="gpc-social-name">' + esc(p.name) + '</span><span class="gpc-social-blurb">' + esc(p.blurb) + '</span></span>' +
         '</a></li>';
     }).join('');
