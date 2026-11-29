@@ -374,7 +374,8 @@ volume.
 ## Contact form auto-reply (Resend, Brevo backup)
 
 Every Contact Us submission also sends the visitor a short thank-you. It says
-the message was received, gives the phone number and website, and never
+the message was received and will be answered by the next business day,
+gives the website, and never
 repeats what they typed, because the form has no login and anyone can enter
 any address. At most one thank-you goes to a given address in 24 hours, on
 top of the form's per-IP rate limit.

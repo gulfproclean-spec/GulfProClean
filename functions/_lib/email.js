@@ -362,8 +362,7 @@ export async function sendContactAutoReplyEmail(env, { name, email }, log = {}) 
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#153238;line-height:1.5">
       <p>${greeting}</p>
-      <p>Thanks for reaching out to Gulf ProClean. We got your message, and someone from our team will get back to you soon.</p>
-      <p>If it's urgent, call or text us at <a href="tel:+18506775077" style="color:#153238">(850) 677-5077</a>.</p>
+      <p>Thanks for reaching out to Gulf ProClean. We got your message, and someone from our team will get back to you by the next business day.</p>
       <p>You can also see our services and get an instant quote at <a href="https://www.gulfproclean.com" style="color:#153238">www.gulfproclean.com</a>.</p>
       <p style="margin-top:24px">Gulf ProClean<br>Residential &amp; commercial cleaning, Pensacola to Panama City</p>
       <p style="color:#7a746a;font-size:12px;margin-top:24px">You're receiving this because this address was entered on the contact form at gulfproclean.com. If that wasn't you, you can ignore this email.</p>
@@ -372,9 +371,8 @@ export async function sendContactAutoReplyEmail(env, { name, email }, log = {}) 
   const text = [
     textGreeting,
     '',
-    'Thanks for reaching out to Gulf ProClean. We got your message, and someone from our team will get back to you soon.',
+    'Thanks for reaching out to Gulf ProClean. We got your message, and someone from our team will get back to you by the next business day.',
     '',
-    "If it's urgent, call or text us at (850) 677-5077.",
     'You can also see our services and get an instant quote at www.gulfproclean.com.',
     '',
     'Gulf ProClean',
