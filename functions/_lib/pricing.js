@@ -39,7 +39,6 @@ const RESIDENTIAL_ADDON_CATALOG = {
   "Heavy sand removal": 55, "Patio / balcony": 47, "Garage sweep": 62,
 };
 
-const COMMERCIAL_TYPE_ADJ = { "Standard office": 0, "Retail / high traffic": 0.10, "Medical": 0.25, "Restaurant": 0.30 };
 const COMMERCIAL_FREQ_ADJ = { "1 visit weekly": 0, "2 visits weekly": 0, "3 visits weekly": 0, "4 visits weekly": 0, "5 visits weekly": 0, "6 visits weekly": 0, "7 visits weekly": 0 };
 const COMMERCIAL_OCCUPANCY_ADJ = { "Light": 0, "Moderate": 0.05, "Heavy": 0.10, "Very heavy": 0.175 };
 const COMMERCIAL_RESTROOM_BAND_COUNT = { "1–2": 2, "3–5": 4, "6–10": 8, "11+": 12 };
@@ -209,6 +208,9 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     };
 
     const visitsPerWeek = parseInt(frequency, 10) || 1;
+    // The per-visit rate depends on visits per week; a one-time visit is
+    // priced as weekly. Must match the calculator's facilityInput exactly.
+    modelInput.visitsPerWeek = booking === 'One-time' ? 1 : visitsPerWeek;
     visitsCount = booking === 'One-time' ? 1 : visitsPerWeek * monthsVal * 4;
     scopeVal = { sqft, restrooms, areas };
   } else {
@@ -268,6 +270,8 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
 
   return {
     tier, visitsCount, perVisit, standardPrice, addonsTotalAmount,
+    // Commercial intro offer: the regular price it is measured against.
+    regularPrice: est.regularPrice, introApplied: est.introApplied, introEndsOn: est.introEndsOn,
     // Kept for callers that persist after_frequency_price; it has always
     // stored the One-Time/Standard Service Price, which is now est.price.
     afterFrequency: standardPrice,

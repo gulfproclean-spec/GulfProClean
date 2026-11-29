@@ -265,6 +265,13 @@ function billingPlanLabel() {
 // Auto-filled entirely from what was already captured at the estimate step
 // (draft) plus the account email and the day/time picked on this page —
 // nothing here is information the customer hasn't already provided.
+// "January 31, 2027" from an ISO date, read as a calendar date.
+function introEndText(iso) {
+  if (!iso) return '';
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
 function agreementSummaryHtml() {
   const totals = computeTotals();
   const standardPrice = draft.standardPrice;
@@ -283,7 +290,8 @@ function agreementSummaryHtml() {
       ${billingName ? `<div class="row"><span class="muted">Billing name</span><span>${billingName}</span></div>` : ''}
       ${billingAddress ? `<div class="row"><span class="muted">Billing address</span><span>${billingAddress}</span></div>` : ''}
       <div class="row"><span class="muted">Service frequency</span><span>${draft.displayFrequency}</span></div>
-      <div class="row"><span class="muted">One-Time/Standard price (per visit)</span><span>${money(standardPrice)}</span></div>
+      ${draft.introApplied && draft.regularPrice > standardPrice ? `<div class="row"><span class="muted">Regular price (per visit)</span><span>${money(draft.regularPrice)}</span></div>` : ''}
+      <div class="row"><span class="muted">${draft.introApplied ? 'Intro price, booked by ' + introEndText(draft.introEndsOn) + ' (per visit)' : 'One-Time/Standard price (per visit)'}</span><span>${money(standardPrice)}</span></div>
       <div class="row"><span class="muted">Your price (per visit)</span><span>${money(totals.perVisit)}</span></div>
       ${state.selectedDate ? `<div class="row"><span class="muted">First visit</span><span>${state.selectedDate.toLocaleDateString()}</span></div>` : ''}
       ${commitmentEnd ? `<div class="row"><span class="muted">Commitment ends</span><span>${commitmentEnd}</span></div>` : ''}
@@ -555,7 +563,8 @@ function renderSchedule() {
 
     <div class="card">
       <div class="row muted" style="font-size:12px">${draft.tier} · ${draft.bookingLabel} · ${draft.displayFrequency}</div>
-      <div class="row"><span>Price per visit</span><span>${money(draft.standardPrice)}</span></div>
+      <div class="row"><span>${draft.introApplied ? 'Intro price per visit' : 'Price per visit'}</span><span>${draft.introApplied && draft.regularPrice > draft.standardPrice ? `<s class="muted" style="margin-right:8px">${money(draft.regularPrice)}</s>` : ''}${money(draft.standardPrice)}</span></div>
+      ${draft.introApplied && draft.introEndsOn ? `<p class="muted" style="font-size:11.5px;margin:2px 0 0">Intro price for plans booked by ${introEndText(draft.introEndsOn)}. Regular price ${money(draft.regularPrice)} per visit after that.</p>` : ''}
       <div class="row" style="border-top:1px solid #e3ded2;margin-top:8px;padding-top:8px"><span>Add-ons</span><span>${money(totals.totalAddons)}</span></div>
       ${(draft.addons || []).length === 0
         ? '<p class="muted" style="font-size:12px;margin:2px 0 0">None selected</p>'

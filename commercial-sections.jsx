@@ -12,6 +12,11 @@
 // DEFAULT_PRICING_COMMERCIAL below is retained only as the admin-editable
 // reference table; it no longer sets the quote.
 //
+// The per-visit rate also depends on visits per week and property type, and a
+// limited-time intro price runs until GPC_PRICING.COMMERCIAL_INTRO.endsOn. Both
+// live in pricing-model.js; RateCard below renders them from there, so the
+// published rate card can't drift from what the calculator charges.
+//
 // est.price from GPC_PRICING.quote() IS ALREADY the one-time standard price
 // (cost floor vs. 92.5%-of-market, whichever is higher) — do not multiply it
 // by anything further before displaying it as "standardPrice." Recurring
@@ -33,6 +38,70 @@ const DEFAULT_PRICING_COMMERCIAL = [
 // number can never drift from what the calculator actually says.
 const COM_STARTER_PROPERTY = { sqft: 1500, restrooms: 2, breakRooms: 1, offices: 4, entrances: 1 };
 
+// "January 31, 2027" from the engine's ISO end date, read as a calendar date
+// (not shifted by the viewer's time zone).
+function introEndLabel() {
+  if (!window.GPC_PRICING) return "";
+  const [y, m, d] = GPC_PRICING.COMMERCIAL_INTRO.endsOn.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+function introIsOn() {
+  return !!window.GPC_PRICING && GPC_PRICING.commercialIntroActive();
+}
+
+// The published commercial rate card: per-visit rates per sq ft by how often
+// we clean, regular and (while the offer runs) intro, for the Essential tier
+// at a standard office. Read straight from pricing-model.js.
+function RateCard({ navy, gold }) {
+  if (!window.GPC_PRICING) return null;
+  const P = GPC_PRICING;
+  const intro = introIsOn();
+  const pct = P.COMMERCIAL_INTRO.pct;
+  const fmt = (n) => "$" + n.toFixed(3).replace(/0$/, "");
+  const types = Object.entries(P.COM_FACTORS.propertyType).filter(([, v]) => v > 0)
+    .map(([k, v]) => `${k} +${Math.round(v * 100)}%`).join(" · ");
+  const th = { textAlign: "left", fontSize: 13, color: "#7a746a", fontWeight: 500, padding: "0 16px 10px 0", borderBottom: `2px solid ${navy}` };
+  const td = { fontSize: 14, color: navy, padding: "10px 16px 10px 0", borderBottom: "1px solid #e3ded2" };
+  return (
+    <div id="rate-card" style={{ border: "1px solid #e3ded2", borderRadius: 8, background: "#fff", padding: "22px 24px", marginTop: 24 }}>
+      <p style={{ fontSize: 13, fontWeight: 600, color: navy, margin: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>Rate card · per visit, per sq ft</p>
+      {intro && (
+        <p style={{ fontSize: 14, color: "#8a6221", fontWeight: 600, margin: "8px 0 0" }}>
+          Intro pricing: up to {Math.round(pct * 100)}% off every visit on plans booked by {introEndLabel()}.
+        </p>
+      )}
+      <div style={{ overflowX: "auto", marginTop: 14 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 380 }}>
+          <thead>
+            <tr>
+              <th style={th}>How often we clean</th>
+              {intro && <th style={th}>Intro rate</th>}
+              <th style={th}>{intro ? "Regular rate" : "Rate"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {P.COMMERCIAL_RATE_PER_SQFT.map(b => {
+              const regular = b.ref * P.POSITION_FACTOR;
+              return (
+                <tr key={b.label}>
+                  <td style={td}>{b.label}</td>
+                  {intro && <td style={{ ...td, color: "#8a6221", fontWeight: 600 }}>{fmt(regular * (1 - pct))}</td>}
+                  <td style={intro ? { ...td, color: "#7a746a" } : td}>{fmt(regular)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ fontSize: 12.5, color: "#7a746a", margin: "12px 0 0", lineHeight: 1.6 }}>
+        Essential tier, standard office. Preferred adds {Math.round((P.TIER_MULTIPLIER.Preferred - 1) * 100)}% and Premium {Math.round((P.TIER_MULTIPLIER.Premium - 1) * 100)}%. By property type: {types}.
+        {" "}Every quote is also checked against your facility's real scope, so small or restroom-heavy sites can price higher, and no visit is under ${P.COST_MODEL.commercialMinimumVisit}.
+        {intro && <> After {introEndLabel()}, new bookings are priced at the regular rate; plans booked by then keep their intro price for the plan.</>}
+      </p>
+    </div>
+  );
+}
+
 function ServiceTiers({ navy, gold }) {
   const groups = [
     ["Essential Clean", ["Trash & recycling", "Restroom restock & sanitize", "Floors (vacuum/mop)", "Surface wipe-down", "Entryway & glass doors", "Break room surfaces", "Dusting reachable surfaces"]],
@@ -47,6 +116,7 @@ function ServiceTiers({ navy, gold }) {
       <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 32, color: navy, margin: 0, maxWidth: 640 }}>Choose how deep we go</h1>
       <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Every tier includes everything in the tier before it — compare all three at a glance.</p>
       <PricingRanges navy={navy} gold={gold} side="commercial" />
+      <RateCard navy={navy} gold={gold} />
       <p style={{ fontSize: 13, color: "#7a746a", margin: "-4px 0 0" }}>Ranges span a small office up to a large facility — recurring plans discount further off these numbers. <a href="commercial-quote.html" style={{ color: "#8a6221" }}>Get your exact price</a> in under a minute — no account needed.</p>
       <div style={{ overflowX: "auto", marginTop: 32 }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 620 }}>
@@ -81,9 +151,9 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
   // uses, on a defined starter facility — so this section can never quote a
   // number the calculator would not honor. est.price is already the fully
   // market-positioned one-time price; nothing further is applied to it here.
-  const standardPriceFor = (name) => {
+  const quoteFor = (name) => {
     if (!window.GPC_PRICING) return null;
-    return GPC_PRICING.quote("commercial", COM_STARTER_PROPERTY, name).price;
+    return GPC_PRICING.quote("commercial", COM_STARTER_PROPERTY, name);
   };
 
   const subs = [
@@ -120,13 +190,17 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
             </div>
             <div style={{ display: "flex", gap: 24, marginTop: 20, flexWrap: "wrap" }}>
               {subs.map(([name]) => {
-                const p = standardPriceFor(name);
+                const q = quoteFor(name);
+                const p = q && q.price;
                 return (
                   <div key={name}>
                     <p style={{ fontSize: 12.5, color: "#7a746a", margin: 0 }}>{name}</p>
                     <p style={{ fontSize: 18, fontWeight: 600, color: "#8a6221", margin: "2px 0 0" }}>
                       {p ? <>Starting at ${Math.round(p)}<span style={{ fontSize: 12, fontWeight: 400, color: "#7a746a" }}> / visit</span></> : "See your price"}
                     </p>
+                    {q && q.introApplied && (
+                      <p style={{ fontSize: 12, color: "#7a746a", margin: "2px 0 0" }}>Intro price · regular <s>${Math.round(q.regularPrice)}</s></p>
+                    )}
                   </div>
                 );
               })}
@@ -137,7 +211,8 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
         {showCards && (
           <>
             <p id="recurring-plans" style={{ fontSize: 20, fontWeight: 500, color: navy, marginTop: 56, marginBottom: 0, scrollMarginTop: 90 }}>Recurring plans</p>
-            <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, restaurants and multi-site portfolios, billed monthly. No contracts — cancel anytime.</p>
+            <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, restaurants and multi-site portfolios, billed monthly. No contracts — cancel anytime. The more often we come, the lower the rate per visit.</p>
+            {introIsOn() && <p style={{ fontSize: 14, color: "#8a6221", fontWeight: 600, marginTop: 6, maxWidth: "56ch" }}>Intro pricing: up to {Math.round(GPC_PRICING.COMMERCIAL_INTRO.pct * 100)}% off every visit on plans booked by {introEndLabel()}.</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
               {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
                 <div key={name} style={{ border: `1px solid ${badge ? gold : (booking === "Subscription" ? gold : "#d8d3c8")}`, boxShadow: badge ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "30px 26px", background: "#fff", cursor: "pointer", position: "relative" }}>
@@ -263,6 +338,9 @@ function Calculator({ navy, gold, pricing, preset }) {
     offices: Number(offices) || 0,
     entrances: Number(entrances) || 0,
     propertyType, occupancy, hardFloorPct, afterHours,
+    // Per-visit rate depends on how often we come (pricing-model.js
+    // COMMERCIAL_RATE_PER_SQFT). A one-time visit is priced as weekly.
+    visitsPerWeek: booking === "One-time" ? 1 : (parseInt(frequency, 10) || 1),
   };
 
   const hasScope = !!tier && sqftNum > 0 && restrooms !== "" && breakRooms !== "" &&
@@ -334,6 +412,9 @@ function Calculator({ navy, gold, pricing, preset }) {
       addonsTotalAmount: totalAddons,
       allAddonPricing: Object.fromEntries(Object.keys(addonPricing).map(name => [name, addonPrice(name)])),
       standardPrice, afterBooking, visitsCount, grossTotal,
+      regularPrice: est ? est.regularPrice : standardPrice,
+      introApplied: !!(est && est.introApplied),
+      introEndsOn: est ? est.introEndsOn : null,
       taxRate: FL_TAX_RATE,
     }));
     window.location.href = "book.html";
@@ -353,11 +434,13 @@ function Calculator({ navy, gold, pricing, preset }) {
     <section id="calculator" style={{ background: navy, padding: "48px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1000, margin: "0 auto" }}>
         <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, borderRadius: 6, padding: "16px 26px", marginBottom: 24, textAlign: "center", fontWeight: 700, fontSize: 16 }}>
-          ✦ Limited-time discounts for first-time customers and subscription plans ✦
+          ✦ {introIsOn()
+            ? `Intro pricing: up to ${Math.round(GPC_PRICING.COMMERCIAL_INTRO.pct * 100)}% off every visit on plans booked by ${introEndLabel()}`
+            : "Limited-time discounts for first-time customers and subscription plans"} ✦
         </div>
         <Kicker gold="#d9a94a">Pricing</Kicker>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 28, color: "#fff", margin: 0, maxWidth: 640 }}>Estimate your commercial price</h1>
-        <p style={{ fontSize: 13.5, color: "rgba(255,255,255,0.7)", marginTop: 8, maxWidth: "60ch" }}>Priced from your facility's actual scope — restrooms, break rooms, offices and floor area — not a flat square-footage rate. An estimate; final pricing is confirmed on walkthrough.</p>
+        <p style={{ fontSize: 13.5, color: "rgba(255,255,255,0.7)", marginTop: 8, maxWidth: "60ch" }}>Priced per square foot by how often we clean and the type of property, then checked against your facility's actual scope — restrooms, break rooms, offices and floor area. An estimate; final pricing is confirmed on walkthrough.</p>
         {presetNotice && (
           <div style={{ background: "rgba(255,255,255,0.1)", border: `1px solid ${gold}`, borderRadius: 4, padding: "10px 14px", marginTop: 14, maxWidth: "60ch", fontSize: 13, color: "#fff" }}>
             We've pre-filled the {preset.tier} plan below. Fill in your facility scope for your exact price.
@@ -499,7 +582,8 @@ function Calculator({ navy, gold, pricing, preset }) {
                 <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 2, fontSize: 13.5 }}>
                   <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.45)" }}>{tier} · {bookingLabel} · {displayFrequency}</div>
                   {est && <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.45)" }}>Estimated {est.hours} crew-hours per visit</div>}
-                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}><span style={{ color: "rgba(255,255,255,0.75)" }}>Price per visit</span><span>${money(standardPrice)}</span></div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}><span style={{ color: "rgba(255,255,255,0.75)" }}>{est && est.introApplied ? "Intro price per visit" : "Price per visit"}</span><span>{est && est.introApplied && <s style={{ color: "rgba(255,255,255,0.45)", marginRight: 8 }}>${money(est.regularPrice)}</s>}${money(standardPrice)}</span></div>
+                  {est && est.introApplied && <div style={{ fontSize: 11.5, color: "#9ee6a8" }}>Intro price for plans booked by {introEndLabel()}. Regular price ${money(est.regularPrice)} per visit after that.</div>}
                 </div>
 
                 <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.12)", display: "flex", flexDirection: "column", gap: 6, fontSize: 13.5 }}>

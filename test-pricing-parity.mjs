@@ -49,6 +49,8 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
 async function check(page, site, factors, tier, plan, frequency) {
   const modelInput = { ...site, ...factors };
   delete modelInput.label;
+  // Commercial: the calculator passes visits per week (one-time = weekly).
+  if (page === 'commercial') modelInput.visitsPerWeek = plan.booking === 'One-time' ? 1 : (parseInt(frequency, 10) || 1);
 
   // What the calculator shows the customer.
   const est = MODEL.quote(page, modelInput, tier);
@@ -85,7 +87,9 @@ for (const tier of TIERS) {
     await check('residential', site, RES_FACTORS, tier, plan, '1 visit weekly');
   }
   for (const site of COM_SITES) for (const plan of PLANS) {
-    await check('commercial', site, COM_FACTORS, tier, plan, '3 visits weekly');
+    for (const f of ['1 visit weekly', '3 visits weekly', '5 visits weekly']) {
+      await check('commercial', site, COM_FACTORS, tier, plan, f);
+    }
   }
 }
 

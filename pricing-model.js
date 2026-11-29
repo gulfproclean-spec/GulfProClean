@@ -58,6 +58,8 @@
                               // admin, marketing, and profit. Lower this
                               // number to price higher / bank more margin.
     minimumVisit: 129,        // no visit is worth dispatching a crew below this
+    commercialMinimumVisit: 150, // commercial visits: travel, after-hours access
+                              // and set-up make anything under this a loss
 
     // A recurring maintenance visit genuinely takes less time than the
     // first/one-time clean of the same home: there is two weeks of buildup to
@@ -132,10 +134,62 @@
   // re-calibrate this table against national data again.
   const MARKET_REFERENCE = {
     residential: { base: 115, perBedroom: 32, perFullBath: 38, perHalfBath: 16, perSqft: 0.013 },
-    // Commercial is quoted per sq ft far more often than per room.
-    // No comparable local published anchor found yet — these remain estimates.
-    commercial:  { base: 60, perSqft: 0.085, perRestroom: 26 },
+    // Commercial is quoted per sq ft, and the per-visit rate falls as visits
+    // per week rise (each visit removes less buildup). These are the market
+    // reference rates for a standard office at the Essential tier; after
+    // POSITION_FACTOR they land at the regular prices below. See
+    // COMMERCIAL_RATE_PER_SQFT for the bands and the sources.
+    commercial:  { perSqftByFrequency: null }, // filled in from COMMERCIAL_RATE_PER_SQFT
   };
+
+  // COMMERCIAL PER-VISIT RATES, by visits per week. Regular price per sq ft
+  // (Essential, standard office) = reference x POSITION_FACTOR:
+  //   weekly or less  0.13   -> $0.120 / sq ft
+  //   2-3 a week      0.0865 -> $0.080 / sq ft
+  //   4+ a week       0.065  -> $0.060 / sq ft
+  // Anchors, read Nov 2026: ISSA (Dec 2025) general office $0.09-0.17/sq ft;
+  // Angi office $0.10-0.20; Housecall Pro (Nov 2026) $0.10-0.20 per visit for
+  // recurring service; Cynsational Clean, Pensacola (Feb 2025) $0.11-0.25.
+  // Multi-visit contracts run well below the weekly rate per visit (Yellow
+  // Bird, Florida, Jul 2026: 2,500 sq ft at 2x/week ~$0.04-0.05 a visit), so
+  // the 2-3x and 4x+ steps are our own estimate between those points. The
+  // cost floor in quote() keeps any of these from pricing a visit at a loss.
+  const COMMERCIAL_RATE_PER_SQFT = [
+    { maxVisitsPerWeek: 1,        label: "Weekly or less", ref: 0.13 },
+    { maxVisitsPerWeek: 3,        label: "2–3 visits a week", ref: 0.0865 },
+    { maxVisitsPerWeek: Infinity, label: "4+ visits a week", ref: 0.065 },
+  ];
+  MARKET_REFERENCE.commercial.perSqftByFrequency = COMMERCIAL_RATE_PER_SQFT;
+
+  function commercialRateBand(visitsPerWeek) {
+    const v = Number(visitsPerWeek) >= 1 ? Number(visitsPerWeek) : 1;
+    return COMMERCIAL_RATE_PER_SQFT.find(b => v <= b.maxVisitsPerWeek);
+  }
+
+  // Property type moves the PRICE, not only the hours: a clinic or a
+  // restaurant is billed above an office of the same size across the market
+  // (ISSA: medical $0.14-0.29/sq ft vs office $0.09-0.17). Same percentages as
+  // the labor factor in COM_FACTORS.propertyType.
+  // (Defined below COM_FACTORS; read through commercialTypeAdj.)
+
+  // LIMITED-TIME INTRO PRICE (commercial). A real offer with a real end: every
+  // commercial visit price is INTRO_PCT below the regular price for bookings
+  // made through endsOn (end of day, US Central). After that the engine
+  // returns the regular price on its own; nothing has to be switched off. The
+  // intro price is never allowed below the cost floor or the commercial
+  // minimum, so the offer can't sell a visit at a loss. A plan booked during
+  // the offer keeps the price it was booked at for that plan.
+  const COMMERCIAL_INTRO = {
+    pct: 0.10,
+    endsOn: "2027-01-31",
+    endsAtMs: Date.UTC(2027, 1, 1, 6, 0, 0),   // Feb 1 2027 00:00 CST
+    label: "Intro price",
+  };
+
+  function commercialIntroActive(now) {
+    const t = now == null ? Date.now() : (now instanceof Date ? now.getTime() : Number(now));
+    return Number.isFinite(t) && t < COMMERCIAL_INTRO.endsAtMs;
+  }
 
   // VACATION RENTAL TURNOVER — what Panama City Beach cleaners charge for a
   // guest turnover (check-out to check-in). Changing dirty linens is a
@@ -289,11 +343,17 @@
       (sqft / 1000) * L.hoursPer1000Sqft;
   }
 
+  function commercialTypeAdj(input) {
+    const adj = COM_FACTORS.propertyType[input && input.propertyType];
+    return adj == null ? 0 : adj;
+  }
+
+  // Regular market reference for one visit: sq ft x the rate for how often we
+  // come, raised for the kind of property. A missing visitsPerWeek is a
+  // weekly (or one-time) visit.
   function commercialMarketReference(input) {
-    const M = MARKET_REFERENCE.commercial;
-    return M.base +
-      (Number(input.sqft) || 0) * M.perSqft +
-      (Number(input.restrooms) || 0) * M.perRestroom;
+    const band = commercialRateBand(input && input.visitsPerWeek);
+    return (Number(input.sqft) || 0) * band.ref * (1 + commercialTypeAdj(input));
   }
 
   // --- THE ENGINE ----------------------------------------------------------
@@ -346,7 +406,8 @@
     return Math.max(0, est.price - recurringPerVisit(est, booking, months)) / est.price;
   }
 
-  function quote(side, input, tier) {
+  // opts.now (Date or ms) fixes the clock, for tests; defaults to now.
+  function quote(side, input, tier, opts) {
     const isRes = side === "residential";
     const turnover = isRes && isTurnover(input);
     const tierMult = TIER_MULTIPLIER[tier] || 1;
@@ -361,7 +422,11 @@
       factors = isRes ? factorTotal(RES_FACTORS, input) : factorTotal(COM_FACTORS, input);
     }
 
-    const hours = rawHours * tierMult * (1 + factors);
+    // Commercial visits at 2+ a week are maintenance visits: far less buildup
+    // per visit, so they are costed at the lighter recurring hours (the same
+    // recurringHoursFactor residential plans use) and that becomes their floor.
+    const comFrequent = !isRes && (Number(input && input.visitsPerWeek) || 1) >= 2;
+    const hours = rawHours * tierMult * (1 + factors) * (comFrequent ? COST_MODEL.recurringHoursFactor : 1);
     const hourlyCost = loadedHourlyCost(tier);
     const laborCost = hours * hourlyCost;
     const costFloor = laborCost / COST_MODEL.targetLaborRatio;
@@ -374,13 +439,30 @@
     const marketPrice = marketRef * POSITION_FACTOR;
 
     const belowFloor = marketPrice < costFloor;
-    let price = Math.max(costFloor, marketPrice, COST_MODEL.minimumVisit);
+    const minimumVisit = isRes ? COST_MODEL.minimumVisit : COST_MODEL.commercialMinimumVisit;
+    let price = Math.max(costFloor, marketPrice, minimumVisit);
     price = Math.round(price / 5) * 5;   // nearest $5 — quotes should look considered
+    const regularPrice = price;
+
+    // Limited-time commercial intro price. Never below the cost floor or the
+    // minimum (rounded UP to $5 so rounding can't dip under the floor), and
+    // never above the regular price.
+    let introApplied = false;
+    if (!isRes && commercialIntroActive(opts && opts.now)) {
+      const lowest = Math.ceil(Math.max(costFloor, minimumVisit) / 5) * 5;
+      const intro = Math.min(regularPrice, Math.max(Math.round(regularPrice * (1 - COMMERCIAL_INTRO.pct) / 5) * 5, lowest));
+      if (intro < regularPrice) { price = intro; introApplied = true; }
+    }
 
     const vsMarketPct = marketRef > 0 ? (1 - price / marketRef) : 0;
 
     return {
       price,
+      // Commercial only: the price after the intro offer ends, and whether the
+      // intro price is what `price` holds. For residential these equal price/false.
+      regularPrice,
+      introApplied,
+      introEndsOn: introApplied ? COMMERCIAL_INTRO.endsOn : null,
       hours: Math.round(hours * 100) / 100,
       hourlyCost: Math.round(hourlyCost * 100) / 100,
       laborCost: Math.round(laborCost * 100) / 100,
@@ -389,7 +471,7 @@
       // (lighter) hours. recurringPerVisit clamps against this, not costFloor.
       // A turnover's hours are already the lighter visit, so its recurring
       // floor is its own floor, not reduced a second time.
-      recurringCostFloor: Math.round(turnover ? costFloor : costFloor * COST_MODEL.recurringHoursFactor),
+      recurringCostFloor: Math.round((turnover || comFrequent) ? costFloor : costFloor * COST_MODEL.recurringHoursFactor),
       turnover,
       marketReference: Math.round(marketRef),
       marketPrice: Math.round(marketPrice),
@@ -407,6 +489,7 @@
     TURNOVER_REFERENCE, TURNOVER_HOURS_FACTOR, TURNOVER_FACTOR_KEYS, RES_USES,
     TURNOVER_INCLUDED_ADDONS, isTurnover,
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
+    COMMERCIAL_RATE_PER_SQFT, commercialRateBand, COMMERCIAL_INTRO, commercialIntroActive,
   };
 
 })(typeof globalThis !== "undefined" ? globalThis : window);
