@@ -442,6 +442,12 @@ function Calculator({ navy, gold, pricing, preset }) {
   const FL_TAX_RATE = 0.06;
   const tax = finalDiscounted * FL_TAX_RATE;
   const totalWithTax = finalDiscounted + tax;
+  // What every bill on a plan charges: the visits plus add-ons booked for
+  // every visit. Other add-ons bill once, on the first bill only, which is
+  // how functions/_lib/subscription-billing.js bills Stripe.
+  const everyVisitAddons = addons.reduce((sum, name) => sum + (addonOccurrences(name) === visitsCount ? addonPrice(name) * visitsCount : 0), 0);
+  const oneTimeAddons = totalAddons - everyVisitAddons;
+  const recurringWithTax = booking === "One-time" ? totalWithTax : (perVisit * visitsCount + everyVisitAddons) * (1 + FL_TAX_RATE);
 
   const missingRequired = !firstName.trim() || !lastName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim() || !zip.trim();
   const handleBookIt = () => {
@@ -679,9 +685,12 @@ function Calculator({ navy, gold, pricing, preset }) {
 
                 <div style={{ borderTop: "1px solid rgba(255,255,255,0.15)", marginTop: 16, paddingTop: 16 }}>
                   <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0 }}>{booking === "One-time" ? `Final price — one-time visit` : months >= 1 ? `Monthly price — ${displayFrequency}` : `Price every 2 weeks — ${displayFrequency}`}</p>
-                  <p style={{ fontSize: 40, fontWeight: 600, color: gold, margin: "6px 0 0" }}>${money(totalWithTax)}{booking !== "One-time" && <span style={{ fontSize: 16, fontWeight: 400, color: "rgba(255,255,255,0.6)" }}>{months >= 1 ? " / month" : " / 2 weeks"}</span>}</p>
+                  <p style={{ fontSize: 40, fontWeight: 600, color: gold, margin: "6px 0 0" }}>${money(recurringWithTax)}{booking !== "One-time" && <span style={{ fontSize: 16, fontWeight: 400, color: "rgba(255,255,255,0.6)" }}>{months >= 1 ? " / month" : " / 2 weeks"}</span>}</p>
                   {booking !== "One-time" && visitsCount > 0 && (
-                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>That's ${money(perVisit)} per visit for {visitsCount} visits{totalAddons > 0 ? ", plus add-ons" : ""}, before tax.</p>
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>That's ${money(perVisit)} per visit for {visitsCount} visits{everyVisitAddons > 0 ? ", plus every-visit add-ons" : ""}, plus 6% sales tax.</p>
+                  )}
+                  {booking !== "One-time" && oneTimeAddons > 0 && (
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>First bill ${money(totalWithTax)}, including ${money(oneTimeAddons * (1 + FL_TAX_RATE))} in one-time add-ons with tax.</p>
                   )}
                   {booking !== "One-time" && (
                     <p style={{ fontSize: 12.5, color: "#9ee6a8", margin: "8px 0 0" }}>No contract. Cancel anytime, with no minimum term and no fee to end your plan.</p>

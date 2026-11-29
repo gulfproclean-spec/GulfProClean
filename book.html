@@ -197,9 +197,23 @@ function computeTotals() {
   const taxRate = draft.taxRate || 0;
   const tax = subtotal * taxRate;
   const finalTotal = subtotal + tax;
+  // How Stripe bills a plan (functions/_lib/subscription-billing.js): each
+  // bill charges the visits in that cycle plus add-ons booked for every visit,
+  // with tax. Other add-ons and extra add-ons bill once, on the first bill.
+  let perCycle = null, oneTimeWithTax = 0;
+  if (draft.booking === 'Monthly' && draft.months > 0 && draft.visitsCount > 0) {
+    const vpw = draft.visitsCount / (draft.months * 4);
+    const visitsPerCycle = draft.months === 0.5 ? vpw * 2 : vpw * 4;
+    const everyVisit = (draft.addons || []).filter(a => a.occurrences >= draft.visitsCount)
+      .reduce((s, a) => s + a.unitPrice * visitsPerCycle, 0);
+    const oneTime = (draft.addons || []).filter(a => a.occurrences < draft.visitsCount)
+      .reduce((s, a) => s + a.total, 0) + extraAddonsTotal;
+    perCycle = (perVisit * visitsPerCycle + everyVisit) * (1 + taxRate);
+    oneTimeWithTax = oneTime * (1 + taxRate);
+  }
   return { perVisit, totalAddons, extraAddonsTotal, subtotal, grossTotal, discount,
            planDiscount, planDiscountPct, firstTimeDiscount, applyFirstTimeDiscount,
-           tax, taxRate, finalTotal };
+           tax, taxRate, finalTotal, perCycle, oneTimeWithTax };
 }
 
 // Gulf ProClean Service Agreement — subscription, billing, cancellation &
@@ -590,6 +604,7 @@ function renderSchedule() {
       <div class="row" style="font-size:20px;font-weight:600;border-top:1px solid #e3ded2;margin-top:8px;padding-top:12px">
         <span>Final price</span><span style="color:#8a6221">${money(totals.finalTotal)}</span>
       </div>
+      ${totals.perCycle != null ? `<p style="font-size:12.5px;margin-top:8px">Billed ${money(totals.perCycle)} ${draft.months === 0.5 ? 'every 2 weeks' : 'each month'}${totals.taxRate > 0 ? ', tax included' : ''}${totals.oneTimeWithTax > 0 ? `. Your first bill also includes ${money(totals.oneTimeWithTax)} in one-time add-ons` : ''}.</p>` : ''}
       ${totals.discount > 0 ? `<p style="font-size:12.5px;color:#1a7a3d;margin-top:8px">${money(totals.perVisit)} per visit instead of ${money(draft.standardPrice)}.</p>` : ''}
       ${!totals.applyFirstTimeDiscount ? '<p class="muted" style="font-size:11.5px;margin-top:8px">The first-time-customer discount applies to a first booking only — once per account and once per service address.</p>' : ''}
     </div>

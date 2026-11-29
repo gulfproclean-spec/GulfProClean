@@ -2,35 +2,10 @@ import { neon } from '@neondatabase/serverless';
 import { getCustomerFromSession } from '../../../_lib/auth.js';
 import { stripeRequest } from '../../../_lib/stripe.js';
 import { getOrCreateStripeCustomer } from '../../../_lib/stripe-customer.js';
+import { subscriptionBilling } from '../../../_lib/subscription-billing.js';
 
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
-}
-
-// Visits-per-week is not stored directly, but it's exactly recoverable from
-// how functions/_lib/pricing.js computed visits_count in the first place:
-// visitsPerWeek * monthsVal * 4 for every Monthly booking, residential or
-// commercial (see computeBookingPricing). Recomputing it here (rather than
-// storing it) means there's one formula for the relationship, not two that
-// can drift apart.
-function visitsPerWeekOf(booking) {
-  const months = Number(booking.months);
-  const visits = Number(booking.visits_count);
-  if (!Number.isFinite(months) || months <= 0 || !Number.isFinite(visits)) return null;
-  return visits / (months * 4);
-}
-
-// How this booking's plan maps to a Stripe recurring price: how often an
-// invoice fires, and how many visits that invoice covers. Biweekly (0.5mo)
-// bills every 2 weeks; every other plan bills monthly — including the
-// 6- and 12-month plans, which commit the customer for that long (via
-// subscription_data.cancel_at below) but still bill in normal monthly
-// cycles rather than one lump sum upfront.
-function cycleFor(months, visitsPerWeek) {
-  if (months === 0.5) {
-    return { interval: 'week', intervalCount: 2, visitsPerCycle: visitsPerWeek * 2 };
-  }
-  return { interval: 'month', intervalCount: 1, visitsPerCycle: visitsPerWeek * 4 };
 }
 
 // 6- and 12-month plans are sold as a commitment, which Stripe has no native
@@ -91,14 +66,10 @@ async function startCheckout({ env, request, params }) {
 
   if (booking.booking_type === 'Monthly') {
     const months = Number(booking.months);
-    const visitsPerWeek = visitsPerWeekOf(booking);
-    if (!visitsPerWeek || visitsPerWeek <= 0) {
-      return json({ error: 'invalid booking schedule' }, 400);
-    }
-    const { interval, intervalCount, visitsPerCycle } = cycleFor(months, visitsPerWeek);
-    const perVisit = Number(booking.per_visit_price);
-    const perCycleCents = Math.round(perVisit * visitsPerCycle * 100);
-    if (!Number.isFinite(perCycleCents) || perCycleCents <= 0) {
+    // Visits, add-ons and sales tax, as priced on the booking. The first
+    // invoice is the booking's final_total; see subscription-billing.js.
+    const billing = subscriptionBilling(booking, description);
+    if (!billing) {
       return json({ error: 'invalid booking total' }, 400);
     }
 
@@ -118,15 +89,7 @@ async function startCheckout({ env, request, params }) {
         customer: stripeCustomerId,
         success_url: successUrl,
         cancel_url: cancelUrl,
-        line_items: [{
-          quantity: 1,
-          price_data: {
-            currency: 'usd',
-            unit_amount: perCycleCents,
-            recurring: { interval, interval_count: intervalCount },
-            product_data: { name: description.slice(0, 250) },
-          },
-        }],
+        line_items: billing.lineItems,
         subscription_data: {
           metadata: { booking_id: booking.id },
           ...(cancelAt ? { cancel_at: cancelAt } : {}),

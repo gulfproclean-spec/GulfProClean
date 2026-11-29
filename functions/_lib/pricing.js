@@ -22,6 +22,10 @@ export class PricingError extends Error {}
 export const monthlyDiscountFor = MODEL.monthlyDiscountFor;
 export const VALID_MONTHS = MODEL.VALID_MONTHS;
 
+// Florida sales tax: commercial cleaning is taxable, residential is not.
+// Stripe subscription billing reads the same rate (subscription-billing.js).
+export const taxRateFor = (page) => (page === 'commercial' ? 0.06 : 0);
+
 const RESIDENTIAL_FREQ_ADJ = {
   "1 visit weekly": 0,
   "2 visits weekly": 0,
@@ -261,7 +265,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   const plannedSubtotal = perVisit * visitsCount + addonsTotalAmount;
   const subtotal = plannedSubtotal + extraAddonsTotal;
   const grossTotal = standardPrice * visitsCount + addonsTotalAmount;
-  const taxRate = page === 'commercial' ? 0.06 : 0;
+  const taxRate = taxRateFor(page);
   const tax = subtotal * taxRate;
   const finalTotal = subtotal + tax;
 
