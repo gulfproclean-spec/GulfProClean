@@ -1,6 +1,6 @@
 // -- Sent email log and free-plan limits ---------------------------------
 // Every attempt to email someone outside the business through Resend or
-// Brevo is written to the sent_emails table (migrations/038_sent_emails.sql),
+// Brevo (and the upgrade alert below, through Gmail) is written to the sent_emails table (migrations/038_sent_emails.sql),
 // with which service was used. The same table is counted before each send to
 // keep BOTH services on their free plans:
 //
@@ -24,6 +24,21 @@ export const FREE_LIMIT_CAPS = Object.freeze({
   resendMonthly: 2950,  // Resend free limit: 3,000 a month
   brevoDaily: 290,      // Brevo free limit: 300 a day
 });
+
+// After upgrading a plan, raise its cap without a code change by setting
+// RESEND_DAILY_CAP, RESEND_MONTHLY_CAP or BREVO_DAILY_CAP (a whole number)
+// in Cloudflare Pages. Anything missing or invalid uses the free default.
+export function freeLimitCaps(env = {}) {
+  const pick = (v, d) => {
+    const x = Number(v);
+    return Number.isInteger(x) && x >= 0 ? x : d;
+  };
+  return {
+    resendDaily: pick(env.RESEND_DAILY_CAP, FREE_LIMIT_CAPS.resendDaily),
+    resendMonthly: pick(env.RESEND_MONTHLY_CAP, FREE_LIMIT_CAPS.resendMonthly),
+    brevoDaily: pick(env.BREVO_DAILY_CAP, FREE_LIMIT_CAPS.brevoDaily),
+  };
+}
 
 const COUNTED = ['sent', 'uncertain'];
 
@@ -52,13 +67,28 @@ export async function providerUsage(sql) {
   }
 }
 
-export function resendWithinFreeLimit(usage) {
-  return !usage
-    || (usage.resendDay < FREE_LIMIT_CAPS.resendDaily && usage.resendMonth < FREE_LIMIT_CAPS.resendMonthly);
+export function resendWithinFreeLimit(usage, env) {
+  const caps = freeLimitCaps(env);
+  return !usage || (usage.resendDay < caps.resendDaily && usage.resendMonth < caps.resendMonthly);
 }
 
-export function brevoWithinFreeLimit(usage) {
-  return !usage || usage.brevoDay < FREE_LIMIT_CAPS.brevoDaily;
+export function brevoWithinFreeLimit(usage, env) {
+  return !usage || usage.brevoDay < freeLimitCaps(env).brevoDaily;
+}
+
+// True once about 80% of the free emails are used, so the owner gets an
+// early "upgrade soon" email (functions/_lib/email.js sendFreeLimitAlert):
+//   - Resend has used 80% of its monthly cap (the slow, growing limit), or
+//   - in the last 24 hours, Resend and Brevo together have used 80% of
+//     their combined daily caps (both close to running out today).
+export const WARNING_SHARE = 0.8;
+export function freeLimitWarning(usage, env) {
+  if (!usage) return false;
+  const caps = freeLimitCaps(env);
+  const monthly = caps.resendMonthly > 0 && usage.resendMonth >= WARNING_SHARE * caps.resendMonthly;
+  const dailyRoom = caps.resendDaily + caps.brevoDaily;
+  const daily = dailyRoom > 0 && (usage.resendDay + usage.brevoDay) >= WARNING_SHARE * dailyRoom;
+  return monthly || daily;
 }
 
 function clip(s, n) {

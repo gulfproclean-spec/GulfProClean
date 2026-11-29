@@ -398,7 +398,21 @@ counts that table to keep both accounts on their **free plans**
 
 When Resend reaches its cap the email goes through Brevo. When both are at
 their caps the email is not sent (`status = skipped`), rather than paying for
-it. The margins leave room for emails sent outside the site, such as a test
+it.
+
+The business inbox (gulfproclean@gmail.com) gets an email, through Gmail so
+it doesn't use either allowance, at most once a day for each of these:
+
+- **Heads up** (`purpose = free_limit_warning`): about 80% is used, meaning
+  Resend has used 80% of its monthly cap, or Resend and Brevo together have
+  used 80% of their combined daily caps. Nothing has stopped yet.
+- **Action needed** (`purpose = free_limit_alert`): both are out, and emails
+  to visitors have stopped until a plan is upgraded or the window rolls over.
+
+After upgrading a plan, raise the matching cap in Cloudflare Pages →
+Settings → Variables and Secrets (plain Text, a whole number):
+`RESEND_DAILY_CAP`, `RESEND_MONTHLY_CAP` or `BREVO_DAILY_CAP`. Without them
+the site keeps stopping at the free limits. The margins leave room for emails sent outside the site, such as a test
 from the Resend dashboard or a Brevo campaign, which share the same allowance
 but are not in the table. Don't turn on Resend's pay-as-you-go.
 

@@ -1,6 +1,8 @@
 import { sendBrevoEmail } from './brevo.js';
 import { sendResendEmail } from './resend.js';
-import { providerUsage, resendWithinFreeLimit, brevoWithinFreeLimit, logSentEmail } from './email-log.js';
+import {
+  providerUsage, resendWithinFreeLimit, brevoWithinFreeLimit, freeLimitCaps, freeLimitWarning, logSentEmail,
+} from './email-log.js';
 
 const GMAIL_ADDRESS = 'gulfproclean@gmail.com';
 const CONTACT_INBOX = GMAIL_ADDRESS;
@@ -184,18 +186,21 @@ function buildRawMessage({ to, subject, html, replyTo, attachment }) {
   return utf8ToBase64Url(headers.join('\r\n') + '\r\n\r\n' + body);
 }
 
+// Returns 'sent', 'failed' or 'not_configured'. Existing callers ignore it.
 async function sendGmail(env, { to, subject, html, replyTo, attachment }) {
-  if (!to) return;
+  if (!to) return 'failed';
   const accessToken = await getGmailAccessToken(env);
-  if (!accessToken) return;
+  if (!accessToken) return 'not_configured';
   try {
-    await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ raw: buildRawMessage({ to, subject, html, replyTo, attachment }) }),
     });
+    return res.ok ? 'sent' : 'failed';
   } catch (e) {
     // Email is best-effort - never block or fail the caller.
+    return 'failed';
   }
 }
 
@@ -420,10 +425,11 @@ export async function sendOutboundEmail(env, message, log = {}) {
   const usage = await providerUsage(sql);
 
   let viaResend;
-  if (resendWithinFreeLimit(usage)) {
+  if (resendWithinFreeLimit(usage, env)) {
     viaResend = await sendResendEmail(env, message);
     if (viaResend.status !== 'not_configured') await record('resend', viaResend);
     if (viaResend.status === 'sent') {
+      if (freeLimitWarning(usage, env)) await sendFreeLimitAlert(env, sql, usage, 'warning');
       return { status: 'sent', messageId: `resend:${viaResend.messageId || ''}` };
     }
     if (viaResend.status === 'skipped') return viaResend;
@@ -439,9 +445,13 @@ export async function sendOutboundEmail(env, message, log = {}) {
 
   const resendNote = viaResend.status === 'not_configured' ? '' : `resend: ${viaResend.error || 'failed'}`;
 
-  if (!brevoWithinFreeLimit(usage)) {
+  if (!brevoWithinFreeLimit(usage, env)) {
     const error = [resendNote, 'brevo: free daily limit reached'].filter(Boolean).join('; ');
     await record('none', { status: 'skipped', error }, 'not sent, to stay on the free plans');
+    // Resend is out too: over the site's cap, or Resend itself said 429 (its quota).
+    if (viaResend.status === 'over_free_limit' || viaResend.httpStatus === 429) {
+      await sendFreeLimitAlert(env, sql, usage, 'reached');
+    }
     return { status: 'skipped', error };
   }
 
@@ -450,6 +460,7 @@ export async function sendOutboundEmail(env, message, log = {}) {
     await record('brevo', viaBrevo, resendNote ? `used instead of Resend (${resendNote})` : null);
   }
   if (viaBrevo.status === 'sent') {
+    if (freeLimitWarning(usage, env)) await sendFreeLimitAlert(env, sql, usage, 'warning');
     return {
       status: 'sent',
       messageId: `brevo:${viaBrevo.messageId || ''}`,
@@ -472,6 +483,67 @@ export async function sendOutboundEmail(env, message, log = {}) {
     status: viaBrevo.status,
     error: [resendNote, `brevo: ${viaBrevo.error || 'failed'}`].filter(Boolean).join('; '),
   };
+}
+
+// Emails the business inbox (through Gmail, which doesn't use Resend's or
+// Brevo's allowance) about the free email limits, at most once per 24 hours
+// per kind, and logs it in sent_emails as provider "gmail":
+//   level 'warning' (purpose free_limit_warning): 80% of the free emails are
+//                    used (see freeLimitWarning in email-log.js), so the owner
+//                    can upgrade before anything stops.
+//   level 'reached' (purpose free_limit_alert): BOTH limits are reached and
+//                    website emails have stopped.
+async function sendFreeLimitAlert(env, sql, usage, level) {
+  if (!sql) return;
+  const purpose = level === 'reached' ? 'free_limit_alert' : 'free_limit_warning';
+  try {
+    const recent = await sql`
+      select 1 from sent_emails
+      where purpose = ${purpose} and status = 'sent'
+        and created_at > now() - interval '24 hours'
+      limit 1
+    `;
+    if (recent.length > 0) return;
+  } catch {
+    return; // can't tell whether one was already sent; don't risk a flood
+  }
+
+  const caps = freeLimitCaps(env);
+  const n = v => Number(v || 0).toLocaleString('en-US');
+  const reached = level === 'reached';
+  const subject = reached
+    ? 'Action needed: upgrade your website email plan (Resend or Brevo)'
+    : 'Heads up: your website emails are close to the free limits';
+  const heading = reached
+    ? "Your website's free email limits are used up"
+    : "Your website's free email limits are almost used up";
+  const lead = reached
+    ? 'Both free email services the website uses have reached the limits the site keeps them under, so it has stopped sending emails to visitors to avoid any charges.'
+    : 'The website has used about 80% of its free emails. When Resend runs out, Brevo takes over, and when both run out, the site stops sending emails to visitors to avoid any charges.';
+  const impact = reached
+    ? "<p><strong>What this affects:</strong> people who fill in the contact form don't get the automatic thank-you email. Their messages are still saved and still reach this inbox.</p>"
+    : '<p><strong>Nothing has stopped yet.</strong> Upgrading now keeps the thank-you emails going without a gap.</p>';
+  const html = `
+    <div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;color:#153238;line-height:1.5">
+      <h2 style="margin:0 0 8px">${heading}</h2>
+      <p>${lead}</p>
+      <table style="border-collapse:collapse;margin:12px 0;font-size:14px">
+        <tr><td style="padding:4px 16px 4px 0">Resend, last 24 hours</td><td>${n(usage && usage.resendDay)} of ${n(caps.resendDaily)}</td></tr>
+        <tr><td style="padding:4px 16px 4px 0">Resend, last 31 days</td><td>${n(usage && usage.resendMonth)} of ${n(caps.resendMonthly)}</td></tr>
+        <tr><td style="padding:4px 16px 4px 0">Brevo, last 24 hours</td><td>${n(usage && usage.brevoDay)} of ${n(caps.brevoDaily)}</td></tr>
+      </table>
+      ${impact}
+      <p><strong>To keep emails going, upgrade one subscription:</strong></p>
+      <ul>
+        <li>Resend: resend.com, Settings, Billing</li>
+        <li>Brevo: app.brevo.com, My plan</li>
+      </ul>
+      <p>After upgrading, raise the site's limit to match the new plan in Cloudflare Pages, Settings, Variables and Secrets: RESEND_DAILY_CAP and RESEND_MONTHLY_CAP for Resend, or BREVO_DAILY_CAP for Brevo. Otherwise the site keeps stopping at the free limits.</p>
+      <p style="color:#7a746a;font-size:12px">Sent automatically by gulfproclean.com, at most once a day.</p>
+    </div>
+  `;
+  const outcome = await sendGmail(env, { to: CONTACT_INBOX, subject, html });
+  await logSentEmail(sql, { provider: 'gmail', status: outcome, purpose, to: CONTACT_INBOX, subject });
 }
 
 // How one provider's result is written to sent_emails.status. A failure

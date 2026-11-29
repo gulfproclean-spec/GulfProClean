@@ -6,7 +6,8 @@
 -- sends nothing rather than risk a charge.
 --
 -- provider: resend | brevo | none (none = not sent: both free limits reached,
---           or neither service configured)
+--           or neither service configured) | gmail (the "upgrade your plan"
+--           alert to the business inbox, sent when both limits are reached)
 -- status:   sent       the service accepted it (provider_message_id is its id)
 --           failed     the service rejected it (an HTTP 4xx); not delivered
 --           uncertain  timeout, network error or 5xx; it MAY have gone out,
@@ -16,7 +17,7 @@
 create table if not exists sent_emails (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  provider text not null check (provider in ('resend', 'brevo', 'none')),
+  provider text not null check (provider in ('resend', 'brevo', 'none', 'gmail')),
   status text not null check (status in ('sent', 'failed', 'uncertain', 'skipped', 'not_configured')),
   purpose text not null,
   to_email text,
@@ -31,3 +32,9 @@ create index if not exists sent_emails_provider_created_idx
   on sent_emails (provider, created_at desc);
 create index if not exists sent_emails_contact_message_idx
   on sent_emails (contact_message_id);
+
+-- The first version of this table, applied on Nov 28 2026, didn't allow
+-- 'gmail'. Widen the check where that version exists.
+alter table sent_emails drop constraint if exists sent_emails_provider_check;
+alter table sent_emails add constraint sent_emails_provider_check
+  check (provider in ('resend', 'brevo', 'none', 'gmail'));
