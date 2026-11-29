@@ -1,3 +1,5 @@
+import { sendBrevoEmail } from './brevo.js';
+
 const GMAIL_ADDRESS = 'gulfproclean@gmail.com';
 const CONTACT_INBOX = GMAIL_ADDRESS;
 
@@ -333,6 +335,54 @@ export async function sendContactNotificationEmail(env, { name, email, phone, me
     subject: `New contact message from ${name}`,
     html,
     replyTo: email,
+  });
+}
+
+// Thank-you auto-reply to the person who filled in the Contact Us form,
+// sent through Brevo (functions/_lib/brevo.js) rather than Gmail. Returns
+// the Brevo result object ({ status, messageId?, error? }) so the caller can
+// record it on the contact_messages row.
+//
+// The form has no login, so anyone can type any address into it. To keep
+// this from being usable as a relay for spam or harassment, the reply never
+// echoes the submitted message, and only a short, escaped first name from
+// the form appears in it.
+export async function sendContactAutoReplyEmail(env, { name, email }) {
+  const firstName = String(name || '').trim().split(/\s+/)[0].slice(0, 40);
+  const greeting = firstName ? `Hi ${esc(firstName)},` : 'Hi,';
+  const textGreeting = firstName ? `Hi ${firstName},` : 'Hi,';
+
+  const html = `
+    <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#153238;line-height:1.5">
+      <p>${greeting}</p>
+      <p>Thanks for reaching out to Gulf ProClean. We got your message, and someone from our team will get back to you soon.</p>
+      <p>If it's urgent, call or text us at <a href="tel:+18506775077" style="color:#153238">(850) 677-5077</a>.</p>
+      <p>You can also see our services and get an instant quote at <a href="https://www.gulfproclean.com" style="color:#153238">www.gulfproclean.com</a>.</p>
+      <p style="margin-top:24px">Gulf ProClean<br>Residential &amp; commercial cleaning, Pensacola to Panama City</p>
+      <p style="color:#7a746a;font-size:12px;margin-top:24px">You're receiving this because this address was entered on the contact form at gulfproclean.com. If that wasn't you, you can ignore this email.</p>
+    </div>
+  `;
+  const text = [
+    textGreeting,
+    '',
+    'Thanks for reaching out to Gulf ProClean. We got your message, and someone from our team will get back to you soon.',
+    '',
+    "If it's urgent, call or text us at (850) 677-5077.",
+    'You can also see our services and get an instant quote at www.gulfproclean.com.',
+    '',
+    'Gulf ProClean',
+    'Residential & commercial cleaning, Pensacola to Panama City',
+    '',
+    "You're receiving this because this address was entered on the contact form at gulfproclean.com. If that wasn't you, you can ignore this email.",
+  ].join('\n');
+
+  return sendBrevoEmail(env, {
+    to: email,
+    toName: firstName || undefined,
+    subject: 'We got your message - Gulf ProClean',
+    html,
+    text,
+    replyTo: CONTACT_INBOX,
   });
 }
 

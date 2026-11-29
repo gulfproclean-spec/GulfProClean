@@ -66,6 +66,7 @@ locally the pages fall back to their built-in default copy — this is expected.
    - `STRIPE_SECRET_KEY` — **required for bookings to complete.** See **Payments** below.
    - `STRIPE_WEBHOOK_SECRET` — **required.** See **Payments** below.
    - `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` *(optional but recommended)* — send/receive email as `gulfproclean@gmail.com`. Without these, bookings and contact form submissions still work, they just don't send any email. See **Email** below for the one-time Google Cloud setup.
+   - `BREVO_API_KEY` *(add as an encrypted Secret)*, `BREVO_SENDER_EMAIL`, and optionally `BREVO_SENDER_NAME` — send the thank-you auto-reply to people who use the Contact Us form. `BREVO_SENDER_EMAIL` must be a sender verified in Brevo. Without these, the form still works; the visitor just gets no auto-reply. See **Contact form auto-reply (Brevo)** below.
 5. Deploy. The site is live at the `*.pages.dev` URL Cloudflare assigns (a custom domain can be attached afterward in the same project's **Custom domains** tab).
 
 ## Editing content
@@ -349,6 +350,10 @@ volume.
   `gulfproclean@gmail.com` **from** `gulfproclean@gmail.com`, with the
   submitter's name, email, phone, page, and message. `Reply-To` is set to
   the submitter's email, so replying in Gmail goes straight back to them.
+- **Contact Us auto-reply** (`functions/api/contact.js` →
+  `sendContactAutoReplyEmail`) — a short thank-you **to the submitter**,
+  sent through **Brevo**, not Gmail. See **Contact form auto-reply (Brevo)**
+  below.
 - **Booking paid** (`functions/_lib/payments.js` → `markBookingPaid`, called
   from both the Stripe webhook and the client-side payment-verification
   fallback, whichever arrives first) — fires two emails, both sent from
@@ -364,6 +369,34 @@ volume.
   double-send.
 - **Reschedule** — the existing reschedule flow re-sends the customer
   confirmation with the updated date/time (unchanged by this section).
+
+## Contact form auto-reply (Brevo)
+
+Every Contact Us submission also sends the visitor a short thank-you through
+Brevo's transactional email API (`functions/_lib/brevo.js`). It says the
+message was received, gives the phone number and website, and never repeats
+what they typed, because the form has no login and anyone can enter any
+address. At most one thank-you goes to a given address in 24 hours, on top of
+the form's per-IP rate limit.
+
+Setup:
+
+1. In Brevo, verify the sender address you want it to come from
+   (**Senders, Domains & Dedicated IPs → Senders**). Authenticating the
+   domain there (SPF/DKIM) is strongly recommended for inbox placement.
+2. In Brevo, create an API key (**SMTP & API → API keys**). If Brevo's
+   authorized-IPs restriction is on, Cloudflare's changing IPs will be
+   blocked, so leave it off for this key.
+3. In Cloudflare Pages → **Settings → Environment variables**, add
+   `BREVO_API_KEY` (as an encrypted Secret), `BREVO_SENDER_EMAIL` (the
+   verified sender) and optionally `BREVO_SENDER_NAME`, then redeploy.
+4. Run `migrations/037_contact_auto_reply_status.sql` once in the Neon SQL
+   Editor.
+
+After that, each `contact_messages` row records what happened in
+`auto_reply_status` (`sent`, `failed`, `not_configured`, `skipped`), with
+Brevo's error in `auto_reply_error` and its id in `auto_reply_message_id`.
+The submission itself never fails because of email.
 
 ## Renewal reminders (6- and 12-month subscriptions)
 
