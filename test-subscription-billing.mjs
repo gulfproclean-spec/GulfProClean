@@ -43,20 +43,25 @@ for (const addonMode of ['none', 'every', 'once', 'mixed']) {
   const where = `${propertyType} ${tier} ${months}mo ${vpw}x ${addonMode} first=${isFirstTime}`;
   ok(b, `${where}: not billable`);
   if (!b) continue;
+  const term = months >= 6;
   // A no-contract plan's booking is one cycle: the first bill is the quote.
-  ok(Math.abs(b.firstInvoiceCents - Math.round(p.finalTotal * 100)) <= 2, `${where}: first bill ${b.firstInvoiceCents} != quote ${Math.round(p.finalTotal * 100)}`);
+  // A 6- or 12-month term's monthly bills add up to the quote.
+  if (!term) ok(Math.abs(b.firstInvoiceCents - Math.round(p.finalTotal * 100)) <= 2, `${where}: first bill ${b.firstInvoiceCents} != quote ${Math.round(p.finalTotal * 100)}`);
+  else ok(Math.abs(b.bookingCents - Math.round(p.finalTotal * 100)) <= months * 2 && b.cycles === months, `${where}: term bills ${b.bookingCents} != quote ${Math.round(p.finalTotal * 100)}`);
+  if (term) ok(p.visitsCount === vpw * (months === 12 ? 52 : 26), `${where}: term covers ${p.visitsCount} visits`);
   // Tax is charged at 6% on everything else on the bill.
   const isTax = l => l.price_data.product_data.name.startsWith('Florida sales tax');
   const taxCents = b.lineItems.filter(isTax).reduce((s, l) => s + l.price_data.unit_amount, 0);
   const taxable = b.lineItems.filter(l => !isTax(l)).reduce((s, l) => s + l.price_data.unit_amount, 0);
   ok(taxCents > 0 && Math.abs(taxCents - taxable * 0.06) <= 2, `${where}: tax ${taxCents} on ${taxable}`);
   // Monthly bills 52 weeks a year; every 2 weeks bills 2 weeks.
-  ok(Math.abs(b.visitsPerCycle - (months === 1 ? vpw * 52 / 12 : vpw * 2)) < 1e-9, `${where}: ${b.visitsPerCycle} visits a bill`);
-  // First-time 10% comes off the first bill only: renewals bill the plan price.
-  const planCycleCents = Math.round(p.planPerVisit * b.visitsPerCycle * 100);
+  ok(Math.abs(b.visitsPerCycle - (months === 0.5 ? vpw * 2 : vpw * 52 / 12)) < 1e-9, `${where}: ${b.visitsPerCycle} visits a bill`);
+  // No-contract plan: first-time 10% comes off the first bill only, and
+  // renewals bill the plan price. A term keeps it on every bill, as quoted.
+  const planCycleCents = Math.round((term ? p.perVisit : p.planPerVisit) * b.visitsPerCycle * 100);
   const visitLine = b.lineItems[0].price_data.unit_amount;
   ok(Math.abs(visitLine - planCycleCents) <= 1, `${where}: renewal visits ${visitLine} != plan price ${planCycleCents}`);
-  ok(isFirstTime ? b.firstTimeCreditCents > 0 : b.firstTimeCreditCents === 0, `${where}: first-time credit ${b.firstTimeCreditCents}`);
+  ok(isFirstTime && !term ? b.firstTimeCreditCents > 0 : b.firstTimeCreditCents === 0, `${where}: first-time credit ${b.firstTimeCreditCents}`);
   // Every-visit add-ons recur; one-time ones don't.
   const recurringNames = b.lineItems.filter(l => l.price_data.recurring).map(l => l.price_data.product_data.name);
   if (addonMode === 'every' || addonMode === 'mixed') ok(recurringNames.some(n => n.startsWith(offered[0])), `${where}: every-visit add-on not recurring`);

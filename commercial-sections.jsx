@@ -221,7 +221,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
         {showCards && (
           <>
             <p id="recurring-plans" style={{ fontSize: 20, fontWeight: 500, color: navy, marginTop: 56, marginBottom: 0, scrollMarginTop: 90 }}>Recurring plans</p>
-            <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, clinics, shops and restaurants, billed as one monthly price. No contracts: cancel anytime, with no minimum term and no fee to end your plan. The more often we come, the lower the rate per visit.</p>
+            <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, clinics, shops and restaurants, billed as one monthly price. The monthly plan has no contract: cancel anytime, with no minimum term and no fee to end it. A 6- or 12-month term (26 or 52 weeks) lowers the rate further. The more often we come, the lower the rate per visit.</p>
             {introIsOn() && <p style={{ fontSize: 14, color: "#8a6221", fontWeight: 600, marginTop: 6, maxWidth: "56ch" }}>Intro pricing: up to {Math.round(GPC_PRICING.COMMERCIAL_INTRO.pct * 100)}% off every visit on plans booked by {introEndLabel()}.</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
               {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
@@ -310,12 +310,14 @@ function Calculator({ navy, gold, pricing, preset }) {
   // The ladder lives in pricing-model.js so the calculator and the server
   // cannot state different numbers. Do not redefine it here.
   const monthlyDiscountFor = (m) => GPC_PRICING.monthlyDiscountFor(m);
-  // Commercial plans are no-contract: billed monthly (or every two weeks),
-  // cancel anytime, no minimum term and no fee to end the plan. The 6- and
-  // 12-month commitments are residential only (COMMERCIAL_VALID_MONTHS).
+  // The monthly and every-2-weeks plans are no-contract: cancel anytime, no
+  // minimum term and no fee to end the plan. The 6- and 12-month terms run
+  // 26 or 52 weeks from the requested start date and bill monthly.
   const BILLING_PLANS = [
     { key: "monthly", label: "Monthly plan, no contract (7% off)", booking: "Monthly", months: 1 },
     { key: "biweekly", label: "Billed every 2 weeks, no contract (5% off)", booking: "Monthly", months: 0.5 },
+    { key: "6-month", label: "6-month term, 26 weeks (10% off)", booking: "Monthly", months: 6 },
+    { key: "12-month", label: "12-month term, 52 weeks (15% off)", booking: "Monthly", months: 12 },
     { key: "one-time", label: "One-time or deep clean (per visit)", booking: "One-time", months: 1 },
   ];
   // Add-ons and their prices come from pricing-model.js (COMMERCIAL_ADDONS),
@@ -422,8 +424,9 @@ function Calculator({ navy, gold, pricing, preset }) {
   // displayed number stays honest even when the floor clamp above kicks in.
   const appliedDiscountPct = standardPrice > 0 ? discount / standardPrice : 0;
   const displayFrequency = booking === "One-time" ? "1 visit" : frequency;
-  const billingKey = !booking ? "" : booking === "One-time" ? "one-time" : (months >= 1 ? "monthly" : "biweekly");
-  const bookingLabel = !booking ? "" : booking === "One-time" ? "One-time" : (months >= 1 ? "Monthly plan, no contract" : "Every 2 weeks, no contract");
+  const billingKey = !booking ? "" : booking === "One-time" ? "one-time" : (months >= 12 ? "12-month" : months >= 6 ? "6-month" : months >= 1 ? "monthly" : "biweekly");
+  const bookingLabel = !booking ? "" : booking === "One-time" ? "One-time" : (months >= 12 ? "12-month term (52 weeks)" : months >= 6 ? "6-month term (26 weeks)" : months >= 1 ? "Monthly plan, no contract" : "Every 2 weeks, no contract");
+  const isTerm = booking === "Monthly" && months >= 6;
   const setBillingPlan = (key) => {
     if (!key) { setBooking(""); setMonths(1); return; }
     const plan = BILLING_PLANS.find(p => p.key === key);
@@ -432,10 +435,14 @@ function Calculator({ navy, gold, pricing, preset }) {
     setMonths(plan.months);
   };
   const visitsPerWeek = parseInt(frequency, 10) || 1;
-  const visitsCount = !booking ? 0 : booking === "One-time" ? 1 : visitsPerWeek * months * 4;
-  // Visits the bill pays for: the monthly plan is priced on 52 weeks a year
-  // (about 4.33 weeks a month), the same as functions/_lib/pricing.js.
-  const billedVisits = !booking ? 0 : booking === "One-time" ? 1 : GPC_PRICING.billedVisitsPerCycle("commercial", months, visitsPerWeek);
+  // Plans are priced on 52 weeks a year, the same as functions/_lib/pricing.js:
+  // a monthly bill pays for about 4.33 weeks of visits, and a 6- or 12-month
+  // term schedules and prices 26 or 52 weeks of visits.
+  const visitsCount = !booking ? 0 : booking === "One-time" ? 1 : GPC_PRICING.scheduledVisits(months, visitsPerWeek);
+  // Visits the booking's price pays for (one bill, or the whole term).
+  const billedVisits = !booking ? 0 : booking === "One-time" ? 1 : GPC_PRICING.billedVisitsForBooking("commercial", months, visitsPerWeek);
+  // Visits one bill pays for.
+  const cycleVisits = !booking ? 0 : booking === "One-time" ? 1 : GPC_PRICING.billedVisitsPerCycle("commercial", months, visitsPerWeek);
   const addonOccurrences = (name) => { const v = addonQty[name]; return v && v <= visitsCount ? v : visitsCount; };
   // An add-on booked for every visit is billed with the visits.
   const isEveryVisit = (name) => visitsCount > 1 && addonOccurrences(name) >= visitsCount;
@@ -451,9 +458,10 @@ function Calculator({ navy, gold, pricing, preset }) {
   // What every bill on a plan charges: the visits plus add-ons booked for
   // every visit. Other add-ons bill once, on the first bill only, which is
   // how functions/_lib/subscription-billing.js bills Stripe.
-  const everyVisitAddons = addons.reduce((sum, name) => sum + (isEveryVisit(name) ? addonTotal(name) : 0), 0);
-  const oneTimeAddons = totalAddons - everyVisitAddons;
-  const recurringWithTax = booking === "One-time" ? totalWithTax : (perVisit * billedVisits + everyVisitAddons) * (1 + FL_TAX_RATE);
+  const everyVisitAddons = addons.reduce((sum, name) => sum + (isEveryVisit(name) ? addonPrice(name) * cycleVisits : 0), 0);
+  const oneTimeAddons = addons.reduce((sum, name) => sum + (isEveryVisit(name) ? 0 : addonTotal(name)), 0);
+  const recurringWithTax = booking === "One-time" ? totalWithTax : (perVisit * cycleVisits + everyVisitAddons) * (1 + FL_TAX_RATE);
+  const firstBillWithTax = recurringWithTax + (booking === "One-time" ? 0 : oneTimeAddons * (1 + FL_TAX_RATE));
 
   const missingRequired = !firstName.trim() || !lastName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim() || !zip.trim();
   const handleBookIt = () => {
@@ -693,13 +701,19 @@ function Calculator({ navy, gold, pricing, preset }) {
                   <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0 }}>{booking === "One-time" ? `Final price — one-time visit` : months >= 1 ? `Monthly price — ${displayFrequency}` : `Price every 2 weeks — ${displayFrequency}`}</p>
                   <p style={{ fontSize: 40, fontWeight: 600, color: gold, margin: "6px 0 0" }}>${money(recurringWithTax)}{booking !== "One-time" && <span style={{ fontSize: 16, fontWeight: 400, color: "rgba(255,255,255,0.6)" }}>{months >= 1 ? " / month" : " / 2 weeks"}</span>}</p>
                   {booking !== "One-time" && visitsCount > 0 && (
-                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>That's ${money(perVisit)} per visit{months >= 1 ? `, about ${(Math.round(billedVisits * 100) / 100).toLocaleString("en-US")} visits a month (52 weeks a year)` : ` for ${visitsCount} visits`}{everyVisitAddons > 0 ? ", plus every-visit add-ons" : ""}, plus 6% sales tax.</p>
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>That's ${money(perVisit)} per visit{months >= 1 ? `, about ${(Math.round(cycleVisits * 100) / 100).toLocaleString("en-US")} visits a month (52 weeks a year)` : ` for ${visitsCount} visits`}{everyVisitAddons > 0 ? ", plus every-visit add-ons" : ""}, plus 6% sales tax.</p>
                   )}
                   {booking !== "One-time" && oneTimeAddons > 0 && (
-                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>First bill ${money(totalWithTax)}, including ${money(oneTimeAddons * (1 + FL_TAX_RATE))} in one-time add-ons with tax.</p>
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>First bill ${money(firstBillWithTax)}, including ${money(oneTimeAddons * (1 + FL_TAX_RATE))} in one-time add-ons with tax.</p>
                   )}
-                  {booking !== "One-time" && (
+                  {isTerm && (
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>{months} monthly bills over {months >= 12 ? 52 : 26} weeks ({visitsCount} visits), starting on the date you pick. Term total ${money(totalWithTax)} with tax.</p>
+                  )}
+                  {booking !== "One-time" && !isTerm && (
                     <p style={{ fontSize: 12.5, color: "#9ee6a8", margin: "8px 0 0" }}>No contract. Cancel anytime, with no minimum term and no fee to end your plan.</p>
+                  )}
+                  {isTerm && (
+                    <p style={{ fontSize: 12.5, color: "#9ee6a8", margin: "8px 0 0" }}>You can cancel early. The term discount is then settled against the visits done, as the Service Agreement explains.</p>
                   )}
                 </div>
 

@@ -142,7 +142,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
         {showCards && (
           <>
             <p id="recurring-plans" style={{ fontSize: 20, fontWeight: 500, color: navy, marginTop: 56, marginBottom: 0, scrollMarginTop: 90 }}>Recurring plans</p>
-            <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for second homes, primary residences and high-use properties, billed monthly. No contracts — cancel anytime.</p>
+            <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for second homes, primary residences and high-use properties, billed monthly. The monthly and every-2-weeks plans have no contract and cancel anytime. A 6- or 12-month term (26 or 52 weeks) costs less per visit.</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
               {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
                 <div key={name} style={{ border: `1px solid ${badge ? gold : (booking === "Subscription" ? gold : "#d8d3c8")}`, boxShadow: badge ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "30px 26px", background: "#fff", cursor: "pointer", position: "relative" }}>
@@ -627,7 +627,7 @@ function Calculator({ navy, gold, pricing, preset }) {
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed monthly: about {Math.round(billedVisits * 100) / 100} visits a month (52 weeks a year).</p>
                   )}
                   {booking === "Monthly" && months >= 6 && (
-                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed ${money(termMonthlyBill)} a month for {months} months ({visitsCount} visits, {months === 12 ? 52 : 26} weeks){addons.some(n => !isEveryVisit(n)) ? ", plus one-time add-ons on the first bill" : ""}.</p>
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed ${money(termMonthlyBill)} a month for {months} months ({visitsCount} visits over {months === 12 ? 52 : 26} weeks, starting on the date you pick){addons.some(n => !isEveryVisit(n)) ? ", plus one-time add-ons on the first bill" : ""}.</p>
                   )}
                 </div>
 

@@ -367,9 +367,12 @@
   // different numbers. One definition, read by everything, makes that
   // structurally impossible rather than a thing to remember.
   const VALID_MONTHS = [0.5, 1, 6, 12];
-  // Commercial plans are no-contract only: biweekly or monthly, cancel
-  // anytime, no minimum term. The 6- and 12-month commitments are residential.
-  const COMMERCIAL_VALID_MONTHS = [0.5, 1];
+  // Commercial offers the same plans as residential: no-contract biweekly or
+  // monthly, or a 6- or 12-month term (26 or 52 weeks from the start date the
+  // client requests, billed monthly).
+  const COMMERCIAL_VALID_MONTHS = [0.5, 1, 6, 12];
+  // Weeks in a 6- or 12-month term.
+  const TERM_WEEKS = { 6: 26, 12: 52 };
 
   // A year has 52 weeks, so a month averages 52 / 12 = 4.33 weeks. Plans are
   // priced on that, not on a flat 4 weeks (which billed a weekly client 48
@@ -395,7 +398,7 @@
     const m = Number(months);
     if (m === 0.5) return v * 2;
     if (m === 1) return v * 4;
-    return Math.round(v * m * WEEKS_PER_MONTH);
+    return v * (TERM_WEEKS[m] || Math.round(m * WEEKS_PER_MONTH));
   }
 
   // Visits the booking's own price pays for: one bill on a no-contract plan,
@@ -620,7 +623,7 @@
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
     COMMERCIAL_RATE_PER_SQFT, commercialRateBand, COMMERCIAL_INTRO, commercialIntroActive,
     COMMERCIAL_ADDONS, COMMERCIAL_INCLUDED, commercialAddonsFor, commercialAddonUnitPrice,
-    COMMERCIAL_VALID_MONTHS, WEEKS_PER_MONTH, billedVisitsPerCycle, scheduledVisits, billedVisitsForBooking,
+    COMMERCIAL_VALID_MONTHS, TERM_WEEKS, WEEKS_PER_MONTH, billedVisitsPerCycle, scheduledVisits, billedVisitsForBooking,
   };
 
 })(typeof globalThis !== "undefined" ? globalThis : window);

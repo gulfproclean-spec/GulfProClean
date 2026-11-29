@@ -8,18 +8,9 @@ function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-// 6- and 12-month plans are sold as a commitment, which Stripe has no native
-// concept of — subscription_data.cancel_at is what actually enforces it:
-// Stripe stops billing and auto-cancels the subscription at the term end
-// rather than renewing forever. Term start is the first scheduled visit
-// (falls back to now if one somehow isn't set yet).
-function commitmentCancelAt(booking, months) {
-  if (months !== 6 && months !== 12) return null;
-  const start = booking.scheduled_date ? new Date(`${String(booking.scheduled_date).slice(0, 10)}T00:00:00`) : new Date();
-  const end = new Date(start);
-  end.setMonth(end.getMonth() + months);
-  return Math.floor(end.getTime() / 1000);
-}
+// 6- and 12-month plans bill 6 or 12 monthly bills. Checkout can't set an
+// end date on the subscription it creates, so the Stripe webhook sets
+// cancel_at once checkout completes (see functions/_lib/subscription-term.js).
 
 export async function onRequestPost(context) {
   // A handful of steps below (the initial booking lookup chief among them)
@@ -80,8 +71,6 @@ async function startCheckout({ env, request, params }) {
       return json({ error: e.message || 'Could not set up billing' }, 502);
     }
 
-    const cancelAt = commitmentCancelAt(booking, months);
-
     // First-time 10% on a no-contract plan: off the first bill only, as a
     // single-use coupon, so renewals bill the plan price.
     let discounts;
@@ -111,8 +100,7 @@ async function startCheckout({ env, request, params }) {
         line_items: billing.lineItems,
         ...(discounts ? { discounts } : {}),
         subscription_data: {
-          metadata: { booking_id: booking.id },
-          ...(cancelAt ? { cancel_at: cancelAt } : {}),
+          metadata: { booking_id: booking.id, term_months: String(months) },
         },
       });
     } catch (e) {

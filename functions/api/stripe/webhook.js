@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
-import { verifyStripeWebhookSignature } from '../../_lib/stripe.js';
+import { verifyStripeWebhookSignature, stripeRequest } from '../../_lib/stripe.js';
 import { markBookingPaid } from '../../_lib/payments.js';
+import { isTermPlan, billingEndAfter } from '../../_lib/subscription-term.js';
 
 // Subscription events (invoice.*, customer.subscription.*) don't carry a
 // booking id directly — they carry a Stripe subscription id, which we
@@ -10,6 +11,27 @@ async function findBookingBySubscription(sql, subscriptionId) {
   if (!subscriptionId) return null;
   const rows = await sql`select id from bookings where stripe_subscription_id = ${subscriptionId}`;
   return rows[0] || null;
+}
+
+// A 6- or 12-month plan stops billing after 6 or 12 monthly bills: set the
+// subscription's cancel_at to exactly that many billing months after its
+// first bill, so it ends on a billing boundary with no partial bill. Safe to
+// run again (Stripe retries webhooks): it sets the same date.
+async function endTermBilling(sql, env, session) {
+  const subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
+  if (!subscriptionId) return;
+  try {
+    const rows = await sql`select months, booking_type from bookings where id = ${session.client_reference_id}`;
+    const booking = rows[0];
+    if (!booking || booking.booking_type !== 'Monthly' || !isTermPlan(booking.months)) return;
+    const sub = await stripeRequest(env, 'GET', `subscriptions/${subscriptionId}`);
+    const cancelAt = billingEndAfter(sub.billing_cycle_anchor || sub.start_date, Number(booking.months));
+    if (!cancelAt || sub.cancel_at === cancelAt) return;
+    await stripeRequest(env, 'POST', `subscriptions/${subscriptionId}`, { cancel_at: cancelAt, proration_behavior: 'none' });
+  } catch (e) {
+    // The booking is paid either way; log so the term end can be set by hand.
+    console.error('Could not set the term end on subscription', subscriptionId, e && e.message);
+  }
 }
 
 export async function onRequestPost({ env, request }) {
@@ -40,6 +62,7 @@ export async function onRequestPost({ env, request }) {
         paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id,
         subscriptionId: typeof session.subscription === 'string' ? session.subscription : session.subscription?.id,
       });
+      await endTermBilling(sql, env, session);
     }
   }
 

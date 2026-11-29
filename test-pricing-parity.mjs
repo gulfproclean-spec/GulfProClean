@@ -96,7 +96,7 @@ for (const tier of TIERS) {
   for (const site of RES_HOMES) for (const plan of PLANS) {
     await check('residential', site, RES_FACTORS, tier, plan, '1 visit weekly');
   }
-  // Commercial plans are no-contract only (biweekly or monthly).
+  // Commercial offers every plan: biweekly, monthly, and 6- or 12-month terms.
   for (const site of COM_SITES) for (const plan of PLANS.filter(p => p.booking === 'One-time' || MODEL.COMMERCIAL_VALID_MONTHS.includes(p.months))) {
     for (const f of ['1 visit weekly', '3 visits weekly', '5 visits weekly']) {
       await check('commercial', site, COM_FACTORS, tier, plan, f);

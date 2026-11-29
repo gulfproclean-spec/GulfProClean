@@ -64,12 +64,18 @@ const waxLittle = M.commercialAddonUnitPrice('Floor strip & wax', { ...office, h
 const waxMostly = M.commercialAddonUnitPrice('Floor strip & wax', { ...office, hardFloorPct: '76–100%' });
 ok(waxMostly > waxLittle, `strip & wax ignores floor mix (${waxLittle} vs ${waxMostly})`);
 
-// Commercial plans are no-contract: 6- and 12-month terms are refused.
+// Commercial offers 6- and 12-month terms too: 26 or 52 weeks of visits.
 for (const months of [6, 12]) {
+  const p = await computeBookingPricing(null, { page: 'commercial', tier: 'Essential', booking: 'Monthly', months, frequency: '2 visits weekly', ...office, hardFloorPct: '26–50%', addons: [], extraAddons: [] }, false);
+  ok(p.visitsCount === 2 * (months === 12 ? 52 : 26) && p.billedVisits === p.visitsCount, `commercial ${months}-month term covers ${p.visitsCount} visits`);
+  ok(p.monthlyDiscountPct > 0, `commercial ${months}-month term has no discount`);
+}
+// Other plan lengths are still refused.
+for (const months of [2, 3, 24]) {
   let refused = false;
   try { await computeBookingPricing(null, { page: 'commercial', tier: 'Essential', booking: 'Monthly', months, frequency: '1 visit weekly', ...office, hardFloorPct: '26–50%', addons: [], extraAddons: [] }, false); }
   catch (e) { refused = true; }
-  ok(refused, `commercial ${months}-month commitment accepted`);
+  ok(refused, `commercial ${months}-month plan accepted`);
 }
 
 console.log(`${checks} checks`);
@@ -78,4 +84,4 @@ if (failures.length) {
   failures.slice(0, 25).forEach(x => console.error('  ' + x));
   process.exit(1);
 }
-console.log('PASS — add-ons follow the business type and match the server; plans are no-contract');
+console.log('PASS — add-ons follow the business type and match the server; 6- and 12-month terms cover 26 or 52 weeks');

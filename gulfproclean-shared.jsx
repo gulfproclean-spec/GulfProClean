@@ -24,7 +24,7 @@ const SECTION_PAGES = {
   residential: [
     { slug: "residential.html",          nav: "Overview",      title: "Residential cleaning",  blurb: "Who we are, what we clean, and how to reach the rest of it." },
     { slug: "residential-tiers.html",    nav: "Service Tiers", title: "Choose how deep we go", blurb: "Essential, Preferred and Premium compared line by line." },
-    { slug: "residential-plans.html",    nav: "Plans",         title: "One-time or on repeat", blurb: "A single visit, or standing coverage billed monthly. No contracts." },
+    { slug: "residential-plans.html",    nav: "Plans",         title: "One-time or on repeat", blurb: "A single visit, or standing coverage billed monthly. Monthly plans have no contract." },
     { slug: "residential-addons.html",   nav: "Add-Ons",       title: "Add-on services",       blurb: "Ovens, windows, baseboards, carpets — added to any visit." },
     { slug: "residential-quote.html",    nav: "Pricing",       title: "Pricing & plans",  blurb: "General pricing and plans for everyone — create a free account for your exact price." },
     { slug: "residential-home-os.html",  nav: "Home Care",     title: "Home Operating System", blurb: "What we watch between visits, and how cleaning becomes home care." },
@@ -483,7 +483,7 @@ function useLegacyAnchorRedirect(side) {
 
 function PromoBanner({ navy = NAVY, gold = GOLD }) {
   return (
-    <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, textAlign: "center", padding: "13px 20px", fontWeight: 700, fontSize: 14.5, letterSpacing: "0.02em" }}>✦ No contracts. Cancel anytime. ✦ <a href="tel:+18506775077" style={{ color: navy, textDecoration: "underline", whiteSpace: "nowrap" }}>Call 850-677-5077</a></div>
+    <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, textAlign: "center", padding: "13px 20px", fontWeight: 700, fontSize: 14.5, letterSpacing: "0.02em" }}>✦ No-contract monthly plans. Cancel anytime. ✦ <a href="tel:+18506775077" style={{ color: navy, textDecoration: "underline", whiteSpace: "nowrap" }}>Call 850-677-5077</a></div>
   );
 }
 

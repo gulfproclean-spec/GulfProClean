@@ -129,9 +129,8 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   if (booking !== 'One-time' && booking !== 'Monthly') throw new PricingError('Invalid billing type.');
   const monthsVal = booking === 'Monthly' ? Number(months) : 1;
   if (booking === 'Monthly' && !VALID_MONTHS.includes(monthsVal)) throw new PricingError('Invalid number of months.');
-  // Commercial plans are no-contract (biweekly or monthly, cancel anytime).
   if (page === 'commercial' && booking === 'Monthly' && !MODEL.COMMERCIAL_VALID_MONTHS.includes(monthsVal)) {
-    throw new PricingError('Commercial plans are billed biweekly or monthly with no contract.');
+    throw new PricingError('Invalid number of months.');
   }
 
   let modelInput, visitsCount, scopeVal;
