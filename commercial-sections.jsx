@@ -155,6 +155,16 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
     if (!window.GPC_PRICING) return null;
     return GPC_PRICING.quote("commercial", COM_STARTER_PROPERTY, name);
   };
+  // Monthly plan price on the starter property at the card's cadence:
+  // the no-contract monthly per-visit price x visits in a monthly cycle,
+  // the same sum the monthly invoice uses (visits per week x 4).
+  const monthlyFor = (name, calcFrequency) => {
+    if (!window.GPC_PRICING) return null;
+    const vpw = parseInt(calcFrequency, 10) || 1;
+    const q = GPC_PRICING.quote("commercial", { ...COM_STARTER_PROPERTY, visitsPerWeek: vpw }, name);
+    const perVisit = GPC_PRICING.recurringPerVisit(q, "Monthly", 1);
+    return { perVisit, monthly: perVisit * vpw * 4 };
+  };
 
   const subs = [
     ["Essential", null, "Small offices · Light traffic", "1 cleaning / week · weekly cadence",
@@ -211,7 +221,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
         {showCards && (
           <>
             <p id="recurring-plans" style={{ fontSize: 20, fontWeight: 500, color: navy, marginTop: 56, marginBottom: 0, scrollMarginTop: 90 }}>Recurring plans</p>
-            <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, restaurants and multi-site portfolios, billed monthly. No contracts — cancel anytime. The more often we come, the lower the rate per visit.</p>
+            <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, clinics, shops and restaurants, billed as one monthly price. No contracts: cancel anytime, with no minimum term and no fee to end your plan. The more often we come, the lower the rate per visit.</p>
             {introIsOn() && <p style={{ fontSize: 14, color: "#8a6221", fontWeight: 600, marginTop: 6, maxWidth: "56ch" }}>Intro pricing: up to {Math.round(GPC_PRICING.COMMERCIAL_INTRO.pct * 100)}% off every visit on plans booked by {introEndLabel()}.</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
               {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
@@ -220,6 +230,9 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
                   <h4 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 20, color: navy, margin: 0 }}>{name}</h4>
                   <p style={{ fontSize: 12.5, color: "#7a746a", margin: "6px 0 0" }}>{audience}</p>
                   <p style={{ fontSize: 12.5, color: "#7a746a", margin: "16px 0 0" }}>{cadence}</p>
+                  {(() => { const m = monthlyFor(name, calcFrequency); return m ? (
+                    <p style={{ fontSize: 18, fontWeight: 600, color: "#8a6221", margin: "10px 0 0" }}>From ${Math.round(m.monthly)}<span style={{ fontSize: 12, fontWeight: 400, color: "#7a746a" }}> / month · about ${Math.round(m.perVisit)} a visit</span></p>
+                  ) : null; })()}
                   <PlanList gold={gold} items={features} />
                   <a href={quoteLinkFor("commercial", { tier: name, frequency: calcFrequency })} style={{ display: "inline-block", marginTop: 22, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, width: "100%", textAlign: "center", boxSizing: "border-box" }}>Choose {name} — get your price</a>
                 </div>
@@ -232,13 +245,49 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
   );
 }
 
+// Published add-on rates by business type, read from the same catalog the
+// calculator and the server price from (pricing-model.js COMMERCIAL_ADDONS).
+const ADDON_UNIT_WORDS = {
+  sqft: "per sq ft", hardFloorSqft: "per sq ft of hard floor", carpetSqft: "per sq ft of carpet",
+  restrooms: "per restroom", areas: "per kitchen or service area", entrances: "per entrance", offices: "per room",
+};
+function addonRateText(spec) {
+  const parts = Object.entries(spec.parts).map(([unit, rate]) =>
+    ("$" + (rate < 1 ? rate.toFixed(2) : rate) + " " + (ADDON_UNIT_WORDS[unit] || "")).trim());
+  return parts.join(" + ") + ", $" + spec.min + " minimum";
+}
+function AddonRateList({ navy }) {
+  if (!window.GPC_PRICING) return null;
+  const types = Object.keys(GPC_PRICING.COMMERCIAL_INCLUDED);
+  const title = (t) => t === "Retail / high traffic" ? "Retail" : t === "Standard office" ? "Office" : t;
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginTop: 28 }}>
+      {types.map(t => (
+        <div key={t} style={{ background: "#fff", border: "1px solid #d8d3c8", borderRadius: 6, padding: "20px 22px" }}>
+          <h3 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 18, color: navy, margin: 0 }}>{title(t)}</h3>
+          <p style={{ fontSize: 12.5, color: "#7a746a", margin: "6px 0 10px", lineHeight: 1.5 }}>Every visit includes: {GPC_PRICING.COMMERCIAL_INCLUDED[t].join(", ").toLowerCase()}.</p>
+          <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            {GPC_PRICING.commercialAddonsFor(t).map(name => (
+              <li key={name} style={{ fontSize: 13, color: "#3d4a4d", padding: "6px 0", borderTop: "1px solid #f0ede5" }}>
+                <strong style={{ color: navy, fontWeight: 600 }}>{name}</strong>
+                <span style={{ display: "block", fontSize: 12, color: "#7a746a" }}>{addonRateText(GPC_PRICING.COMMERCIAL_ADDONS[name])}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function AddOns({ navy, gold }) {
   return (
     <section id="addons" style={{ background: CREAM, padding: "56px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         <Kicker gold="#8a6221">Add-ons</Kicker>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 32, color: navy, margin: 0, maxWidth: 640 }}>Commercial Add-On Services</h1>
-        <p style={{ fontSize: 15.5, lineHeight: 1.6, color: "#3d4a4d", marginTop: 14, maxWidth: "58ch" }}>Actual cost is calculated from your property's square footage, restroom count and service areas in the estimate below.</p>
+        <p style={{ fontSize: 15.5, lineHeight: 1.6, color: "#3d4a4d", marginTop: 14, maxWidth: "58ch" }}>Each business type gets the add-ons that fit it. Your exact price is worked out from your square footage, floors, restrooms and service areas when you build your estimate.</p>
+        <AddonRateList navy={navy} />
         <img src="assets/commercial-addons.jpg" alt="Commercial add-on services: post-construction cleanup, exterior window washing, high/low dusting, restroom deep sanitize, trash and dumpster area detail, carpet extraction, kitchen equipment degreasing, pressure washing entryways and dumpster pads" style={{ width: "100%", display: "block", marginTop: 32, borderRadius: 6 }} />
         <a href="commercial-quote.html" style={{ display: "inline-block", marginTop: 24, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Build your estimate</a>
       </div>
@@ -261,23 +310,18 @@ function Calculator({ navy, gold, pricing, preset }) {
   // The ladder lives in pricing-model.js so the calculator and the server
   // cannot state different numbers. Do not redefine it here.
   const monthlyDiscountFor = (m) => GPC_PRICING.monthlyDiscountFor(m);
+  // Commercial plans are no-contract: billed monthly (or every two weeks),
+  // cancel anytime, no minimum term and no fee to end the plan. The 6- and
+  // 12-month commitments are residential only (COMMERCIAL_VALID_MONTHS).
   const BILLING_PLANS = [
-    { key: "one-time", label: "One-time (Standard price)", booking: "One-time", months: 1 },
-    { key: "biweekly", label: "Biweekly (5% discount)", booking: "Monthly", months: 0.5 },
-    { key: "monthly", label: "Monthly (7% discount)", booking: "Monthly", months: 1 },
-    { key: "6-month", label: "6-Month Subscription (10% discount)", booking: "Monthly", months: 6 },
-    { key: "12-month", label: "12-Month Subscription (15% discount)", booking: "Monthly", months: 12 },
+    { key: "monthly", label: "Monthly plan, no contract (7% off)", booking: "Monthly", months: 1 },
+    { key: "biweekly", label: "Billed every 2 weeks, no contract (5% off)", booking: "Monthly", months: 0.5 },
+    { key: "one-time", label: "One-time or deep clean (per visit)", booking: "One-time", months: 1 },
   ];
-  const addonPricing = {
-    "Post-construction cleanup": { rate: 0.25, unit: "sqft", min: 750 },
-    "Exterior window washing": { rate: 0.75, unit: "sqft", min: 350 },
-    "High / low dusting": { rate: 0.08, unit: "sqft", min: 250 },
-    "Restroom deep sanitize": { rate: 75, unit: "restrooms", min: 250 },
-    "Trash & dumpster area detail": { rate: 175, unit: "areas", min: 175 },
-    "Carpet extraction": { rate: 0.35, unit: "sqft", min: 300 },
-    "Kitchen equipment degreasing": { rate: 175, unit: "areas", min: 250 },
-    "Pressure washing — entryways/dumpster pads": { rate: 0.35, unit: "sqft", min: 300 }
-  };
+  // Add-ons and their prices come from pricing-model.js (COMMERCIAL_ADDONS),
+  // the same catalog the server charges from. Only the add-ons offered for
+  // the chosen business type are shown.
+
   const occupancyDesc = {
     "Light": "Primarily employees, limited visitors",
     "Moderate": "Regular employee and visitor traffic",
@@ -305,7 +349,8 @@ function Calculator({ navy, gold, pricing, preset }) {
   const [frequency, setFrequency] = React.useState("");
   const [addons, setAddons] = React.useState([]);
   const [addonQty, setAddonQty] = React.useState({});
-  const [booking, setBooking] = React.useState("");
+  // A monthly, no-contract plan is the default for recurring work.
+  const [booking, setBooking] = React.useState("Monthly");
   const [months, setMonths] = React.useState(1);
   const [presetNotice, setPresetNotice] = React.useState(false);
   React.useEffect(() => {
@@ -351,8 +396,13 @@ function Calculator({ navy, gold, pricing, preset }) {
     ? GPC_PRICING.quote("commercial", facilityInput, tier)
     : null;
 
-  const scopeVal = { sqft: sqftNum, restrooms: restroomsNum, areas: areasNum };
-  const addonPrice = (name) => { const p = addonPricing[name]; return Math.round(Math.max(p.rate * scopeVal[p.unit], p.min)); };
+  const addonInput = { ...facilityInput, areas: areasNum };
+  const availableAddons = propertyType ? GPC_PRICING.commercialAddonsFor(propertyType) : [];
+  const addonPrice = (name) => GPC_PRICING.commercialAddonUnitPrice(name, addonInput) || 0;
+  // Changing the business type drops add-ons that type doesn't offer.
+  React.useEffect(() => {
+    setAddons(a => a.filter(n => availableAddons.includes(n)));
+  }, [propertyType]);
   // est.price IS the standard one-time price — already positioned against
   // the cost floor and the market reference by pricing-model.js. Nothing
   // further is applied here; recurring plans discount directly off it.
@@ -372,8 +422,8 @@ function Calculator({ navy, gold, pricing, preset }) {
   // displayed number stays honest even when the floor clamp above kicks in.
   const appliedDiscountPct = standardPrice > 0 ? discount / standardPrice : 0;
   const displayFrequency = booking === "One-time" ? "1 visit" : frequency;
-  const billingKey = !booking ? "" : booking === "One-time" ? "one-time" : (months >= 12 ? "12-month" : months >= 6 ? "6-month" : months >= 1 ? "monthly" : "biweekly");
-  const bookingLabel = !booking ? "" : booking === "One-time" ? "One-time" : (months >= 12 ? "12-Month Subscription" : months >= 6 ? "6-Month Subscription" : months >= 1 ? "Monthly" : "Biweekly");
+  const billingKey = !booking ? "" : booking === "One-time" ? "one-time" : (months >= 1 ? "monthly" : "biweekly");
+  const bookingLabel = !booking ? "" : booking === "One-time" ? "One-time" : (months >= 1 ? "Monthly plan, no contract" : "Every 2 weeks, no contract");
   const setBillingPlan = (key) => {
     if (!key) { setBooking(""); setMonths(1); return; }
     const plan = BILLING_PLANS.find(p => p.key === key);
@@ -410,7 +460,7 @@ function Calculator({ navy, gold, pricing, preset }) {
       tier, booking, months, frequency, displayFrequency, bookingLabel,
       addons: addons.map(name => ({ name, occurrences: addonOccurrences(name), unitPrice: addonPrice(name), total: addonPrice(name) * addonOccurrences(name) })),
       addonsTotalAmount: totalAddons,
-      allAddonPricing: Object.fromEntries(Object.keys(addonPricing).map(name => [name, addonPrice(name)])),
+      allAddonPricing: Object.fromEntries(availableAddons.map(name => [name, addonPrice(name)])),
       standardPrice, afterBooking, visitsCount, grossTotal,
       regularPrice: est ? est.regularPrice : standardPrice,
       introApplied: !!(est && est.introApplied),
@@ -551,12 +601,19 @@ function Calculator({ navy, gold, pricing, preset }) {
         </div>
 
         <div className="calc-two-col" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(280px,0.9fr)", gap: 20, marginTop: 20, alignItems: "start" }}>
-          <label style={{ background: "#fff", borderRadius: 8, padding: 20 }}><span style={labelStyle}>Add-ons</span>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 280, overflowY: "auto", border: "1px solid #d8d3c8", borderRadius: 3, padding: 10 }}>
-              {Object.keys(addonPricing).sort((a, b) => a.localeCompare(b)).map(name => (
+          <label style={{ background: "#fff", borderRadius: 8, padding: 20 }}><span style={labelStyle}>{propertyType ? `Add-ons for ${propertyType === "Retail / high traffic" ? "retail" : propertyType.toLowerCase()}` : "Add-ons"}</span>
+            {propertyType && GPC_PRICING.COMMERCIAL_INCLUDED[propertyType] && (
+              <div style={{ fontSize: 12.5, color: "#3d4a4d", margin: "0 0 10px", lineHeight: 1.5 }}>
+                <strong style={{ color: navy }}>Every visit includes:</strong> {GPC_PRICING.COMMERCIAL_INCLUDED[propertyType].join(" · ")}
+              </div>
+            )}
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 320, overflowY: "auto", border: "1px solid #d8d3c8", borderRadius: 3, padding: 10 }}>
+              {!propertyType && <p style={{ fontSize: 13, color: "#7a746a", margin: 0 }}>Pick your property type above to see the add-ons for your business.</p>}
+              {availableAddons.map(name => (
                 <div key={name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", borderBottom: "1px solid #f0ede5", flexWrap: "wrap" }}>
                   <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: navy }}>
-                    <input type="checkbox" checked={addons.includes(name)} onChange={() => toggleAddon(name)} />{name}
+                    <input type="checkbox" checked={addons.includes(name)} onChange={() => toggleAddon(name)} />
+                    <span>{name}<span style={{ display: "block", fontSize: 11.5, color: "#7a746a" }}>{GPC_PRICING.COMMERCIAL_ADDONS[name].note}</span></span>
                   </label>
                   <span style={{ marginLeft: "auto", color: "#7a746a", fontSize: 13 }}>${money(addonPrice(name))}</span>
                   {addons.includes(name) && (
@@ -621,8 +678,14 @@ function Calculator({ navy, gold, pricing, preset }) {
                 </div>
 
                 <div style={{ borderTop: "1px solid rgba(255,255,255,0.15)", marginTop: 16, paddingTop: 16 }}>
-                  <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0 }}>Final price — {bookingLabel}, {displayFrequency}</p>
-                  <p style={{ fontSize: 40, fontWeight: 600, color: gold, margin: "6px 0 0" }}>${money(totalWithTax)}</p>
+                  <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0 }}>{booking === "One-time" ? `Final price — one-time visit` : months >= 1 ? `Monthly price — ${displayFrequency}` : `Price every 2 weeks — ${displayFrequency}`}</p>
+                  <p style={{ fontSize: 40, fontWeight: 600, color: gold, margin: "6px 0 0" }}>${money(totalWithTax)}{booking !== "One-time" && <span style={{ fontSize: 16, fontWeight: 400, color: "rgba(255,255,255,0.6)" }}>{months >= 1 ? " / month" : " / 2 weeks"}</span>}</p>
+                  {booking !== "One-time" && visitsCount > 0 && (
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>That's ${money(perVisit)} per visit for {visitsCount} visits{totalAddons > 0 ? ", plus add-ons" : ""}, before tax.</p>
+                  )}
+                  {booking !== "One-time" && (
+                    <p style={{ fontSize: 12.5, color: "#9ee6a8", margin: "8px 0 0" }}>No contract. Cancel anytime, with no minimum term and no fee to end your plan.</p>
+                  )}
                 </div>
 
                 {est && est.vsMarketPct > 0.02 && (

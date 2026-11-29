@@ -46,16 +46,8 @@ const COMMERCIAL_HARD_FLOOR_ADJ = { "0–25%": 0, "26–50%": 0.025, "51–75%":
 const areaAdj = (n) => (n <= 1 ? 0 : n <= 3 ? 0.05 : 0.10);
 const highRestroomThreshold = (s) => (s <= 2500 ? 4 : s <= 5000 ? 6 : s <= 10000 ? 10 : s <= 20000 ? 15 : 25);
 
-const COMMERCIAL_ADDON_CATALOG = {
-  "Post-construction cleanup": { rate: 0.25, unit: "sqft", min: 750 },
-  "Exterior window washing": { rate: 0.75, unit: "sqft", min: 350 },
-  "High / low dusting": { rate: 0.08, unit: "sqft", min: 250 },
-  "Restroom deep sanitize": { rate: 75, unit: "restrooms", min: 250 },
-  "Trash & dumpster area detail": { rate: 175, unit: "areas", min: 175 },
-  "Carpet extraction": { rate: 0.35, unit: "sqft", min: 300 },
-  "Kitchen equipment degreasing": { rate: 175, unit: "areas", min: 250 },
-  "Pressure washing — entryways/dumpster pads": { rate: 0.35, unit: "sqft", min: 300 },
-};
+// Commercial add-ons live in pricing-model.js (COMMERCIAL_ADDONS) so the
+// calculator and the server price them from one catalog, by business type.
 
 function clampOccurrences(n, visitsCount) {
   const v = Number(n);
@@ -87,10 +79,10 @@ function resolveResidentialAddon(name, occurrences, visitsCount, modelInput) {
   return { name, unitPrice, occurrences: occ, total: unitPrice * occ };
 }
 
-function resolveCommercialAddon(name, occurrences, visitsCount, scopeVal) {
-  const spec = COMMERCIAL_ADDON_CATALOG[name];
-  if (!spec) throw new PricingError(`Unknown add-on: ${name}`);
-  const unitPrice = Math.round(Math.max(spec.rate * scopeVal[spec.unit], spec.min));
+function resolveCommercialAddon(name, occurrences, visitsCount, modelInput) {
+  if (!Object.prototype.hasOwnProperty.call(MODEL.COMMERCIAL_ADDONS, name)) throw new PricingError(`Unknown add-on: ${name}`);
+  const unitPrice = MODEL.commercialAddonUnitPrice(name, modelInput);
+  if (unitPrice == null) throw new PricingError(`"${name}" isn't offered for a ${modelInput.propertyType} property.`);
   const occ = clampOccurrences(occurrences, visitsCount);
   return { name, unitPrice, occurrences: occ, total: unitPrice * occ };
 }
@@ -133,6 +125,10 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   if (booking !== 'One-time' && booking !== 'Monthly') throw new PricingError('Invalid billing type.');
   const monthsVal = booking === 'Monthly' ? Number(months) : 1;
   if (booking === 'Monthly' && !VALID_MONTHS.includes(monthsVal)) throw new PricingError('Invalid number of months.');
+  // Commercial plans are no-contract (biweekly or monthly, cancel anytime).
+  if (page === 'commercial' && booking === 'Monthly' && !MODEL.COMMERCIAL_VALID_MONTHS.includes(monthsVal)) {
+    throw new PricingError('Commercial plans are billed biweekly or monthly with no contract.');
+  }
 
   let modelInput, visitsCount, scopeVal;
 
@@ -212,6 +208,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     // priced as weekly. Must match the calculator's facilityInput exactly.
     modelInput.visitsPerWeek = booking === 'One-time' ? 1 : visitsPerWeek;
     visitsCount = booking === 'One-time' ? 1 : visitsPerWeek * monthsVal * 4;
+    modelInput.areas = areas;
     scopeVal = { sqft, restrooms, areas };
   } else {
     throw new PricingError('Invalid page.');
@@ -232,7 +229,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
 
   const resolveAddon = page === 'residential'
     ? (name, occ) => resolveResidentialAddon(name, occ, visitsCount, modelInput)
-    : (name, occ) => resolveCommercialAddon(name, occ, visitsCount, scopeVal);
+    : (name, occ) => resolveCommercialAddon(name, occ, visitsCount, modelInput);
 
   const resolvedAddons = (Array.isArray(addons) ? addons : []).map(a => resolveAddon(a.name, a.occurrences));
   const addonsTotalAmount = resolvedAddons.reduce((s, a) => s + a.total, 0);
@@ -289,15 +286,11 @@ export function resolveSingleAddonPrice(page, name, pricingInput, visitsCount) {
   if (page === 'residential') {
     return residentialAddonUnitPrice(name, pricingInput || {});
   }
-  const spec = COMMERCIAL_ADDON_CATALOG[name];
-  if (!spec) return null;
-  const scopeVal = {
-    sqft: Number(pricingInput.sqft),
-    restrooms: Number.isFinite(Number(pricingInput.restrooms))
-      ? Number(pricingInput.restrooms)
-      : COMMERCIAL_RESTROOM_BAND_COUNT[pricingInput.restroomBand],
-    areas: Number(pricingInput.areas),
-  };
-  if (!Number.isFinite(scopeVal.sqft) || !Number.isFinite(scopeVal.restrooms) || !Number.isFinite(scopeVal.areas)) return null;
-  return Math.round(Math.max(spec.rate * scopeVal[spec.unit], spec.min));
+  const input = pricingInput || {};
+  const restrooms = Number.isFinite(Number(input.restrooms)) && input.restrooms !== '' && input.restrooms != null
+    ? Number(input.restrooms)
+    : COMMERCIAL_RESTROOM_BAND_COUNT[input.restroomBand];
+  const scope = { ...input, sqft: Number(input.sqft), restrooms, areas: Number(input.areas) };
+  if (!Number.isFinite(scope.sqft) || !Number.isFinite(scope.restrooms) || !Number.isFinite(scope.areas)) return null;
+  return MODEL.commercialAddonUnitPrice(name, scope);
 }

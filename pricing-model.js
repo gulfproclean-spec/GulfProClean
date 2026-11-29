@@ -367,6 +367,9 @@
   // different numbers. One definition, read by everything, makes that
   // structurally impossible rather than a thing to remember.
   const VALID_MONTHS = [0.5, 1, 6, 12];
+  // Commercial plans are no-contract only: biweekly or monthly, cancel
+  // anytime, no minimum term. The 6- and 12-month commitments are residential.
+  const COMMERCIAL_VALID_MONTHS = [0.5, 1];
 
   function monthlyDiscountFor(m) {
     return m >= 12 ? 0.15      // 12-month commitment
@@ -481,6 +484,98 @@
     };
   }
 
+  // ---------------------------------------------------------------------
+  // Commercial add-ons, by business type. One catalog for the calculator
+  // and the server, so the price shown is the price charged.
+  //
+  // Rates sit at the low end of published US ranges (Housecall Pro
+  // commercial pricing guide, updated Nov 5 2026; Housecall Pro carpet
+  // prices, Oct 2 2026; HomeGuide strip & wax and tile & grout guides;
+  // WebstaurantStore restaurant cleaning guide, Oct 31 2024):
+  //   strip & wax $0.30-1.50/sq ft, floor waxing $0.10-0.40, commercial
+  //   carpet $0.10-0.40 ($0.15-0.25 typical), indoor windows $2-10 each,
+  //   commercial tile & grout $0.50-2.00, surface disinfection $0.05-0.15,
+  //   sidewalks $0.10-0.30, dumpster pads $0.75-1.00, kitchen degreasing
+  //   about $100 per hour.
+  // Each add-on is priced from the facility scope the quote form already
+  // collects. Floor add-ons use the hard-floor or carpet share of the
+  // building, not the whole square footage.
+  const ALL_COM_TYPES = ["Standard office", "Retail / high traffic", "Medical", "Restaurant"];
+  const HARD_FLOOR_SHARE = { "0–25%": 0.125, "26–50%": 0.375, "51–75%": 0.625, "76–100%": 0.875 };
+  const COMMERCIAL_ADDONS = {
+    "Carpet extraction":                { parts: { carpetSqft: 0.18 }, min: 150, types: ALL_COM_TYPES,
+                                          note: "Hot-water extraction of carpeted areas" },
+    "Floor strip & wax":                { parts: { hardFloorSqft: 0.35 }, min: 250, types: ["Standard office", "Retail / high traffic", "Medical"],
+                                          note: "Strip old finish, 3 to 4 new coats on VCT" },
+    "Floor scrub & recoat":             { parts: { hardFloorSqft: 0.18 }, min: 175, types: ["Standard office", "Retail / high traffic", "Medical"],
+                                          note: "Machine scrub and 1 to 2 fresh coats" },
+    "Interior glass & windows":         { parts: { sqft: 0.04 }, min: 95, types: ALL_COM_TYPES,
+                                          note: "Inside of windows, glass doors and partitions" },
+    "Exterior window washing":          { parts: { sqft: 0.04 }, min: 125, types: ALL_COM_TYPES,
+                                          note: "Ground-floor exterior glass and storefront" },
+    "High / low dusting":               { parts: { sqft: 0.04 }, min: 125, types: ALL_COM_TYPES,
+                                          note: "Vents, ledges, light fixtures and baseboards" },
+    "Restroom deep sanitize":           { parts: { restrooms: 45 }, min: 95, types: ALL_COM_TYPES,
+                                          note: "Descale fixtures, scrub floors and partitions" },
+    "Trash & dumpster area detail":     { parts: { areas: 95 }, min: 95, types: ALL_COM_TYPES,
+                                          note: "Clean and deodorize trash and recycling areas" },
+    "Pressure washing — entryways/dumpster pads": { parts: { entrances: 60, areas: 95 }, min: 150, types: ALL_COM_TYPES,
+                                          note: "Entry walkways and dumpster pads" },
+    "Electrostatic disinfection":       { parts: { sqft: 0.05 }, min: 125, types: ["Standard office", "Retail / high traffic", "Medical"],
+                                          note: "EPA-registered disinfectant on all touch surfaces" },
+    "Exam room touch-point disinfection": { parts: { offices: 12 }, min: 95, types: ["Medical"],
+                                          note: "Exam tables, chairs, counters and handles, per room" },
+    "Kitchen equipment degreasing":     { parts: { areas: 250 }, min: 250, types: ["Restaurant"],
+                                          note: "Degrease kitchen floors, walls and equipment exteriors" },
+    "Hood exterior & filter wipe-down": { parts: { areas: 95 }, min: 95, types: ["Restaurant"],
+                                          note: "Hood exterior and filters only, not duct cleaning" },
+    "Tile & grout scrub":               { parts: { areas: 175, restrooms: 45 }, min: 195, types: ["Restaurant", "Medical"],
+                                          note: "Machine scrub of kitchen and restroom tile and grout" },
+    "Post-construction cleanup":        { parts: { sqft: 0.25 }, min: 750, types: ALL_COM_TYPES,
+                                          note: "Dust, debris and residue after a build-out" },
+  };
+
+  // What a regular visit covers for each business type. The property type
+  // percentage in COM_FACTORS.propertyType pays for the extra scope.
+  const COMMERCIAL_INCLUDED = {
+    "Standard office": ["Trash and recycling out", "Restrooms cleaned and restocked", "Break room and kitchenette wiped down", "Desks and touch points dusted and wiped", "Carpets vacuumed, hard floors mopped"],
+    "Retail / high traffic": ["Sales floor vacuumed and mopped", "Entry glass and doors cleaned", "Fitting rooms and checkout counters wiped", "Restrooms cleaned and restocked", "Trash and recycling out"],
+    "Medical": ["Exam rooms and waiting room touch points disinfected", "Restrooms disinfected and restocked", "Floors vacuumed and mopped with disinfectant", "Regular trash out (no sharps or medical waste)", "Front desk and break room wiped down"],
+    "Restaurant": ["Dining tables, chairs and booths wiped", "Restrooms cleaned and restocked", "Front-of-house floors swept and mopped", "Kitchen floors swept and mopped", "Trash and recycling out"],
+  };
+
+  function commercialAddonScope(input) {
+    const sqft = Number(input && input.sqft) || 0;
+    const share = HARD_FLOOR_SHARE[input && input.hardFloorPct];
+    const hard = share == null ? 0.5 : share;
+    return {
+      sqft,
+      hardFloorSqft: sqft * hard,
+      carpetSqft: sqft * (1 - hard),
+      restrooms: Number(input && input.restrooms) || 0,
+      areas: Number(input && input.areas) || 0,
+      entrances: Number(input && input.entrances) || 0,
+      offices: Number(input && input.offices) || 0,
+    };
+  }
+
+  // Add-on names offered for a business type, in catalog order.
+  function commercialAddonsFor(propertyType) {
+    return Object.keys(COMMERCIAL_ADDONS).filter(n => COMMERCIAL_ADDONS[n].types.includes(propertyType));
+  }
+
+  // Price of one occurrence of an add-on for this facility, or null when the
+  // add-on doesn't exist or isn't offered for the facility's business type.
+  function commercialAddonUnitPrice(name, input) {
+    const spec = Object.prototype.hasOwnProperty.call(COMMERCIAL_ADDONS, name) ? COMMERCIAL_ADDONS[name] : null;
+    if (!spec) return null;
+    if (input && input.propertyType && !spec.types.includes(input.propertyType)) return null;
+    const scope = commercialAddonScope(input);
+    let raw = 0;
+    for (const [unit, rate] of Object.entries(spec.parts)) raw += rate * (scope[unit] || 0);
+    return Math.round(Math.max(raw, spec.min));
+  }
+
   root.GPC_PRICING = {
     COST_MODEL, MARKET_REFERENCE, POSITION_FACTOR, WAGE_BAND, TIER_WAGE,
     RES_LABOR, COM_LABOR, TIER_MULTIPLIER, RES_FACTORS, COM_FACTORS,
@@ -490,6 +585,8 @@
     TURNOVER_INCLUDED_ADDONS, isTurnover,
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
     COMMERCIAL_RATE_PER_SQFT, commercialRateBand, COMMERCIAL_INTRO, commercialIntroActive,
+    COMMERCIAL_ADDONS, COMMERCIAL_INCLUDED, commercialAddonsFor, commercialAddonUnitPrice,
+    COMMERCIAL_VALID_MONTHS,
   };
 
 })(typeof globalThis !== "undefined" ? globalThis : window);
