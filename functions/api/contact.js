@@ -69,7 +69,7 @@ export async function onRequestPost({ env, request }) {
 
   const autoReply = alreadyReplied
     ? Promise.resolve({ status: 'skipped', error: 'already sent to this address in the last 24 hours' })
-    : sendContactAutoReplyEmail(env, { name: cleanName, email: cleanEmail });
+    : sendContactAutoReplyEmail(env, { name: cleanName, email: cleanEmail }, { sql, contactMessageId: id });
 
   const [, replyOutcome] = await Promise.allSettled([
     sendContactNotificationEmail(env, {

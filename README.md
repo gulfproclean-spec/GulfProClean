@@ -385,6 +385,30 @@ clearly rejected the email (an HTTP 4xx, such as an unverified domain or a bad
 key). After a timeout, network error or 5xx from Resend, Brevo is not tried,
 because Resend may have sent it and a second copy would be a duplicate.
 
+Every attempt is logged in the `sent_emails` table
+(`migrations/038_sent_emails.sql`) with the service used (`resend`, `brevo`,
+or `none` when nothing was sent) and the outcome. Before each send the site
+counts that table to keep both accounts on their **free plans**
+(`functions/_lib/email-log.js`):
+
+| Service | Free limit | Site stops at |
+|---|---|---|
+| Resend | 100 a day, 3,000 a month | 95 in the last 24 hours, 2,950 in the last 31 days |
+| Brevo | 300 a day | 290 in the last 24 hours |
+
+When Resend reaches its cap the email goes through Brevo. When both are at
+their caps the email is not sent (`status = skipped`), rather than paying for
+it. The margins leave room for emails sent outside the site, such as a test
+from the Resend dashboard or a Brevo campaign, which share the same allowance
+but are not in the table. Don't turn on Resend's pay-as-you-go.
+
+To see what went out:
+
+```sql
+select created_at, provider, status, purpose, to_email, error, note
+from sent_emails order by created_at desc limit 50;
+```
+
 Resend setup:
 
 1. In Resend → **Domains**, add `gulfproclean.com` and add the DNS records it

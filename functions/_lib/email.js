@@ -1,5 +1,6 @@
 import { sendBrevoEmail } from './brevo.js';
 import { sendResendEmail } from './resend.js';
+import { providerUsage, resendWithinFreeLimit, brevoWithinFreeLimit, logSentEmail } from './email-log.js';
 
 const GMAIL_ADDRESS = 'gulfproclean@gmail.com';
 const CONTACT_INBOX = GMAIL_ADDRESS;
@@ -348,7 +349,7 @@ export async function sendContactNotificationEmail(env, { name, email, phone, me
 // this from being usable as a relay for spam or harassment, the reply never
 // echoes the submitted message, and only a short, escaped first name from
 // the form appears in it.
-export async function sendContactAutoReplyEmail(env, { name, email }) {
+export async function sendContactAutoReplyEmail(env, { name, email }, log = {}) {
   const firstName = String(name || '').trim().split(/\s+/)[0].slice(0, 40);
   const greeting = firstName ? `Hi ${esc(firstName)},` : 'Hi,';
   const textGreeting = firstName ? `Hi ${firstName},` : 'Hi,';
@@ -384,31 +385,70 @@ export async function sendContactAutoReplyEmail(env, { name, email }) {
     html,
     text,
     replyTo: CONTACT_INBOX,
-  });
+  }, { ...log, purpose: 'contact_auto_reply' });
 }
 
 // Sends one email to someone outside the business: Resend first, Brevo as
-// the backup. Brevo is tried only when Resend is not configured or clearly
-// REJECTED the email (an HTTP 4xx, e.g. the domain isn't verified there or
-// the key is wrong). After a timeout, network error or 5xx, Resend may have
-// sent it anyway, so Brevo is NOT tried; that would risk a duplicate.
+// the backup. Brevo is tried only when Resend is not configured, is at its
+// free limit, or clearly REJECTED the email (an HTTP 4xx, e.g. the domain
+// isn't verified there, the key is wrong, or Resend's own quota is used up).
+// After a timeout, network error or 5xx, Resend may have sent it anyway, so
+// Brevo is NOT tried; that would risk a duplicate.
+//
+// Pass log = { sql, purpose, contactMessageId } to record every attempt in
+// the sent_emails table and to keep both services on their free plans (see
+// functions/_lib/email-log.js): when Resend's free allowance is nearly used
+// the email goes through Brevo, and when Brevo's is too, nothing is sent and
+// the result is { status: 'skipped' }.
+//
 // The returned messageId is prefixed with the provider ("resend:" or
 // "brevo:") so the contact_messages row shows which one delivered it.
-export async function sendOutboundEmail(env, message) {
-  const viaResend = await sendResendEmail(env, message);
-  if (viaResend.status === 'sent') {
-    return { status: 'sent', messageId: `resend:${viaResend.messageId || ''}` };
-  }
-  if (viaResend.status === 'skipped') return viaResend;
+export async function sendOutboundEmail(env, message, log = {}) {
+  const { sql = null, purpose = 'other', contactMessageId = null } = log;
+  const record = (provider, result, note) => logSentEmail(sql, {
+    provider,
+    status: logStatus(result),
+    purpose,
+    to: message.to,
+    subject: message.subject,
+    providerMessageId: result.messageId,
+    contactMessageId,
+    error: result.error,
+    note,
+  });
 
-  const resendRejected = viaResend.status === 'failed'
-    && viaResend.httpStatus >= 400 && viaResend.httpStatus < 500;
-  if (viaResend.status !== 'not_configured' && !resendRejected) {
-    return { status: viaResend.status, error: `resend: ${viaResend.error || 'failed'}` };
+  const usage = await providerUsage(sql);
+
+  let viaResend;
+  if (resendWithinFreeLimit(usage)) {
+    viaResend = await sendResendEmail(env, message);
+    if (viaResend.status !== 'not_configured') await record('resend', viaResend);
+    if (viaResend.status === 'sent') {
+      return { status: 'sent', messageId: `resend:${viaResend.messageId || ''}` };
+    }
+    if (viaResend.status === 'skipped') return viaResend;
+
+    const resendRejected = viaResend.status === 'failed'
+      && viaResend.httpStatus >= 400 && viaResend.httpStatus < 500;
+    if (viaResend.status !== 'not_configured' && !resendRejected) {
+      return { status: viaResend.status, error: `resend: ${viaResend.error || 'failed'}` };
+    }
+  } else {
+    viaResend = { status: 'over_free_limit', error: 'free limit reached' };
+  }
+
+  const resendNote = viaResend.status === 'not_configured' ? '' : `resend: ${viaResend.error || 'failed'}`;
+
+  if (!brevoWithinFreeLimit(usage)) {
+    const error = [resendNote, 'brevo: free daily limit reached'].filter(Boolean).join('; ');
+    await record('none', { status: 'skipped', error }, 'not sent, to stay on the free plans');
+    return { status: 'skipped', error };
   }
 
   const viaBrevo = await sendBrevoEmail(env, message);
-  const resendNote = viaResend.status === 'not_configured' ? '' : `resend: ${viaResend.error}`;
+  if (viaBrevo.status !== 'not_configured') {
+    await record('brevo', viaBrevo, resendNote ? `used instead of Resend (${resendNote})` : null);
+  }
   if (viaBrevo.status === 'sent') {
     return {
       status: 'sent',
@@ -417,14 +457,29 @@ export async function sendOutboundEmail(env, message) {
     };
   }
   if (viaBrevo.status === 'not_configured') {
-    return resendNote
-      ? { status: 'failed', error: resendNote }
-      : { status: 'not_configured' };
+    if (viaResend.status === 'over_free_limit') {
+      const error = `${resendNote}; brevo: not configured`;
+      await record('none', { status: 'skipped', error }, 'not sent, to stay on the free plans');
+      return { status: 'skipped', error };
+    }
+    if (!resendNote) {
+      await record('none', { status: 'not_configured' });
+      return { status: 'not_configured' };
+    }
+    return { status: 'failed', error: resendNote };
   }
   return {
     status: viaBrevo.status,
     error: [resendNote, `brevo: ${viaBrevo.error || 'failed'}`].filter(Boolean).join('; '),
   };
+}
+
+// How one provider's result is written to sent_emails.status. A failure
+// with no HTTP status (timeout, network error) or a 5xx may still have been
+// delivered, so it is "uncertain" and counts toward the free limit.
+function logStatus(result) {
+  if (['sent', 'skipped', 'not_configured'].includes(result.status)) return result.status;
+  return result.httpStatus >= 400 && result.httpStatus < 500 ? 'failed' : 'uncertain';
 }
 
 // Notifies the business inbox whenever a customer cancels a booking from
