@@ -16,6 +16,7 @@ business hours.
 - `vendors.html`, `vendors-bid.html` — the subcontractor bench (see **Vendors** below)
 - `careers-data.js`, `vendors-data.js` — open roles and trade/licensing data, each the single source for its pages
 - `site-chrome.js`, `site-pages.css` — nav/footer and styling for the plain-HTML pages
+- `social-links.js` — the one list of social and review profiles (Facebook, Instagram, TikTok, YouTube, Google, Yelp, Nextdoor) and the "Follow Gulf ProClean" block every footer, the home page and the contact page render from it. Edit a profile link here only
 - `book.html` — post-quote flow: create account/log in, pick a day/time (>=24h notice), confirm
 - `account.html` — login-gated: view bookings, reschedule (only if the current appointment is still >=24h out), subscription terms table
 - `admin.html` — password-gated editor for page content and business hours
