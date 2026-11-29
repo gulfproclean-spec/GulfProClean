@@ -371,20 +371,38 @@
   // anytime, no minimum term. The 6- and 12-month commitments are residential.
   const COMMERCIAL_VALID_MONTHS = [0.5, 1];
 
-  // A year has 52 weeks, so a month averages 52 / 12 = 4.33 weeks. The
-  // commercial monthly plan is priced on that, not on a flat 4 weeks (which
-  // billed a weekly client 48 visits a year for 52 cleaned). Every-2-weeks
-  // billing is exact already (26 bills x 2 weeks = 52).
+  // A year has 52 weeks, so a month averages 52 / 12 = 4.33 weeks. Plans are
+  // priced on that, not on a flat 4 weeks (which billed a weekly client 48
+  // visits a year for 52 cleaned). Every-2-weeks billing is exact already
+  // (26 bills x 2 weeks = 52).
   const WEEKS_PER_MONTH = 52 / 12;
 
-  // Visits one plan bill pays for. Commercial monthly bills 52/12 weeks of
-  // visits; every other plan bills its scheduled visits (residential is
-  // unchanged: 4 weeks a month).
+  // Visits one plan bill pays for, residential or commercial: every 2 weeks
+  // bills 2 weeks of visits; every monthly bill (the no-contract monthly plan
+  // and the 6- and 12-month plans, which bill monthly) pays for 52/12 weeks.
+  // `page` is kept for callers; both pages bill the same way.
   function billedVisitsPerCycle(page, months, visitsPerWeek) {
     const v = Number(visitsPerWeek) > 0 ? Number(visitsPerWeek) : 1;
     if (Number(months) === 0.5) return v * 2;
-    if (page === 'commercial' && Number(months) === 1) return v * WEEKS_PER_MONTH;
-    return v * 4;
+    return v * WEEKS_PER_MONTH;
+  }
+
+  // Visits scheduled at booking. A no-contract plan schedules its first
+  // stretch (2 weeks, or 4 weeks for monthly) and renews from there. A 6- or
+  // 12-month plan schedules the whole term: 26 or 52 weeks of visits.
+  function scheduledVisits(months, visitsPerWeek) {
+    const v = Number(visitsPerWeek) > 0 ? Number(visitsPerWeek) : 1;
+    const m = Number(months);
+    if (m === 0.5) return v * 2;
+    if (m === 1) return v * 4;
+    return Math.round(v * m * WEEKS_PER_MONTH);
+  }
+
+  // Visits the booking's own price pays for: one bill on a no-contract plan,
+  // the whole term on a 6- or 12-month plan.
+  function billedVisitsForBooking(page, months, visitsPerWeek) {
+    const m = Number(months);
+    return (m === 0.5 || m === 1) ? billedVisitsPerCycle(page, m, visitsPerWeek) : scheduledVisits(m, visitsPerWeek);
   }
 
   function monthlyDiscountFor(m) {
@@ -602,7 +620,7 @@
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
     COMMERCIAL_RATE_PER_SQFT, commercialRateBand, COMMERCIAL_INTRO, commercialIntroActive,
     COMMERCIAL_ADDONS, COMMERCIAL_INCLUDED, commercialAddonsFor, commercialAddonUnitPrice,
-    COMMERCIAL_VALID_MONTHS, WEEKS_PER_MONTH, billedVisitsPerCycle,
+    COMMERCIAL_VALID_MONTHS, WEEKS_PER_MONTH, billedVisitsPerCycle, scheduledVisits, billedVisitsForBooking,
   };
 
 })(typeof globalThis !== "undefined" ? globalThis : window);

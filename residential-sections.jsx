@@ -336,15 +336,26 @@ function Calculator({ navy, gold, pricing, preset }) {
     setBooking(plan.booking);
     setMonths(plan.months);
   };
-  const visitsPerMonth = parseInt(frequency, 10) || 1;
-  const isWeeklyCadence = !frequency.toLowerCase().includes("monthly");
-  const visitsCount = !booking ? 0 : booking === "One-time" ? 1 : (isWeeklyCadence ? visitsPerMonth * months * 4 : visitsPerMonth * months);
+  // Every frequency is weekly. Plans are priced on 52 weeks a year, the same
+  // as functions/_lib/pricing.js: a monthly bill pays for about 4.33 weeks of
+  // visits, and a 6- or 12-month plan schedules 26 or 52 weeks of visits.
+  const visitsPerWeek = parseInt(frequency, 10) || 1;
+  const visitsCount = !booking ? 0 : booking === "One-time" ? 1 : GPC_PRICING.scheduledVisits(months, visitsPerWeek);
+  const billedVisits = !booking ? 0 : booking === "One-time" ? 1 : GPC_PRICING.billedVisitsForBooking("residential", months, visitsPerWeek);
+  const monthlyBilledVisits = booking === "Monthly" && months >= 1 ? GPC_PRICING.billedVisitsPerCycle("residential", months, visitsPerWeek) : 0;
   const addonOccurrences = (name) => { const v = addonQty[name]; return v && v <= visitsCount ? v : visitsCount; };
-  const totalAddons = addons.reduce((sum, name) => sum + visibleAddonPricing[name] * addonOccurrences(name), 0);
-  const grossTotal = standardPrice * visitsCount;
-  const finalDiscounted = (perVisit * visitsCount) + totalAddons;
+  // An add-on booked for every visit is billed with the visits.
+  const isEveryVisit = (name) => visitsCount > 1 && addonOccurrences(name) >= visitsCount;
+  const addonTotal = (name) => visibleAddonPricing[name] * (isEveryVisit(name) ? billedVisits : addonOccurrences(name));
+  const totalAddons = addons.reduce((sum, name) => sum + addonTotal(name), 0);
+  const grossTotal = standardPrice * billedVisits;
+  const finalDiscounted = (perVisit * billedVisits) + totalAddons;
   const totalBeforeDiscount = grossTotal + totalAddons;
-  const totalDiscountAmount = discount * visitsCount;
+  const totalDiscountAmount = discount * billedVisits;
+  // What each monthly bill of a 6- or 12-month plan charges.
+  const termMonthlyBill = booking === "Monthly" && months >= 6
+    ? perVisit * monthlyBilledVisits + addons.filter(isEveryVisit).reduce((s, name) => s + visibleAddonPricing[name] * monthlyBilledVisits, 0)
+    : 0;
 
   const missingRequired = !firstName.trim() || !lastName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim() || !zip.trim();
   const handleBookIt = () => {
@@ -365,10 +376,10 @@ function Calculator({ navy, gold, pricing, preset }) {
       condition: propertyInput.condition, lastCleaned: propertyInput.lastCleaned, occupancy: propertyInput.occupancy,
       estimatedHours: est ? est.hours : null,
       tier, booking, months, frequency, displayFrequency, bookingLabel,
-      addons: addons.map(name => ({ name, occurrences: addonOccurrences(name), unitPrice: visibleAddonPricing[name], total: visibleAddonPricing[name] * addonOccurrences(name) })),
+      addons: addons.map(name => ({ name, occurrences: addonOccurrences(name), unitPrice: visibleAddonPricing[name], total: addonTotal(name), everyVisit: isEveryVisit(name) })),
       addonsTotalAmount: totalAddons,
       allAddonPricing: visibleAddonPricing,
-      standardPrice, afterBooking, visitsCount, grossTotal,
+      standardPrice, afterBooking, visitsCount, billedVisits, grossTotal,
       taxRate: 0,
     }));
     window.location.href = "book.html";
@@ -585,13 +596,13 @@ function Calculator({ navy, gold, pricing, preset }) {
                   {addons.length === 0 ? (
                     <p style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", margin: 0 }}>None selected</p>
                   ) : addons.map(name => (
-                    <div key={name} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}><span style={{ color: "rgba(255,255,255,0.55)" }}>+ {addonLabel(name)} — {addonOccurrences(name) === visitsCount ? (visitsCount === 1 ? "this visit" : `every visit ×${visitsCount}`) : addonOccurrences(name) === 1 ? "one-time" : `${addonOccurrences(name)} of ${visitsCount} visits`}</span><span style={{ color: "rgba(255,255,255,0.55)" }}>${money(visibleAddonPricing[name] * addonOccurrences(name))}</span></div>
+                    <div key={name} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}><span style={{ color: "rgba(255,255,255,0.55)" }}>+ {addonLabel(name)} — {addonOccurrences(name) === visitsCount ? (visitsCount === 1 ? "this visit" : `every visit ×${visitsCount}`) : addonOccurrences(name) === 1 ? "one-time" : `${addonOccurrences(name)} of ${visitsCount} visits`}</span><span style={{ color: "rgba(255,255,255,0.55)" }}>${money(addonTotal(name))}</span></div>
                   ))}
                 </div>
 
                 <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.12)", display: "flex", justifyContent: "space-between", fontSize: 13.5 }}>
-                  <span style={{ color: "rgba(255,255,255,0.75)" }}>Number of visits</span>
-                  <span>× {visitsCount}</span>
+                  <span style={{ color: "rgba(255,255,255,0.75)" }}>{billedVisits !== visitsCount ? "Visits billed a month (52 weeks a year)" : "Number of visits"}</span>
+                  <span>× {Math.round(billedVisits * 100) / 100}</span>
                 </div>
 
                 <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.12)", display: "flex", justifyContent: "space-between", fontSize: 13.5, fontWeight: 600 }}>
@@ -612,6 +623,12 @@ function Calculator({ navy, gold, pricing, preset }) {
                 <div style={{ borderTop: "1px solid rgba(255,255,255,0.15)", marginTop: 16, paddingTop: 16 }}>
                   <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0 }}>Final price — {bookingLabel}, {displayFrequency}</p>
                   <p style={{ fontSize: 40, fontWeight: 600, color: gold, margin: "6px 0 0" }}>${money(finalDiscounted)}</p>
+                  {booking === "Monthly" && months === 1 && (
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed monthly: about {Math.round(billedVisits * 100) / 100} visits a month (52 weeks a year).</p>
+                  )}
+                  {booking === "Monthly" && months >= 6 && (
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed ${money(termMonthlyBill)} a month for {months} months ({visitsCount} visits, {months === 12 ? 52 : 26} weeks){addons.some(n => !isEveryVisit(n)) ? ", plus one-time add-ons on the first bill" : ""}.</p>
+                  )}
                 </div>
 
                 {est && est.vsMarketPct > 0.02 && (

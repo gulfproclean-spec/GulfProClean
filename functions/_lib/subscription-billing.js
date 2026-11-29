@@ -9,7 +9,8 @@
 //
 // How each part bills:
 //   - Visits: the plan's per-visit price × visits per cycle, every cycle. A
-//     commercial monthly cycle is 52/12 weeks of visits (52 weeks a year).
+//     monthly cycle is 52/12 weeks of visits (52 weeks a year); every 2
+//     weeks is 2 weeks of visits.
 //   - First-time 10%: on a no-contract plan (monthly or every 2 weeks) the
 //     booking is the first bill, so the discount comes off that bill only,
 //     as a one-time Stripe coupon; later bills charge the plan price. On a
@@ -34,11 +35,12 @@ const FIRST_TIME_PCT = 0.10;
 
 const cents = (dollars) => Math.round(Number(dollars) * 100);
 
-// Visits-per-week is not stored directly, but it's exactly recoverable from
-// how functions/_lib/pricing.js computed visits_count in the first place:
-// visitsPerWeek * monthsVal * 4 for every Monthly booking, residential or
-// commercial (see computeBookingPricing).
+// Visits per week, from the booking's frequency ("2 visits weekly"). Older
+// rows without a frequency fall back to how visits_count used to be
+// computed: visitsPerWeek * months * 4.
 export function visitsPerWeekOf(booking) {
+  const fromFrequency = parseInt(booking.frequency, 10);
+  if (Number.isFinite(fromFrequency) && fromFrequency > 0) return fromFrequency;
   const months = Number(booking.months);
   const visits = Number(booking.visits_count);
   if (!Number.isFinite(months) || months <= 0 || !Number.isFinite(visits)) return null;
@@ -47,9 +49,13 @@ export function visitsPerWeekOf(booking) {
 
 // Biweekly (0.5mo) bills every 2 weeks; every other plan bills monthly,
 // including the 6- and 12-month plans (cancel_at ends those at term).
-// visitsPerCycle is the visits one bill pays for (pricing-model.js).
-export function cycleFor(months, visitsPerWeek, page) {
-  const visitsPerCycle = MODEL.billedVisitsPerCycle(page, months, visitsPerWeek);
+// visitsPerCycle is the visits one bill pays for: 52/12 weeks a month
+// (pricing-model.js). `legacy` is the old 4-weeks-a-month cycle, used only
+// for a booking that was priced that way before the change.
+export function cycleFor(months, visitsPerWeek, page, legacy = false) {
+  const visitsPerCycle = legacy
+    ? visitsPerWeek * (months === 0.5 ? 2 : 4)
+    : MODEL.billedVisitsPerCycle(page, months, visitsPerWeek);
   if (months === 0.5) return { interval: 'week', intervalCount: 2, visitsPerCycle };
   return { interval: 'month', intervalCount: 1, visitsPerCycle };
 }
@@ -63,12 +69,27 @@ function list(value) {
 }
 
 // Returns null when the booking can't be billed as a subscription.
+//
+// A booking is billed the way it was priced. Plans are priced on 52 weeks a
+// year; a booking priced before that change (on 4 weeks a month) still bills
+// what its quote showed, so nobody is charged more than they agreed to.
 export function subscriptionBilling(booking, description) {
+  const current = billingFor(booking, description, false);
+  const quoteCents = Math.round(Number(booking.final_total) * 100);
+  if (!current || !Number.isFinite(quoteCents) || quoteCents <= 0) return current;
+  const tolerance = (b) => Math.max(2, b.cycles * 2);
+  if (Math.abs(current.bookingCents - quoteCents) <= tolerance(current)) return current;
+  const legacy = billingFor(booking, description, true);
+  if (legacy && Math.abs(legacy.bookingCents - quoteCents) <= tolerance(legacy)) return legacy;
+  return current;
+}
+
+function billingFor(booking, description, legacyCycle) {
   const months = Number(booking.months);
   const visitsCount = Number(booking.visits_count);
   const visitsPerWeek = visitsPerWeekOf(booking);
   if (!visitsPerWeek || visitsPerWeek <= 0) return null;
-  const { interval, intervalCount, visitsPerCycle } = cycleFor(months, visitsPerWeek, booking.page);
+  const { interval, intervalCount, visitsPerCycle } = cycleFor(months, visitsPerWeek, booking.page, legacyCycle);
   const openPlan = months === 0.5 || months === 1;
   const taxRate = taxRateFor(booking.page);
   const recurring = { interval, interval_count: intervalCount };
@@ -122,10 +143,11 @@ export function subscriptionBilling(booking, description) {
     ? Math.round(cents(FIRST_TIME_PCT * standard * visitsPerCycle) * (1 + taxRate)) : 0;
   const firstInvoiceCents = recurringCents + oneTimeCents - firstTimeCreditCents;
   // Cycles the booking itself covers: one for a no-contract plan, 6 or 12
-  // for a committed one. Their bills add up to final_total to a few cents.
-  const cycles = openPlan ? 1 : visitsCount / (visitsPerWeek * 4);
+  // monthly bills for a committed one. Their bills add up to final_total to a
+  // few cents.
+  const cycles = openPlan ? 1 : (legacyCycle ? visitsCount / (visitsPerWeek * 4) : months);
   return {
-    interval, intervalCount, visitsPerCycle, taxRate, lineItems,
+    interval, intervalCount, visitsPerCycle, taxRate, lineItems, cycles, legacyCycle,
     recurringCents, oneTimeCents, firstTimeCreditCents, firstInvoiceCents,
     bookingCents: openPlan ? firstInvoiceCents : Math.round(recurringCents * cycles) + oneTimeCents,
   };

@@ -173,9 +173,9 @@ function computeTotals() {
   // ladder, so it stays honest if the engine's cost floor ever clamps the
   // plan price above the nominal percentage.
   const applyFirstTimeDiscount = state.isFirstTime;
-  // Visits the first bill pays for. The commercial monthly plan is billed on
-  // 52 weeks a year (about 4.33 weeks a month); everything else bills its
-  // scheduled visits. Older drafts have no billedVisits.
+  // Visits the booking's price pays for. Plans are priced on 52 weeks a year:
+  // the monthly plan's bill pays for about 4.33 weeks of visits, and a 6- or
+  // 12-month plan covers 26 or 52 weeks. Older drafts have no billedVisits.
   const billed = Number(draft.billedVisits) > 0 ? Number(draft.billedVisits) : draft.visitsCount;
 
   const planPerVisit = Math.max(0, draft.standardPrice - draft.afterBooking);
@@ -209,8 +209,10 @@ function computeTotals() {
   const openPlan = draft.booking === 'Monthly' && (draft.months === 0.5 || draft.months === 1);
   let perCycle = null, oneTimeWithTax = 0;
   if (draft.booking === 'Monthly' && draft.months > 0 && draft.visitsCount > 0) {
-    const vpw = draft.visitsCount / (draft.months * 4);
-    const visitsPerCycle = openPlan ? billed : vpw * 4;
+    // Visits per week from the frequency ("2 visits weekly"); a monthly bill
+    // pays for 52/12 weeks of visits, the same as pricing-model.js.
+    const vpw = parseInt(draft.frequency, 10) || draft.visitsCount / (draft.months * 4);
+    const visitsPerCycle = openPlan ? billed : vpw * 52 / 12;
     const isEvery = (a) => a.everyVisit || (draft.visitsCount > 1 && a.occurrences >= draft.visitsCount);
     const everyVisit = (draft.addons || []).filter(isEvery).reduce((s, a) => s + a.unitPrice * visitsPerCycle, 0);
     const oneTime = (draft.addons || []).filter(a => !isEvery(a)).reduce((s, a) => s + a.total, 0) + extraAddonsTotal;

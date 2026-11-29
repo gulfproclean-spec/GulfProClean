@@ -76,12 +76,16 @@ async function check(page, site, factors, tier, plan, frequency) {
     failures.push(`${where}: taxRate ${server.taxRate}, expected ${expectedTax}`);
   }
   // Total must be exactly per-visit x billed visits (no add-ons here), plus
-  // tax. Billed visits are the scheduled visits, except the commercial
-  // monthly plan, which is billed on 52 weeks a year.
+  // tax. Plans are priced on 52 weeks a year: every 2 weeks bills 2 weeks of
+  // visits, monthly bills 52/12 weeks, and a 6- or 12-month plan covers 26 or
+  // 52 weeks, which it also schedules.
   const vpw = parseInt(frequency, 10) || 1;
-  const billed = plan.booking === 'One-time' ? 1
-    : page === 'commercial' ? MODEL.billedVisitsPerCycle('commercial', plan.months, vpw) : server.visitsCount;
+  const weeksBilled = { 0.5: 2, 1: 52 / 12, 6: 26, 12: 52 }[plan.months];
+  const weeksScheduled = { 0.5: 2, 1: 4, 6: 26, 12: 52 }[plan.months];
+  const billed = plan.booking === 'One-time' ? 1 : vpw * weeksBilled;
+  const scheduled = plan.booking === 'One-time' ? 1 : vpw * weeksScheduled;
   if (!near(server.billedVisits, billed)) failures.push(`${where}: billed ${server.billedVisits} visits, expected ${billed}`);
+  if (server.visitsCount !== scheduled) failures.push(`${where}: scheduled ${server.visitsCount} visits, expected ${scheduled}`);
   const expectedSubtotal = server.perVisit * billed;
   if (!near(server.finalTotal, expectedSubtotal * (1 + expectedTax))) {
     failures.push(`${where}: finalTotal $${server.finalTotal.toFixed(2)} != subtotal $${expectedSubtotal.toFixed(2)} + tax`);

@@ -135,8 +135,8 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   }
 
   let modelInput, visitsCount, scopeVal;
-  // Visits the bill pays for. Usually the scheduled visits; the commercial
-  // monthly plan is billed on 52 weeks a year (see billedVisitsPerCycle).
+  // Visits the booking's price pays for. Plans are priced on 52 weeks a year
+  // (see billedVisitsForBooking in pricing-model.js).
   let billedVisits;
 
   if (page === 'residential') {
@@ -185,9 +185,10 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
       modelInput.linens = n;
     }
 
-    const visitsPerMonth = parseInt(frequency, 10) || 1;
-    const isWeeklyCadence = !frequency.toLowerCase().includes('monthly');
-    visitsCount = booking === 'One-time' ? 1 : (isWeeklyCadence ? visitsPerMonth * monthsVal * 4 : visitsPerMonth * monthsVal);
+    // Every residential frequency is weekly (RESIDENTIAL_FREQ_ADJ).
+    const visitsPerWeek = parseInt(frequency, 10) || 1;
+    visitsCount = booking === 'One-time' ? 1 : MODEL.scheduledVisits(monthsVal, visitsPerWeek);
+    billedVisits = booking === 'One-time' ? 1 : MODEL.billedVisitsForBooking('residential', monthsVal, visitsPerWeek);
     scopeVal = null;
   } else if (page === 'commercial') {
     const sqft = Number(input.sqft);
@@ -214,8 +215,8 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     // The per-visit rate depends on visits per week; a one-time visit is
     // priced as weekly. Must match the calculator's facilityInput exactly.
     modelInput.visitsPerWeek = booking === 'One-time' ? 1 : visitsPerWeek;
-    visitsCount = booking === 'One-time' ? 1 : visitsPerWeek * monthsVal * 4;
-    billedVisits = booking === 'One-time' ? 1 : MODEL.billedVisitsPerCycle('commercial', monthsVal, visitsPerWeek);
+    visitsCount = booking === 'One-time' ? 1 : MODEL.scheduledVisits(monthsVal, visitsPerWeek);
+    billedVisits = booking === 'One-time' ? 1 : MODEL.billedVisitsForBooking('commercial', monthsVal, visitsPerWeek);
     modelInput.areas = areas;
     scopeVal = { sqft, restrooms, areas };
   } else {
