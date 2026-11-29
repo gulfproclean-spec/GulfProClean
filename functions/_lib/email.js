@@ -1,4 +1,5 @@
 import { sendBrevoEmail } from './brevo.js';
+import { sendResendEmail } from './resend.js';
 
 const GMAIL_ADDRESS = 'gulfproclean@gmail.com';
 const CONTACT_INBOX = GMAIL_ADDRESS;
@@ -339,9 +340,9 @@ export async function sendContactNotificationEmail(env, { name, email, phone, me
 }
 
 // Thank-you auto-reply to the person who filled in the Contact Us form,
-// sent through Brevo (functions/_lib/brevo.js) rather than Gmail. Returns
-// the Brevo result object ({ status, messageId?, error? }) so the caller can
-// record it on the contact_messages row.
+// sent through Resend, with Brevo as the backup (sendOutboundEmail below),
+// rather than Gmail. Returns { status, messageId?, error? } so the caller
+// can record it on the contact_messages row.
 //
 // The form has no login, so anyone can type any address into it. To keep
 // this from being usable as a relay for spam or harassment, the reply never
@@ -376,7 +377,7 @@ export async function sendContactAutoReplyEmail(env, { name, email }) {
     "You're receiving this because this address was entered on the contact form at gulfproclean.com. If that wasn't you, you can ignore this email.",
   ].join('\n');
 
-  return sendBrevoEmail(env, {
+  return sendOutboundEmail(env, {
     to: email,
     toName: firstName || undefined,
     subject: 'We got your message - Gulf ProClean',
@@ -384,6 +385,46 @@ export async function sendContactAutoReplyEmail(env, { name, email }) {
     text,
     replyTo: CONTACT_INBOX,
   });
+}
+
+// Sends one email to someone outside the business: Resend first, Brevo as
+// the backup. Brevo is tried only when Resend is not configured or clearly
+// REJECTED the email (an HTTP 4xx, e.g. the domain isn't verified there or
+// the key is wrong). After a timeout, network error or 5xx, Resend may have
+// sent it anyway, so Brevo is NOT tried; that would risk a duplicate.
+// The returned messageId is prefixed with the provider ("resend:" or
+// "brevo:") so the contact_messages row shows which one delivered it.
+export async function sendOutboundEmail(env, message) {
+  const viaResend = await sendResendEmail(env, message);
+  if (viaResend.status === 'sent') {
+    return { status: 'sent', messageId: `resend:${viaResend.messageId || ''}` };
+  }
+  if (viaResend.status === 'skipped') return viaResend;
+
+  const resendRejected = viaResend.status === 'failed'
+    && viaResend.httpStatus >= 400 && viaResend.httpStatus < 500;
+  if (viaResend.status !== 'not_configured' && !resendRejected) {
+    return { status: viaResend.status, error: `resend: ${viaResend.error || 'failed'}` };
+  }
+
+  const viaBrevo = await sendBrevoEmail(env, message);
+  const resendNote = viaResend.status === 'not_configured' ? '' : `resend: ${viaResend.error}`;
+  if (viaBrevo.status === 'sent') {
+    return {
+      status: 'sent',
+      messageId: `brevo:${viaBrevo.messageId || ''}`,
+      ...(resendNote ? { error: `${resendNote} (sent through Brevo instead)` } : {}),
+    };
+  }
+  if (viaBrevo.status === 'not_configured') {
+    return resendNote
+      ? { status: 'failed', error: resendNote }
+      : { status: 'not_configured' };
+  }
+  return {
+    status: viaBrevo.status,
+    error: [resendNote, `brevo: ${viaBrevo.error || 'failed'}`].filter(Boolean).join('; '),
+  };
 }
 
 // Notifies the business inbox whenever a customer cancels a booking from

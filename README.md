@@ -66,7 +66,8 @@ locally the pages fall back to their built-in default copy — this is expected.
    - `STRIPE_SECRET_KEY` — **required for bookings to complete.** See **Payments** below.
    - `STRIPE_WEBHOOK_SECRET` — **required.** See **Payments** below.
    - `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` *(optional but recommended)* — send/receive email as `gulfproclean@gmail.com`. Without these, bookings and contact form submissions still work, they just don't send any email. See **Email** below for the one-time Google Cloud setup.
-   - `BREVO_API_KEY` *(add as an encrypted Secret)*, `BREVO_SENDER_EMAIL`, and optionally `BREVO_SENDER_NAME` — send the thank-you auto-reply to people who use the Contact Us form. `BREVO_SENDER_EMAIL` must be a sender verified in Brevo. Without these, the form still works; the visitor just gets no auto-reply. See **Contact form auto-reply (Brevo)** below.
+   - `RESEND_API_KEY` *(add as an encrypted Secret)* and optionally `RESEND_SENDER_EMAIL` / `RESEND_SENDER_NAME` — send the thank-you auto-reply to people who use the Contact Us form through Resend. The sender defaults to `BREVO_SENDER_EMAIL`, and its domain must be verified in Resend. The old `FROM_EMAIL` variable is no longer read.
+   - `BREVO_API_KEY` *(add as an encrypted Secret)*, `BREVO_SENDER_EMAIL`, and optionally `BREVO_SENDER_NAME` — the backup for that auto-reply, used when Resend isn't set up or rejects the email. `BREVO_SENDER_EMAIL` must be a sender verified in Brevo. Without either provider, the form still works; the visitor just gets no auto-reply. See **Contact form auto-reply (Resend, Brevo backup)** below.
 5. Deploy. The site is live at the `*.pages.dev` URL Cloudflare assigns (a custom domain can be attached afterward in the same project's **Custom domains** tab).
 
 ## Editing content
@@ -352,8 +353,8 @@ volume.
   the submitter's email, so replying in Gmail goes straight back to them.
 - **Contact Us auto-reply** (`functions/api/contact.js` →
   `sendContactAutoReplyEmail`) — a short thank-you **to the submitter**,
-  sent through **Brevo**, not Gmail. See **Contact form auto-reply (Brevo)**
-  below.
+  sent through **Resend** (Brevo as backup), not Gmail. See **Contact form
+  auto-reply (Resend, Brevo backup)** below.
 - **Booking paid** (`functions/_lib/payments.js` → `markBookingPaid`, called
   from both the Stripe webhook and the client-side payment-verification
   fallback, whichever arrives first) — fires two emails, both sent from
@@ -370,33 +371,49 @@ volume.
 - **Reschedule** — the existing reschedule flow re-sends the customer
   confirmation with the updated date/time (unchanged by this section).
 
-## Contact form auto-reply (Brevo)
+## Contact form auto-reply (Resend, Brevo backup)
 
-Every Contact Us submission also sends the visitor a short thank-you through
-Brevo's transactional email API (`functions/_lib/brevo.js`). It says the
-message was received, gives the phone number and website, and never repeats
-what they typed, because the form has no login and anyone can enter any
-address. At most one thank-you goes to a given address in 24 hours, on top of
-the form's per-IP rate limit.
+Every Contact Us submission also sends the visitor a short thank-you. It says
+the message was received, gives the phone number and website, and never
+repeats what they typed, because the form has no login and anyone can enter
+any address. At most one thank-you goes to a given address in 24 hours, on
+top of the form's per-IP rate limit.
 
-Setup:
+It goes out through Resend (`functions/_lib/resend.js`) first. Brevo
+(`functions/_lib/brevo.js`) is tried only when Resend isn't configured or
+clearly rejected the email (an HTTP 4xx, such as an unverified domain or a bad
+key). After a timeout, network error or 5xx from Resend, Brevo is not tried,
+because Resend may have sent it and a second copy would be a duplicate.
 
-1. In Brevo, verify the sender address you want it to come from
-   (**Senders, Domains & Dedicated IPs → Senders**). Authenticating the
-   domain there (SPF/DKIM) is strongly recommended for inbox placement.
+Resend setup:
+
+1. In Resend → **Domains**, add `gulfproclean.com` and add the DNS records it
+   shows in Cloudflare DNS, then wait for it to show **Verified**. Until then
+   Resend rejects every send with HTTP 403 and Brevo takes over.
+2. In Resend → **API Keys**, create a key with **Sending access**.
+3. In Cloudflare Pages → **Settings → Variables and Secrets**, add
+   `RESEND_API_KEY` as an encrypted Secret. `RESEND_SENDER_EMAIL` is optional
+   and defaults to `BREVO_SENDER_EMAIL`. Do not reuse the old `FROM_EMAIL`;
+   it is ignored.
+
+Brevo setup (backup):
+
+1. In Brevo, verify the sender address (**Senders, Domains & Dedicated IPs →
+   Senders**). Authenticating the domain there (SPF/DKIM) is strongly
+   recommended for inbox placement.
 2. In Brevo, create an API key (**SMTP & API → API keys**). If Brevo's
    authorized-IPs restriction is on, Cloudflare's changing IPs will be
-   blocked, so leave it off for this key.
-3. In Cloudflare Pages → **Settings → Environment variables**, add
-   `BREVO_API_KEY` (as an encrypted Secret), `BREVO_SENDER_EMAIL` (the
-   verified sender) and optionally `BREVO_SENDER_NAME`, then redeploy.
-4. Run `migrations/037_contact_auto_reply_status.sql` once in the Neon SQL
-   Editor.
+   blocked, so leave it off for API keys.
+3. In Cloudflare, add `BREVO_API_KEY` (as an encrypted Secret),
+   `BREVO_SENDER_EMAIL` (the verified sender) and optionally
+   `BREVO_SENDER_NAME`.
 
-After that, each `contact_messages` row records what happened in
-`auto_reply_status` (`sent`, `failed`, `not_configured`, `skipped`), with
-Brevo's error in `auto_reply_error` and its id in `auto_reply_message_id`.
-The submission itself never fails because of email.
+Run `migrations/037_contact_auto_reply_status.sql` once in the Neon SQL
+Editor. After that, each `contact_messages` row records what happened in
+`auto_reply_status` (`sent`, `failed`, `not_configured`, `skipped`). The
+provider's id is in `auto_reply_message_id`, prefixed `resend:` or `brevo:`,
+and any error, including a Resend rejection that Brevo then covered, is in
+`auto_reply_error`. The submission itself never fails because of email.
 
 ## Renewal reminders (6- and 12-month subscriptions)
 
