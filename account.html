@@ -132,6 +132,11 @@ const RESIDENTIAL_ADDON_CATALOG = {
   "Heavy sand removal": 55, "Patio / balcony": 47, "Garage sweep": 62
 };
 
+// Mirrors pricing-model.js: on a turnover the linen change is $12 per dirty
+// bed, sofa bed, futon or trundle, from the count stored with the booking.
+const TURNOVER_LINEN_ADDON = "Bed linen change";
+const TURNOVER_LINEN_PRICE = 12;
+
 function money(n) {
   const cents = Math.round(n * 100);
   const dollars = cents / 100;
@@ -609,8 +614,17 @@ function addonOptionsFor(booking) {
   const purchasedNames = new Set((booking.addons || []).map(a => a.name));
   const options = (booking.addons || []).map(a => ({ name: a.name, price: a.unitPrice, alreadyOwned: true }));
   if (booking.page === 'residential') {
+    // The server prices this the same way (resolveSingleAddonPrice); a
+    // turnover booked without a linen count can't add a linen change here.
+    const turnover = booking.property_use === 'Vacation rental turnover';
+    const linens = parseInt(booking.linens, 10);
     Object.keys(RESIDENTIAL_ADDON_CATALOG).forEach(name => {
-      if (!purchasedNames.has(name)) options.push({ name, price: RESIDENTIAL_ADDON_CATALOG[name], alreadyOwned: false });
+      let price = RESIDENTIAL_ADDON_CATALOG[name];
+      if (turnover && name === TURNOVER_LINEN_ADDON) {
+        if (!(linens >= 1)) return;
+        price = TURNOVER_LINEN_PRICE * linens;
+      }
+      if (!purchasedNames.has(name)) options.push({ name, price, alreadyOwned: false });
     });
   }
   return options.sort((a, b) => a.name.localeCompare(b.name));

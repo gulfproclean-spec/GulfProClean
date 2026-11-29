@@ -64,9 +64,26 @@ function clampOccurrences(n, visitsCount) {
   return Math.min(Math.round(v), visitsCount);
 }
 
-function resolveResidentialAddon(name, occurrences, visitsCount) {
-  const unitPrice = RESIDENTIAL_ADDON_CATALOG[name];
-  if (unitPrice == null) throw new PricingError(`Unknown add-on: ${name}`);
+// The per-visit price of a residential add-on for this property. On a
+// vacation rental turnover the linen change is $12 per dirty bed, sofa bed,
+// futon or trundle, so its price comes from the stored linen count.
+function residentialAddonUnitPrice(name, modelInput) {
+  const listPrice = RESIDENTIAL_ADDON_CATALOG[name];
+  if (listPrice == null) return null;
+  if (!MODEL.isTurnover(modelInput)) return listPrice;
+  if (MODEL.TURNOVER_INCLUDED_ADDONS.includes(name)) return null;
+  if (name === MODEL.TURNOVER_LINEN_ADDON) return MODEL.turnoverLinenUnitPrice(modelInput);
+  return listPrice;
+}
+
+function resolveResidentialAddon(name, occurrences, visitsCount, modelInput) {
+  if (RESIDENTIAL_ADDON_CATALOG[name] == null) throw new PricingError(`Unknown add-on: ${name}`);
+  const unitPrice = residentialAddonUnitPrice(name, modelInput);
+  if (unitPrice == null) {
+    throw new PricingError(name === MODEL.TURNOVER_LINEN_ADDON
+      ? 'Please enter how many beds, sofa beds, futons and trundles need a linen change.'
+      : `"${name}" is already included in a vacation rental turnover.`);
+  }
   const occ = clampOccurrences(occurrences, visitsCount);
   return { name, unitPrice, occurrences: occ, total: unitPrice * occ };
 }
@@ -133,19 +150,38 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     const serviceable = await getResidentialSizeTier(sql, sqft);
     if (!serviceable) throw new PricingError('This property size is priced individually — please request a quote instead.');
 
+    // Property use: a missing value is an ordinary home, so bookings from
+    // before this field existed price exactly as they did.
+    const propertyUse = (input.propertyUse == null || input.propertyUse === '')
+      ? 'Home' : reqEnum(input.propertyUse, MODEL.RES_USES, 'property use');
+    const turnover = MODEL.RES_USES[propertyUse] === 'turnover';
+    // A turnover ignores condition, last cleaned and occupancy (see
+    // TURNOVER_FACTOR_KEYS) and the calculator hides them, so an empty value
+    // falls back to the table's first key instead of rejecting the booking.
+    // A value that is sent must still be a real key.
+    const resEnum = (value, table, label) =>
+      (turnover && (value == null || value === '')) ? Object.keys(table)[0] : reqEnum(value, table, label);
+
     modelInput = {
       sqft,
+      propertyUse,
       bedrooms:    reqCount(input.bedrooms, 'bedrooms'),
       fullBaths:   reqCount(input.fullBaths, 'full bathrooms'),
       halfBaths:   reqCount(input.halfBaths, 'half bathrooms'),
       kitchens:    reqCount(input.kitchens, 'kitchens'),
       livingAreas: reqCount(input.livingAreas, 'living areas'),
       pets:        reqEnum(input.pets, MODEL.RES_FACTORS.pets, 'pets'),
-      condition:   reqEnum(input.condition, MODEL.RES_FACTORS.condition, 'condition'),
-      lastCleaned: reqEnum(input.lastCleaned, MODEL.RES_FACTORS.lastCleaned, 'last cleaned'),
+      condition:   resEnum(input.condition, MODEL.RES_FACTORS.condition, 'condition'),
+      lastCleaned: resEnum(input.lastCleaned, MODEL.RES_FACTORS.lastCleaned, 'last cleaned'),
       levels:      reqEnum(input.levels, MODEL.RES_FACTORS.levels, 'levels'),
-      occupancy:   reqEnum(input.occupancy, MODEL.RES_FACTORS.occupancy, 'occupancy'),
+      occupancy:   resEnum(input.occupancy, MODEL.RES_FACTORS.occupancy, 'occupancy'),
     };
+    // Dirty linen count, turnovers only; checked when the linen add-on is priced.
+    if (turnover && input.linens != null && input.linens !== '') {
+      const n = Number(input.linens);
+      if (!Number.isInteger(n) || n < 0 || n > MODEL.MAX_LINENS) throw new PricingError('Invalid linen count.');
+      modelInput.linens = n;
+    }
 
     const visitsPerMonth = parseInt(frequency, 10) || 1;
     const isWeeklyCadence = !frequency.toLowerCase().includes('monthly');
@@ -193,7 +229,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   const monthlyDiscountPct = MODEL.appliedDiscountPct(est, booking, monthsVal);
 
   const resolveAddon = page === 'residential'
-    ? (name, occ) => resolveResidentialAddon(name, occ, visitsCount)
+    ? (name, occ) => resolveResidentialAddon(name, occ, visitsCount, modelInput)
     : (name, occ) => resolveCommercialAddon(name, occ, visitsCount, scopeVal);
 
   const resolvedAddons = (Array.isArray(addons) ? addons : []).map(a => resolveAddon(a.name, a.occurrences));
@@ -236,6 +272,8 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     // stored the One-Time/Standard Service Price, which is now est.price.
     afterFrequency: standardPrice,
     costFloor: est.costFloor, estimatedHours: est.hours, monthlyDiscountPct,
+    propertyUse: page === 'residential' ? modelInput.propertyUse : undefined,
+    linens: page === 'residential' && modelInput.linens != null ? modelInput.linens : undefined,
     resolvedAddons, resolvedExtraAddons, extraAddonsTotal,
     grossTotal, taxRate, tax, finalTotal,
   };
@@ -245,9 +283,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
 // an already-existing booking, from that booking's stored pricing_input.
 export function resolveSingleAddonPrice(page, name, pricingInput, visitsCount) {
   if (page === 'residential') {
-    const unitPrice = RESIDENTIAL_ADDON_CATALOG[name];
-    if (unitPrice == null) return null;
-    return unitPrice;
+    return residentialAddonUnitPrice(name, pricingInput || {});
   }
   const spec = COMMERCIAL_ADDON_CATALOG[name];
   if (!spec) return null;

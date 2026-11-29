@@ -137,6 +137,57 @@
     commercial:  { base: 60, perSqft: 0.085, perRestroom: 26 },
   };
 
+  // VACATION RENTAL TURNOVER — what Panama City Beach cleaners charge for a
+  // guest turnover (check-out to check-in). Changing dirty linens is a
+  // separate $12-per-piece add-on (see TURNOVER_LINEN_ADDON). A turnover is lighter, faster and far more frequent than a full
+  // house clean, and the market prices it that way. Anchors, read Nov 2026:
+  //   - Surge, "How to Pick an Airbnb Cleaner in Panama City Beach" (Aug 2026):
+  //     2BR $100-160, 3BR $140-200, 4+BR $180-280 per standard turnover.
+  //   - The Short Term Shop, PCB expense breakdown (Apr 2026): 1-2BR condo
+  //     $100-150, 3BR home $150-200, 4-5BR $200-300 per turnover.
+  //   - Beachbreak Condo Cleaning price list: 2BR condo $175, 3BR condo $225,
+  //     3BR house $300.
+  // The coefficients put a 3BR/2BA/1,000 sq ft unit at ~$210 local going rate,
+  // so after POSITION_FACTOR it lands at $195: competitive with the local
+  // range while staying well above the turnover cost floor.
+  const TURNOVER_REFERENCE = { base: 77, perBedroom: 21.5, perFullBath: 13, perHalfBath: 6.5, perSqft: 0.043 };
+  // A turnover takes less crew time than a full clean of the same home (the
+  // same reasoning as recurringHoursFactor).
+  const TURNOVER_HOURS_FACTOR = 0.70;
+  // Which complexity factors still apply to a turnover. Condition, time since
+  // last clean and household size describe a lived-in home, not a rental that
+  // is cleaned after every guest, so they are ignored for turnovers.
+  const TURNOVER_FACTOR_KEYS = ["pets", "levels"];
+  // Property use. "Home" keeps the original residential model unchanged.
+  const RES_USES = { "Home": "home", "Vacation rental turnover": "turnover" };
+  // Add-ons that a turnover already includes, so they can't be bought on top.
+  // None today: dirty linens are charged per piece (below).
+  const TURNOVER_INCLUDED_ADDONS = [];
+  // On a turnover, "Bed linen change" is a dirty linen change priced per
+  // sleeping spot (bed, sofa bed, futon or trundle): $12 x the count the
+  // customer enters, charged on each visit it's chosen for.
+  const TURNOVER_LINEN_ADDON = "Bed linen change";
+  const TURNOVER_LINEN_PRICE = 12;
+  const MAX_LINENS = 30;
+  function turnoverLinenUnitPrice(input) {
+    const n = Number(input && input.linens);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_LINENS) return null;
+    return TURNOVER_LINEN_PRICE * n;
+  }
+
+  function isTurnover(input) {
+    return !!input && RES_USES[input.propertyUse] === "turnover";
+  }
+
+  function turnoverMarketReference(input) {
+    const M = TURNOVER_REFERENCE;
+    return M.base +
+      (Number(input.bedrooms) || 0) * M.perBedroom +
+      (Number(input.fullBaths) || 0) * M.perFullBath +
+      (Number(input.halfBaths) || 0) * M.perHalfBath +
+      (Number(input.sqft) || 0) * M.perSqft;
+  }
+
   // How far under the market reference we aim to land. 0.925 = 7.5% below,
   // the midpoint of the 5-10% target. Raise toward 0.95 to give up less
   // margin; lower toward 0.90 to compete harder on price.
@@ -297,16 +348,29 @@
 
   function quote(side, input, tier) {
     const isRes = side === "residential";
-    const rawHours = isRes ? residentialHours(input) : commercialHours(input);
+    const turnover = isRes && isTurnover(input);
     const tierMult = TIER_MULTIPLIER[tier] || 1;
-    const factors = isRes ? factorTotal(RES_FACTORS, input) : factorTotal(COM_FACTORS, input);
+    let rawHours, factors;
+    if (turnover) {
+      rawHours = residentialHours(input) * TURNOVER_HOURS_FACTOR;
+      const t = {};
+      for (const k of TURNOVER_FACTOR_KEYS) t[k] = RES_FACTORS[k];
+      factors = factorTotal(t, input);
+    } else {
+      rawHours = isRes ? residentialHours(input) : commercialHours(input);
+      factors = isRes ? factorTotal(RES_FACTORS, input) : factorTotal(COM_FACTORS, input);
+    }
 
     const hours = rawHours * tierMult * (1 + factors);
     const hourlyCost = loadedHourlyCost(tier);
     const laborCost = hours * hourlyCost;
     const costFloor = laborCost / COST_MODEL.targetLaborRatio;
 
-    const marketRef = (isRes ? residentialMarketReference(input) : commercialMarketReference(input)) * tierMult;
+    // A turnover's reference never exceeds the full-clean reference for the
+    // same home, so a large home with few bedrooms can't price a turnover
+    // above a full clean.
+    const marketRef = (turnover ? Math.min(turnoverMarketReference(input), residentialMarketReference(input))
+      : isRes ? residentialMarketReference(input) : commercialMarketReference(input)) * tierMult;
     const marketPrice = marketRef * POSITION_FACTOR;
 
     const belowFloor = marketPrice < costFloor;
@@ -323,7 +387,10 @@
       costFloor: Math.round(costFloor),
       // The floor that applies to a recurring visit, from that visit's real
       // (lighter) hours. recurringPerVisit clamps against this, not costFloor.
-      recurringCostFloor: Math.round(costFloor * COST_MODEL.recurringHoursFactor),
+      // A turnover's hours are already the lighter visit, so its recurring
+      // floor is its own floor, not reduced a second time.
+      recurringCostFloor: Math.round(turnover ? costFloor : costFloor * COST_MODEL.recurringHoursFactor),
+      turnover,
       marketReference: Math.round(marketRef),
       marketPrice: Math.round(marketPrice),
       belowFloor,          // true = market rate would lose money; we held at the floor
@@ -337,6 +404,9 @@
     RES_LABOR, COM_LABOR, TIER_MULTIPLIER, RES_FACTORS, COM_FACTORS,
     burdenMultiplier, loadedHourlyCost, quote,
     VALID_MONTHS, monthlyDiscountFor, recurringPerVisit, appliedDiscountPct,
+    TURNOVER_REFERENCE, TURNOVER_HOURS_FACTOR, TURNOVER_FACTOR_KEYS, RES_USES,
+    TURNOVER_INCLUDED_ADDONS, isTurnover,
+    TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
   };
 
 })(typeof globalThis !== "undefined" ? globalThis : window);
