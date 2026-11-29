@@ -50,7 +50,7 @@
       '.gpc-social h2{font-family:inherit;font-weight:500;font-size:19px;letter-spacing:-0.01em;margin:0;color:' + NAVY + ';}' +
       '.gpc-social p.gpc-social-sub{margin:6px 0 16px;font-size:13.5px;line-height:1.5;color:#3d4a4d;}' +
       '.gpc-social ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;}' +
-      '.gpc-social a.gpc-social-link{display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 11px;border:1px solid ' + RULE + ';border-radius:8px;background:' + CREAM + ';color:' + NAVY + ';text-decoration:none;transition:border-color .15s,background .15s,transform .15s;}' +
+      '.gpc-social a.gpc-social-link{box-sizing:border-box;height:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 11px;border:1px solid ' + RULE + ';border-radius:8px;background:' + CREAM + ';color:' + NAVY + ';text-decoration:none;transition:border-color .15s,background .15s,transform .15s;}' +
       '.gpc-social a.gpc-social-link:hover{border-color:' + GOLD_DARK + ';background:#fff;transform:translateY(-1px);}' +
       '.gpc-social a.gpc-social-link:focus-visible,.gpc-social a.gpc-social-review:focus-visible{outline:3px solid ' + GOLD_DARK + ';outline-offset:2px;}' +
       '.gpc-social .gpc-social-icon{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:' + NAVY + ';display:inline-flex;align-items:center;justify-content:center;}' +
