@@ -374,7 +374,8 @@ volume.
 ## Contact form auto-reply (Resend, Brevo backup)
 
 Every Contact Us submission also sends the visitor a short thank-you. It says
-the message was received, gives the phone number and website, and never
+the message was received and will be answered by the next business day,
+gives the website, and never
 repeats what they typed, because the form has no login and anyone can enter
 any address. At most one thank-you goes to a given address in 24 hours, on
 top of the form's per-IP rate limit.
@@ -384,6 +385,44 @@ It goes out through Resend (`functions/_lib/resend.js`) first. Brevo
 clearly rejected the email (an HTTP 4xx, such as an unverified domain or a bad
 key). After a timeout, network error or 5xx from Resend, Brevo is not tried,
 because Resend may have sent it and a second copy would be a duplicate.
+
+Every attempt is logged in the `sent_emails` table
+(`migrations/038_sent_emails.sql`) with the service used (`resend`, `brevo`,
+or `none` when nothing was sent) and the outcome. Before each send the site
+counts that table to keep both accounts on their **free plans**
+(`functions/_lib/email-log.js`):
+
+| Service | Free limit | Site stops at |
+|---|---|---|
+| Resend | 100 a day, 3,000 a month | 95 in the last 24 hours, 2,950 in the last 31 days |
+| Brevo | 300 a day | 290 in the last 24 hours |
+
+When Resend reaches its cap the email goes through Brevo. When both are at
+their caps the email is not sent (`status = skipped`), rather than paying for
+it.
+
+The business inbox (gulfproclean@gmail.com) gets an email, through Gmail so
+it doesn't use either allowance, at most once a day for each of these:
+
+- **Heads up** (`purpose = free_limit_warning`): about 80% is used, meaning
+  Resend has used 80% of its monthly cap, or Resend and Brevo together have
+  used 80% of their combined daily caps. Nothing has stopped yet.
+- **Action needed** (`purpose = free_limit_alert`): both are out, and emails
+  to visitors have stopped until a plan is upgraded or the window rolls over.
+
+After upgrading a plan, raise the matching cap in Cloudflare Pages →
+Settings → Variables and Secrets (plain Text, a whole number):
+`RESEND_DAILY_CAP`, `RESEND_MONTHLY_CAP` or `BREVO_DAILY_CAP`. Without them
+the site keeps stopping at the free limits. The margins leave room for emails sent outside the site, such as a test
+from the Resend dashboard or a Brevo campaign, which share the same allowance
+but are not in the table. Don't turn on Resend's pay-as-you-go.
+
+To see what went out:
+
+```sql
+select created_at, provider, status, purpose, to_email, error, note
+from sent_emails order by created_at desc limit 50;
+```
 
 Resend setup:
 

@@ -58,7 +58,11 @@ export async function sendBrevoEmail(env, { to, toName, subject, html, text, rep
     const code = clip(data && data.code, 60) || 'error';
     const message = clip(data && data.message, 300);
     console.error(`brevo send failed: HTTP ${res.status} ${code}`);
-    return { status: 'failed', error: `HTTP ${res.status} ${code}${message ? ': ' + message : ''}` };
+    return {
+      status: 'failed',
+      httpStatus: res.status,
+      error: `HTTP ${res.status} ${code}${message ? ': ' + message : ''}`,
+    };
   } catch (e) {
     const reason = e && e.name === 'TimeoutError' ? 'timeout' : 'network error';
     console.error(`brevo send failed: ${reason}`);
