@@ -135,6 +135,9 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   }
 
   let modelInput, visitsCount, scopeVal;
+  // Visits the bill pays for. Usually the scheduled visits; the commercial
+  // monthly plan is billed on 52 weeks a year (see billedVisitsPerCycle).
+  let billedVisits;
 
   if (page === 'residential') {
     const sqft = Number(input.sqft);
@@ -212,6 +215,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     // priced as weekly. Must match the calculator's facilityInput exactly.
     modelInput.visitsPerWeek = booking === 'One-time' ? 1 : visitsPerWeek;
     visitsCount = booking === 'One-time' ? 1 : visitsPerWeek * monthsVal * 4;
+    billedVisits = booking === 'One-time' ? 1 : MODEL.billedVisitsPerCycle('commercial', monthsVal, visitsPerWeek);
     modelInput.areas = areas;
     scopeVal = { sqft, restrooms, areas };
   } else {
@@ -235,7 +239,17 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     ? (name, occ) => resolveResidentialAddon(name, occ, visitsCount, modelInput)
     : (name, occ) => resolveCommercialAddon(name, occ, visitsCount, modelInput);
 
-  const resolvedAddons = (Array.isArray(addons) ? addons : []).map(a => resolveAddon(a.name, a.occurrences));
+  if (billedVisits == null) billedVisits = visitsCount;
+  // An add-on booked for every visit recurs with the visits, so it is billed
+  // for the same number of visits as the plan.
+  const resolvedAddons = (Array.isArray(addons) ? addons : []).map(a => {
+    const r = resolveAddon(a.name, a.occurrences);
+    if (visitsCount > 1 && r.occurrences >= visitsCount) {
+      r.everyVisit = true;
+      r.total = r.unitPrice * billedVisits;
+    }
+    return r;
+  });
   const addonsTotalAmount = resolvedAddons.reduce((s, a) => s + a.total, 0);
 
   const purchasedNames = new Set(resolvedAddons.map(a => a.name));
@@ -262,15 +276,18 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   const firstTimeDiscountPct = isFirstTime ? 0.10 : 0;
   const combinedDiscountPct = monthlyDiscountPct + firstTimeDiscountPct;
   const perVisit = standardPrice * (1 - combinedDiscountPct);
-  const plannedSubtotal = perVisit * visitsCount + addonsTotalAmount;
+  const plannedSubtotal = perVisit * billedVisits + addonsTotalAmount;
   const subtotal = plannedSubtotal + extraAddonsTotal;
-  const grossTotal = standardPrice * visitsCount + addonsTotalAmount;
+  const grossTotal = standardPrice * billedVisits + addonsTotalAmount;
   const taxRate = taxRateFor(page);
   const tax = subtotal * taxRate;
   const finalTotal = subtotal + tax;
 
   return {
-    tier, visitsCount, perVisit, standardPrice, addonsTotalAmount,
+    tier, visitsCount, billedVisits, perVisit, standardPrice, addonsTotalAmount,
+    // Per-visit plan price without the first-time 10%, which a no-contract
+    // plan gives on its first bill only (see subscription-billing.js).
+    planPerVisit: afterBooking,
     // Commercial intro offer: the regular price it is measured against.
     regularPrice: est.regularPrice, introApplied: est.introApplied, introEndsOn: est.introEndsOn,
     // Kept for callers that persist after_frequency_price; it has always

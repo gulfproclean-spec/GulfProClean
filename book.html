@@ -173,9 +173,13 @@ function computeTotals() {
   // ladder, so it stays honest if the engine's cost floor ever clamps the
   // plan price above the nominal percentage.
   const applyFirstTimeDiscount = state.isFirstTime;
+  // Visits the first bill pays for. The commercial monthly plan is billed on
+  // 52 weeks a year (about 4.33 weeks a month); everything else bills its
+  // scheduled visits. Older drafts have no billedVisits.
+  const billed = Number(draft.billedVisits) > 0 ? Number(draft.billedVisits) : draft.visitsCount;
 
   const planPerVisit = Math.max(0, draft.standardPrice - draft.afterBooking);
-  const planDiscount = planPerVisit * draft.visitsCount;
+  const planDiscount = planPerVisit * billed;
   const planDiscountPct = draft.standardPrice > 0 ? planPerVisit / draft.standardPrice : 0;
 
   const firstTimeDiscountPct = applyFirstTimeDiscount ? 0.10 : 0;
@@ -185,13 +189,13 @@ function computeTotals() {
   // discount is measured against), not 10% of draft.afterBooking — that is
   // what makes this additive instead of compounding.
   const firstTimePerVisit = draft.standardPrice * firstTimeDiscountPct;
-  const firstTimeDiscount = firstTimePerVisit * draft.visitsCount;
+  const firstTimeDiscount = firstTimePerVisit * billed;
 
   const perVisit = draft.standardPrice * (1 - combinedDiscountPct);
   const totalAddons = draft.addonsTotalAmount;
   const extraAddonsTotal = (state.extraAddons || []).reduce((s, name) => s + ((draft.allAddonPricing && draft.allAddonPricing[name]) || 0), 0);
-  const visitFeeTotal = perVisit * draft.visitsCount;
-  const grossTotal = draft.standardPrice * draft.visitsCount;
+  const visitFeeTotal = perVisit * billed;
+  const grossTotal = draft.standardPrice * billed;
   const discount = Math.max(0, grossTotal - visitFeeTotal);
   const subtotal = visitFeeTotal + totalAddons + extraAddonsTotal;
   const taxRate = draft.taxRate || 0;
@@ -200,20 +204,23 @@ function computeTotals() {
   // How Stripe bills a plan (functions/_lib/subscription-billing.js): each
   // bill charges the visits in that cycle plus add-ons booked for every visit,
   // with tax. Other add-ons and extra add-ons bill once, on the first bill.
+  // On a no-contract plan (monthly or every 2 weeks) the first-time 10% is
+  // on the first bill only; later bills charge the plan price.
+  const openPlan = draft.booking === 'Monthly' && (draft.months === 0.5 || draft.months === 1);
   let perCycle = null, oneTimeWithTax = 0;
   if (draft.booking === 'Monthly' && draft.months > 0 && draft.visitsCount > 0) {
     const vpw = draft.visitsCount / (draft.months * 4);
-    const visitsPerCycle = draft.months === 0.5 ? vpw * 2 : vpw * 4;
-    const everyVisit = (draft.addons || []).filter(a => a.occurrences >= draft.visitsCount)
-      .reduce((s, a) => s + a.unitPrice * visitsPerCycle, 0);
-    const oneTime = (draft.addons || []).filter(a => a.occurrences < draft.visitsCount)
-      .reduce((s, a) => s + a.total, 0) + extraAddonsTotal;
-    perCycle = (perVisit * visitsPerCycle + everyVisit) * (1 + taxRate);
+    const visitsPerCycle = openPlan ? billed : vpw * 4;
+    const isEvery = (a) => a.everyVisit || (draft.visitsCount > 1 && a.occurrences >= draft.visitsCount);
+    const everyVisit = (draft.addons || []).filter(isEvery).reduce((s, a) => s + a.unitPrice * visitsPerCycle, 0);
+    const oneTime = (draft.addons || []).filter(a => !isEvery(a)).reduce((s, a) => s + a.total, 0) + extraAddonsTotal;
+    const renewalPerVisit = openPlan ? draft.afterBooking : perVisit;
+    perCycle = (renewalPerVisit * visitsPerCycle + everyVisit) * (1 + taxRate);
     oneTimeWithTax = oneTime * (1 + taxRate);
   }
   return { perVisit, totalAddons, extraAddonsTotal, subtotal, grossTotal, discount,
            planDiscount, planDiscountPct, firstTimeDiscount, applyFirstTimeDiscount,
-           tax, taxRate, finalTotal, perCycle, oneTimeWithTax };
+           tax, taxRate, finalTotal, perCycle, oneTimeWithTax, openPlan, billed };
 }
 
 // Gulf ProClean Service Agreement — subscription, billing, cancellation &
@@ -584,7 +591,7 @@ function renderSchedule() {
         ? '<p class="muted" style="font-size:12px;margin:2px 0 0">None selected</p>'
         : (draft.addons || []).map(a => `<div class="row muted" style="font-size:12px"><span>+ ${a.name} — ${addonLabel(a, draft.visitsCount)}</span><span>${money(a.total)}</span></div>`).join('')}
       ${totals.extraAddonsTotal > 0 ? `<div class="row"><span>Extra add-ons (this visit)</span><span>${money(totals.extraAddonsTotal)}</span></div>` : ''}
-      <div class="row" style="border-top:1px solid #e3ded2;margin-top:8px;padding-top:8px"><span>Number of visits</span><span>× ${draft.visitsCount}</span></div>
+      <div class="row" style="border-top:1px solid #e3ded2;margin-top:8px;padding-top:8px"><span>${totals.billed !== draft.visitsCount ? 'Visits billed a month (52 weeks a year)' : 'Number of visits'}</span><span>× ${Math.round(totals.billed * 100) / 100}</span></div>
       <div class="row" style="font-weight:600;border-top:1px solid #e3ded2;margin-top:8px;padding-top:12px">
         <span>Total</span><span>${money(totals.grossTotal + totals.totalAddons + totals.extraAddonsTotal)}</span>
       </div>
@@ -592,7 +599,7 @@ function renderSchedule() {
         <div class="row"><span class="muted">${draft.bookingLabel} plan — ${Math.round(totals.planDiscountPct * 100)}% off each visit</span><span style="color:#1a7a3d">−${money(totals.planDiscount)}</span></div>
       ` : ''}
       ${totals.firstTimeDiscount > 0 ? `
-        <div class="row"><span class="muted">First-time customer — 10% off each visit</span><span style="color:#1a7a3d">−${money(totals.firstTimeDiscount)}</span></div>
+        <div class="row"><span class="muted">First-time customer — 10% off each visit${totals.openPlan ? ' on your first bill' : ''}</span><span style="color:#1a7a3d">−${money(totals.firstTimeDiscount)}</span></div>
       ` : ''}
       ${totals.discount > 0 ? `
         <p class="muted" style="font-size:11px;font-style:italic;margin:2px 0 0">Discounts apply to the visit price only — add-ons are never discounted.</p>
@@ -604,7 +611,7 @@ function renderSchedule() {
       <div class="row" style="font-size:20px;font-weight:600;border-top:1px solid #e3ded2;margin-top:8px;padding-top:12px">
         <span>Final price</span><span style="color:#8a6221">${money(totals.finalTotal)}</span>
       </div>
-      ${totals.perCycle != null ? `<p style="font-size:12.5px;margin-top:8px">Billed ${money(totals.perCycle)} ${draft.months === 0.5 ? 'every 2 weeks' : 'each month'}${totals.taxRate > 0 ? ', tax included' : ''}${totals.oneTimeWithTax > 0 ? `. Your first bill also includes ${money(totals.oneTimeWithTax)} in one-time add-ons` : ''}.</p>` : ''}
+      ${totals.perCycle != null ? `<p style="font-size:12.5px;margin-top:8px">${totals.openPlan && Math.abs(totals.finalTotal - totals.perCycle) >= 0.01 ? `Your first bill is ${money(totals.finalTotal)}. After that, you're billed` : 'Billed'} ${money(totals.perCycle)} ${draft.months === 0.5 ? 'every 2 weeks' : 'each month'}${totals.taxRate > 0 ? ', tax included' : ''}${!totals.openPlan && totals.oneTimeWithTax > 0 ? `. Your first bill also includes ${money(totals.oneTimeWithTax)} in one-time add-ons` : ''}.</p>` : ''}
       ${totals.discount > 0 ? `<p style="font-size:12.5px;color:#1a7a3d;margin-top:8px">${money(totals.perVisit)} per visit instead of ${money(draft.standardPrice)}.</p>` : ''}
       ${!totals.applyFirstTimeDiscount ? '<p class="muted" style="font-size:11.5px;margin-top:8px">The first-time-customer discount applies to a first booking only — once per account and once per service address.</p>' : ''}
     </div>

@@ -8,7 +8,13 @@
 // final_total and each renewal charges the same plan the customer saw.
 //
 // How each part bills:
-//   - Visits: per_visit_price × visits per cycle, every cycle.
+//   - Visits: the plan's per-visit price × visits per cycle, every cycle. A
+//     commercial monthly cycle is 52/12 weeks of visits (52 weeks a year).
+//   - First-time 10%: on a no-contract plan (monthly or every 2 weeks) the
+//     booking is the first bill, so the discount comes off that bill only,
+//     as a one-time Stripe coupon; later bills charge the plan price. On a
+//     6- or 12-month plan the booking covers the whole term, so it stays in
+//     every bill of the term, as quoted.
 //   - An add-on booked for every visit of the plan recurs with the visits:
 //     unit price × visits per cycle, every cycle.
 //   - Any other add-on (booked for some visits, or one-time) and any extra
@@ -22,6 +28,9 @@
 // the final_total and later cycles repeat the recurring part.
 
 import { taxRateFor } from './pricing.js';
+
+const MODEL = globalThis.GPC_PRICING;
+const FIRST_TIME_PCT = 0.10;
 
 const cents = (dollars) => Math.round(Number(dollars) * 100);
 
@@ -38,11 +47,11 @@ export function visitsPerWeekOf(booking) {
 
 // Biweekly (0.5mo) bills every 2 weeks; every other plan bills monthly,
 // including the 6- and 12-month plans (cancel_at ends those at term).
-export function cycleFor(months, visitsPerWeek) {
-  if (months === 0.5) {
-    return { interval: 'week', intervalCount: 2, visitsPerCycle: visitsPerWeek * 2 };
-  }
-  return { interval: 'month', intervalCount: 1, visitsPerCycle: visitsPerWeek * 4 };
+// visitsPerCycle is the visits one bill pays for (pricing-model.js).
+export function cycleFor(months, visitsPerWeek, page) {
+  const visitsPerCycle = MODEL.billedVisitsPerCycle(page, months, visitsPerWeek);
+  if (months === 0.5) return { interval: 'week', intervalCount: 2, visitsPerCycle };
+  return { interval: 'month', intervalCount: 1, visitsPerCycle };
 }
 
 function list(value) {
@@ -59,7 +68,8 @@ export function subscriptionBilling(booking, description) {
   const visitsCount = Number(booking.visits_count);
   const visitsPerWeek = visitsPerWeekOf(booking);
   if (!visitsPerWeek || visitsPerWeek <= 0) return null;
-  const { interval, intervalCount, visitsPerCycle } = cycleFor(months, visitsPerWeek);
+  const { interval, intervalCount, visitsPerCycle } = cycleFor(months, visitsPerWeek, booking.page);
+  const openPlan = months === 0.5 || months === 1;
   const taxRate = taxRateFor(booking.page);
   const recurring = { interval, interval_count: intervalCount };
   const name = (s) => String(s).slice(0, 250);
@@ -67,7 +77,12 @@ export function subscriptionBilling(booking, description) {
   const recurringItems = [];
   const oneTimeItems = [];
 
-  const visitCents = cents(Number(booking.per_visit_price) * visitsPerCycle);
+  // per_visit_price has the first-time 10% in it. A no-contract plan bills
+  // the plan price every cycle and takes the 10% off the first bill only.
+  const standard = Number(booking.after_frequency_price);
+  const firstTime = !!booking.is_first_time && Number.isFinite(standard) && standard > 0;
+  const perVisit = Number(booking.per_visit_price) + (openPlan && firstTime ? FIRST_TIME_PCT * standard : 0);
+  const visitCents = cents(perVisit * visitsPerCycle);
   if (!Number.isFinite(visitCents) || visitCents <= 0) return null;
   recurringItems.push({ name: description, unitCents: visitCents });
 
@@ -76,7 +91,7 @@ export function subscriptionBilling(booking, description) {
     const occ = Number(a.occurrences);
     const total = Number(a.total);
     if (!Number.isFinite(total) || total <= 0) continue;
-    if (Number.isFinite(unit) && occ >= visitsCount) {
+    if (Number.isFinite(unit) && (a.everyVisit || occ >= visitsCount)) {
       recurringItems.push({ name: `${a.name} (every visit)`, unitCents: cents(unit * visitsPerCycle) });
     } else {
       oneTimeItems.push({ name: `${a.name} (one-time)`, unitCents: cents(total) });
@@ -102,13 +117,16 @@ export function subscriptionBilling(booking, description) {
   ];
   const recurringCents = recurringSubtotal + recurringTax;
   const oneTimeCents = oneTimeSubtotal + oneTimeTax;
-  const cycles = visitsCount / visitsPerCycle;
+  // The first bill's first-time discount, with the tax it saves.
+  const firstTimeCreditCents = openPlan && firstTime
+    ? Math.round(cents(FIRST_TIME_PCT * standard * visitsPerCycle) * (1 + taxRate)) : 0;
+  const firstInvoiceCents = recurringCents + oneTimeCents - firstTimeCreditCents;
+  // Cycles the booking itself covers: one for a no-contract plan, 6 or 12
+  // for a committed one. Their bills add up to final_total to a few cents.
+  const cycles = openPlan ? 1 : visitsCount / (visitsPerWeek * 4);
   return {
     interval, intervalCount, visitsPerCycle, taxRate, lineItems,
-    recurringCents, oneTimeCents,
-    firstInvoiceCents: recurringCents + oneTimeCents,
-    // What the booking's own cycles bill in all (one cycle for a no-contract
-    // plan, 6 or 12 for a committed one). Equals final_total to the cent or two.
-    bookingCents: Math.round(recurringCents * cycles) + oneTimeCents,
+    recurringCents, oneTimeCents, firstTimeCreditCents, firstInvoiceCents,
+    bookingCents: openPlan ? firstInvoiceCents : Math.round(recurringCents * cycles) + oneTimeCents,
   };
 }

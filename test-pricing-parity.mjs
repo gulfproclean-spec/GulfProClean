@@ -75,8 +75,14 @@ async function check(page, site, factors, tier, plan, frequency) {
   if (!near(server.taxRate, expectedTax)) {
     failures.push(`${where}: taxRate ${server.taxRate}, expected ${expectedTax}`);
   }
-  // Total must be exactly per-visit x visits (no add-ons here), plus tax.
-  const expectedSubtotal = server.perVisit * server.visitsCount;
+  // Total must be exactly per-visit x billed visits (no add-ons here), plus
+  // tax. Billed visits are the scheduled visits, except the commercial
+  // monthly plan, which is billed on 52 weeks a year.
+  const vpw = parseInt(frequency, 10) || 1;
+  const billed = plan.booking === 'One-time' ? 1
+    : page === 'commercial' ? MODEL.billedVisitsPerCycle('commercial', plan.months, vpw) : server.visitsCount;
+  if (!near(server.billedVisits, billed)) failures.push(`${where}: billed ${server.billedVisits} visits, expected ${billed}`);
+  const expectedSubtotal = server.perVisit * billed;
   if (!near(server.finalTotal, expectedSubtotal * (1 + expectedTax))) {
     failures.push(`${where}: finalTotal $${server.finalTotal.toFixed(2)} != subtotal $${expectedSubtotal.toFixed(2)} + tax`);
   }

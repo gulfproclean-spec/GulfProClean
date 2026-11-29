@@ -371,6 +371,22 @@
   // anytime, no minimum term. The 6- and 12-month commitments are residential.
   const COMMERCIAL_VALID_MONTHS = [0.5, 1];
 
+  // A year has 52 weeks, so a month averages 52 / 12 = 4.33 weeks. The
+  // commercial monthly plan is priced on that, not on a flat 4 weeks (which
+  // billed a weekly client 48 visits a year for 52 cleaned). Every-2-weeks
+  // billing is exact already (26 bills x 2 weeks = 52).
+  const WEEKS_PER_MONTH = 52 / 12;
+
+  // Visits one plan bill pays for. Commercial monthly bills 52/12 weeks of
+  // visits; every other plan bills its scheduled visits (residential is
+  // unchanged: 4 weeks a month).
+  function billedVisitsPerCycle(page, months, visitsPerWeek) {
+    const v = Number(visitsPerWeek) > 0 ? Number(visitsPerWeek) : 1;
+    if (Number(months) === 0.5) return v * 2;
+    if (page === 'commercial' && Number(months) === 1) return v * WEEKS_PER_MONTH;
+    return v * 4;
+  }
+
   function monthlyDiscountFor(m) {
     return m >= 12 ? 0.15      // 12-month commitment
          : m >= 6  ? 0.10      // 6-month commitment
@@ -586,7 +602,7 @@
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
     COMMERCIAL_RATE_PER_SQFT, commercialRateBand, COMMERCIAL_INTRO, commercialIntroActive,
     COMMERCIAL_ADDONS, COMMERCIAL_INCLUDED, commercialAddonsFor, commercialAddonUnitPrice,
-    COMMERCIAL_VALID_MONTHS,
+    COMMERCIAL_VALID_MONTHS, WEEKS_PER_MONTH, billedVisitsPerCycle,
   };
 
 })(typeof globalThis !== "undefined" ? globalThis : window);

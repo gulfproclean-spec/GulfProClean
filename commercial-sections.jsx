@@ -157,13 +157,13 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
   };
   // Monthly plan price on the starter property at the card's cadence:
   // the no-contract monthly per-visit price x visits in a monthly cycle,
-  // the same sum the monthly invoice uses (visits per week x 4).
+  // the same sum the monthly invoice uses (visits per week x 52/12 weeks).
   const monthlyFor = (name, calcFrequency) => {
     if (!window.GPC_PRICING) return null;
     const vpw = parseInt(calcFrequency, 10) || 1;
     const q = GPC_PRICING.quote("commercial", { ...COM_STARTER_PROPERTY, visitsPerWeek: vpw }, name);
     const perVisit = GPC_PRICING.recurringPerVisit(q, "Monthly", 1);
-    return { perVisit, monthly: perVisit * vpw * 4 };
+    return { perVisit, monthly: perVisit * GPC_PRICING.billedVisitsPerCycle("commercial", 1, vpw) };
   };
 
   const subs = [
@@ -433,21 +433,27 @@ function Calculator({ navy, gold, pricing, preset }) {
   };
   const visitsPerWeek = parseInt(frequency, 10) || 1;
   const visitsCount = !booking ? 0 : booking === "One-time" ? 1 : visitsPerWeek * months * 4;
+  // Visits the bill pays for: the monthly plan is priced on 52 weeks a year
+  // (about 4.33 weeks a month), the same as functions/_lib/pricing.js.
+  const billedVisits = !booking ? 0 : booking === "One-time" ? 1 : GPC_PRICING.billedVisitsPerCycle("commercial", months, visitsPerWeek);
   const addonOccurrences = (name) => { const v = addonQty[name]; return v && v <= visitsCount ? v : visitsCount; };
-  const totalAddons = addons.reduce((sum, name) => sum + addonPrice(name) * addonOccurrences(name), 0);
-  const grossTotal = standardPrice * visitsCount;
-  const finalDiscounted = (perVisit * visitsCount) + totalAddons;
+  // An add-on booked for every visit is billed with the visits.
+  const isEveryVisit = (name) => visitsCount > 1 && addonOccurrences(name) >= visitsCount;
+  const addonTotal = (name) => addonPrice(name) * (isEveryVisit(name) ? billedVisits : addonOccurrences(name));
+  const totalAddons = addons.reduce((sum, name) => sum + addonTotal(name), 0);
+  const grossTotal = standardPrice * billedVisits;
+  const finalDiscounted = (perVisit * billedVisits) + totalAddons;
   const totalBeforeDiscount = grossTotal + totalAddons;
-  const totalDiscountAmount = discount * visitsCount;
+  const totalDiscountAmount = discount * billedVisits;
   const FL_TAX_RATE = 0.06;
   const tax = finalDiscounted * FL_TAX_RATE;
   const totalWithTax = finalDiscounted + tax;
   // What every bill on a plan charges: the visits plus add-ons booked for
   // every visit. Other add-ons bill once, on the first bill only, which is
   // how functions/_lib/subscription-billing.js bills Stripe.
-  const everyVisitAddons = addons.reduce((sum, name) => sum + (addonOccurrences(name) === visitsCount ? addonPrice(name) * visitsCount : 0), 0);
+  const everyVisitAddons = addons.reduce((sum, name) => sum + (isEveryVisit(name) ? addonTotal(name) : 0), 0);
   const oneTimeAddons = totalAddons - everyVisitAddons;
-  const recurringWithTax = booking === "One-time" ? totalWithTax : (perVisit * visitsCount + everyVisitAddons) * (1 + FL_TAX_RATE);
+  const recurringWithTax = booking === "One-time" ? totalWithTax : (perVisit * billedVisits + everyVisitAddons) * (1 + FL_TAX_RATE);
 
   const missingRequired = !firstName.trim() || !lastName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim() || !zip.trim();
   const handleBookIt = () => {
@@ -464,10 +470,10 @@ function Calculator({ navy, gold, pricing, preset }) {
       propertyType, occupancy, hardFloorPct, afterHours,
       estimatedHours: est ? est.hours : null,
       tier, booking, months, frequency, displayFrequency, bookingLabel,
-      addons: addons.map(name => ({ name, occurrences: addonOccurrences(name), unitPrice: addonPrice(name), total: addonPrice(name) * addonOccurrences(name) })),
+      addons: addons.map(name => ({ name, occurrences: addonOccurrences(name), unitPrice: addonPrice(name), total: addonTotal(name), everyVisit: isEveryVisit(name) })),
       addonsTotalAmount: totalAddons,
       allAddonPricing: Object.fromEntries(availableAddons.map(name => [name, addonPrice(name)])),
-      standardPrice, afterBooking, visitsCount, grossTotal,
+      standardPrice, afterBooking, visitsCount, billedVisits, grossTotal,
       regularPrice: est ? est.regularPrice : standardPrice,
       introApplied: !!(est && est.introApplied),
       introEndsOn: est ? est.introEndsOn : null,
@@ -654,13 +660,13 @@ function Calculator({ navy, gold, pricing, preset }) {
                   {addons.length === 0 ? (
                     <p style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", margin: 0 }}>None selected</p>
                   ) : addons.map(name => (
-                    <div key={name} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}><span style={{ color: "rgba(255,255,255,0.55)" }}>+ {name} — {addonOccurrences(name) === visitsCount ? (visitsCount === 1 ? "this visit" : `every visit ×${visitsCount}`) : addonOccurrences(name) === 1 ? "one-time" : `${addonOccurrences(name)} of ${visitsCount} visits`}</span><span style={{ color: "rgba(255,255,255,0.55)" }}>${money(addonPrice(name) * addonOccurrences(name))}</span></div>
+                    <div key={name} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}><span style={{ color: "rgba(255,255,255,0.55)" }}>+ {name} — {addonOccurrences(name) === visitsCount ? (visitsCount === 1 ? "this visit" : `every visit ×${visitsCount}`) : addonOccurrences(name) === 1 ? "one-time" : `${addonOccurrences(name)} of ${visitsCount} visits`}</span><span style={{ color: "rgba(255,255,255,0.55)" }}>${money(addonTotal(name))}</span></div>
                   ))}
                 </div>
 
                 <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.12)", display: "flex", justifyContent: "space-between", fontSize: 13.5 }}>
-                  <span style={{ color: "rgba(255,255,255,0.75)" }}>Number of visits</span>
-                  <span>× {visitsCount}</span>
+                  <span style={{ color: "rgba(255,255,255,0.75)" }}>{billedVisits !== visitsCount ? "Visits billed a month (52 weeks a year)" : "Number of visits"}</span>
+                  <span>× {Math.round(billedVisits * 100) / 100}</span>
                 </div>
 
                 <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.12)", display: "flex", justifyContent: "space-between", fontSize: 13.5, fontWeight: 600 }}>
@@ -687,7 +693,7 @@ function Calculator({ navy, gold, pricing, preset }) {
                   <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0 }}>{booking === "One-time" ? `Final price — one-time visit` : months >= 1 ? `Monthly price — ${displayFrequency}` : `Price every 2 weeks — ${displayFrequency}`}</p>
                   <p style={{ fontSize: 40, fontWeight: 600, color: gold, margin: "6px 0 0" }}>${money(recurringWithTax)}{booking !== "One-time" && <span style={{ fontSize: 16, fontWeight: 400, color: "rgba(255,255,255,0.6)" }}>{months >= 1 ? " / month" : " / 2 weeks"}</span>}</p>
                   {booking !== "One-time" && visitsCount > 0 && (
-                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>That's ${money(perVisit)} per visit for {visitsCount} visits{everyVisitAddons > 0 ? ", plus every-visit add-ons" : ""}, plus 6% sales tax.</p>
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>That's ${money(perVisit)} per visit{months >= 1 ? `, about ${(Math.round(billedVisits * 100) / 100).toLocaleString("en-US")} visits a month (52 weeks a year)` : ` for ${visitsCount} visits`}{everyVisitAddons > 0 ? ", plus every-visit add-ons" : ""}, plus 6% sales tax.</p>
                   )}
                   {booking !== "One-time" && oneTimeAddons > 0 && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>First bill ${money(totalWithTax)}, including ${money(oneTimeAddons * (1 + FL_TAX_RATE))} in one-time add-ons with tax.</p>

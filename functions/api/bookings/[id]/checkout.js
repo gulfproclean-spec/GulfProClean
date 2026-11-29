@@ -82,6 +82,25 @@ async function startCheckout({ env, request, params }) {
 
     const cancelAt = commitmentCancelAt(booking, months);
 
+    // First-time 10% on a no-contract plan: off the first bill only, as a
+    // single-use coupon, so renewals bill the plan price.
+    let discounts;
+    if (billing.firstTimeCreditCents > 0) {
+      try {
+        const coupon = await stripeRequest(env, 'POST', 'coupons', {
+          amount_off: billing.firstTimeCreditCents,
+          currency: 'usd',
+          duration: 'once',
+          max_redemptions: 1,
+          name: 'First-time customer, 10% off first bill',
+          metadata: { booking_id: booking.id },
+        });
+        discounts = [{ coupon: coupon.id }];
+      } catch (e) {
+        return json({ error: e.message || 'Could not start checkout' }, 502);
+      }
+    }
+
     try {
       session = await stripeRequest(env, 'POST', 'checkout/sessions', {
         mode: 'subscription',
@@ -90,6 +109,7 @@ async function startCheckout({ env, request, params }) {
         success_url: successUrl,
         cancel_url: cancelUrl,
         line_items: billing.lineItems,
+        ...(discounts ? { discounts } : {}),
         subscription_data: {
           metadata: { booking_id: booking.id },
           ...(cancelAt ? { cancel_at: cancelAt } : {}),
