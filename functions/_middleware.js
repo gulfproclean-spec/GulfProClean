@@ -263,6 +263,26 @@ function isBareMozillaUA(userAgent) {
   return userAgent.trim() === 'Mozilla/5.0';
 }
 
+// Added 2026-11-28: the "compatible;" token. Bots that describe themselves
+// in the old "Mozilla/5.0 (compatible; <name>/<ver>; +<url>)" convention
+// are, by definition, announcing they are not a browser; real current
+// browsers (Chrome, Edge, Safari, Firefox, Samsung, Opera) never send it.
+// The one real-user exception is legacy Internet Explorer, whose UA is
+// "(compatible; MSIE …; Trident/…)" — excluded here via MSIE/Trident so an
+// old-IE visitor is never dropped. Search engines that use the same
+// convention (Googlebot, Bingbot, etc.) are short-circuited by
+// isKnownGoodCrawler before this runs. This one structural rule replaces
+// per-tool entries: in a single week it caught "nearbyclean-directory"
+// (a directory scraper), "CMSFingerprint/3.0" (a CMS scanner),
+// "GWR-InsuranceResearch" ("small-business contact lookup"), and
+// "Claude-User/1.0" (an AI assistant fetcher, sent as "KHTML, like Gecko;
+// compatible; Claude-User/1.0") — and would also have caught the earlier
+// enrich/ and LeadForge entries. Analytics-only, never a 403.
+function isSelfDescribedCompatibleBot(userAgent) {
+  if (!userAgent) return false;
+  return /compatible;/i.test(userAgent) && !/MSIE|Trident/i.test(userAgent);
+}
+
 // Analytics-only signal: is the request coming from a datacenter/hosting
 // network rather than a residential or mobile ISP? Cloudflare resolves this
 // for us in request.cf.asOrganization. Real visitors browse from
@@ -426,10 +446,31 @@ function isBareMozillaUA(userAgent) {
 //     versions don't go backward); "EarthMeta" (one IP flipping Mac to
 //     Windows UAs within 12 seconds).
 //     Deliberately NOT added: consumer VPNs (Mullvad, NordLayer) and
-//     residential ISPs. Still holding on single sightings: Atlas Network
-//     Holdings, BraveWay, Dainet Solutions, Rica Web Services, Internet
-//     Security - AU, H4Y, FASTPLANET, Power NMS, Global Peering, Zkillu,
-//     INVITE Systems, Database Mart, "Zürich (790RIE)".
+//     residential ISPs.
+//   - Added 2026-11-28, from a 39-row batch: "YouTube, LLC" (Google-owned
+//     org; 5 hits from 5 IPs in 3 days — two IPs 7 ms apart with the
+//     identical UA, and a pair in a 47-second multi-city burst with
+//     different Chrome versions from different orgs, which no single
+//     visitor produces); "Meta Platforms Ireland" (2 IPv6 addresses 1 ms
+//     apart, different Chrome versions — Meta's own crawler
+//     infrastructure sending a browser-shaped UA); "Rackspace" (a major,
+//     well-known hosting brand, same tier as IONOS); "Global Peering
+//     Solutions" (second sighting, Sep 30 and Nov 27, clearing the bar it
+//     was held under); "LogicWeb Inc." (second sighting from a different
+//     IP, Sep 16 and Nov 26); "Anthropic, PBC" (3 hits, 3 IPs — an AI
+//     assistant's fetch infrastructure, one of which used a plain Linux
+//     Chrome UA that does not identify itself, so the org is the reliable
+//     signal; the visitor is an AI tool, not a customer).
+//     Deliberately NOT added: Cloudflare (WARP, see below), Verizon
+//     Business / XMission (real ISPs that happened to appear in a
+//     multi-vantage burst), Cox, Greek OTE (single residential visitors),
+//     SpaceX Services (Starlink, a residential ISP — the bot there is
+//     caught by its UA, not its org).
+//     Still holding on single sightings: Atlas Network Holdings, BraveWay,
+//     Dainet Solutions, Rica Web Services, Internet Security - AU, H4Y,
+//     FASTPLANET, Power NMS, Zkillu, INVITE Systems, Database Mart,
+//     Aceville Pte Ltd, Roller Network, Wired ISP, "200 Webro Road"
+//     (Parsippany NJ), AT&T Enterprises (Mobile AL), "Zürich (790RIE)".
 // This list will likely need occasional additions the same way — ASN "org
 // name" fields are whatever each provider registered with their RIR, not a
 // clean, predictable company name. Note it will NEVER catch traffic
@@ -440,9 +481,9 @@ function isBareMozillaUA(userAgent) {
 // consumer VPN app a genuine visitor could plausibly be using, unlike the
 // entries above — excluding it would risk dropping real customers. (A
 // specific Cloudflare-fronted IP with its own repeat-offender evidence is
-// instead handled via KNOWN_BAD_CIDRS below, which targets addresses, not
-// the shared Cloudflare org.)
-const HOSTING_PROVIDER_PATTERN = /google|amazon|aws|microsoft|digital ?ocean|linode|akamai|ovh|hetzner|oracle cloud|500 oracle parkway|alibaba|aliyun|tencent|collyer quay|code200|netcup|ucloud|datacamp|frantech|buyvm|dmzhost|subnet digital|fbw networks|dedik|vpn consumer|web2objects|aeza|private customer|traffictransitsolution|internet ?vikings|internetbolaget|techoff|omegatech|racknerd|rackgenius|serv\.?host group|custodiandc|hostpapa|virtualine|ghosty ?networks|ionos|rapidseedbox|31173 services|greenhost|tzulo|techties|\bunus,? inc|wgix|sundance international|feo prest|36\/f, tower two|urban network solutions|virtual systems|bestdc|bl networks|global business consulting|eagledistributors|hostroyale|3xk tech|xinet solutions|netiface|a100 row|green ?floid|earthmeta|vultr|choopa|contabo|scaleway|leaseweb|hostinger|quadranet|psychz|m247|host europe|servint|webair|cogent|as-colo|colo(cation)?|data ?center|hosting|dedicated|vps|server(s)?\b/i;
+// instead handled via KNOWN_BAD_CIDRS / KNOWN_BAD_IPS below, which target
+// addresses, not the shared Cloudflare org.)
+const HOSTING_PROVIDER_PATTERN = /google|amazon|aws|microsoft|digital ?ocean|linode|akamai|ovh|hetzner|oracle cloud|500 oracle parkway|alibaba|aliyun|tencent|collyer quay|code200|netcup|ucloud|datacamp|frantech|buyvm|dmzhost|subnet digital|fbw networks|dedik|vpn consumer|web2objects|aeza|private customer|traffictransitsolution|internet ?vikings|internetbolaget|techoff|omegatech|racknerd|rackgenius|serv\.?host group|custodiandc|hostpapa|virtualine|ghosty ?networks|ionos|rapidseedbox|31173 services|greenhost|tzulo|techties|\bunus,? inc|wgix|sundance international|feo prest|36\/f, tower two|urban network solutions|virtual systems|bestdc|bl networks|global business consulting|eagledistributors|hostroyale|3xk tech|xinet solutions|netiface|a100 row|green ?floid|earthmeta|youtube, llc|meta platforms|rackspace|global peering|logicweb|anthropic|vultr|choopa|contabo|scaleway|leaseweb|hostinger|quadranet|psychz|m247|host europe|servint|webair|cogent|as-colo|colo(cation)?|data ?center|hosting|dedicated|vps|server(s)?\b/i;
 
 // A DIFFERENT category from hosting: enterprise security vendors whose own
 // infrastructure crawls the web for attack-surface-management / URL
@@ -466,7 +507,13 @@ const HOSTING_PROVIDER_PATTERN = /google|amazon|aws|microsoft|digital ?ocean|lin
 // reasoning here); "brand protection" (the full as_org string was "The
 // domain watchdog for brand protection" — a domain/brand-monitoring
 // service describing itself outright, not a company name at all).
-const SECURITY_SCANNER_ORG_PATTERN = /palo alto networks|onyphe|fortinet|brand protection/i;
+//
+// Added 2026-11-28: "Durumeric" — the as_org string was "Stanford
+// University - Durumeric", the Stanford internet-measurement research lab
+// behind the ZMap/Censys-style whole-internet scans; one hit with a
+// plain Windows Chrome/131 UA. The org names the scanning lab outright,
+// same confidence tier as recognizing Censys or ONYPHE by name.
+const SECURITY_SCANNER_ORG_PATTERN = /palo alto networks|onyphe|fortinet|brand protection|durumeric/i;
 
 // A THIRD category, distinct from both hosting providers and security
 // vendors: as_org strings beginning with "FOP " — a Ukrainian/Russian
@@ -546,6 +593,19 @@ const FOP_PREFIX_PATTERN = /^fop /i;
 // addresses above are.
 const KNOWN_BAD_CIDRS = ['152.53.0.0/16', '45.74.159.42/32', '102.220.161.89/32', '104.28.192.94/32', '103.4.248.0/22'];
 
+// Exact-match list for IPv6 addresses. isInCidr below is IPv4-only (an IPv6
+// address silently never matches a CIDR entry), so an IPv6 repeat offender
+// can't go in KNOWN_BAD_CIDRS. Entries here are compared as lowercase exact
+// strings — a single address, not a range. Because many IPv6 clients rotate
+// their interface identifier, only add an address that has itself repeated.
+//
+// 2a06:98c0:3600::103 — Cloudflare, Inc. (Portland), added 2026-11-28. Hit
+// on 2026-11-25 16:38 and again 2026-11-26 16:09 (about 23.5 hours apart)
+// with the byte-identical Mac Chrome/126 UA — a scheduled-check cadence,
+// not browsing. Same reasoning as 104.28.192.94 above: handled by address
+// because the shared Cloudflare org is deliberately never matched.
+const KNOWN_BAD_IPS = new Set(['2a06:98c0:3600::103']);
+
 function ipv4ToInt(ip) {
   const parts = ip.split('.');
   if (parts.length !== 4) return null;
@@ -570,6 +630,7 @@ function isInCidr(ip, cidr) {
 
 function isKnownBadIp(ip) {
   if (!ip) return false;
+  if (KNOWN_BAD_IPS.has(ip.toLowerCase())) return true;
   return KNOWN_BAD_CIDRS.some((cidr) => isInCidr(ip, cidr));
 }
 
@@ -579,6 +640,7 @@ function isExcludedFromAnalytics(userAgent, asOrganization, ip) {
   if (SOFT_BOT_PATTERN.test(userAgent)) return true;
   if (isHardBlocked(userAgent)) return true;
   if (isBareMozillaUA(userAgent)) return true;
+  if (isSelfDescribedCompatibleBot(userAgent)) return true;
   if (isMalformedChromeUA(userAgent)) return true;
   if (isMissingKhtmlToken(userAgent)) return true;
   if (hasMismatchedWebKitSafariVersion(userAgent)) return true;
