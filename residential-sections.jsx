@@ -249,11 +249,19 @@ function Calculator({ navy, gold, pricing, preset }) {
   // "Home" or "Vacation rental turnover" (keys of GPC_PRICING.RES_USES).
   const [propertyUse, setPropertyUse] = React.useState("Home");
   const isTurnoverUse = !!(window.GPC_PRICING && GPC_PRICING.RES_USES[propertyUse] === "turnover");
-  // A turnover includes bed making, so its included add-ons aren't offered.
+  // Dirty linen count on a turnover: beds, sofa beds, futons and trundles.
+  const [linens, setLinens] = React.useState("");
+  const linenAddon = (window.GPC_PRICING && GPC_PRICING.TURNOVER_LINEN_ADDON) || "Bed linen change";
+  const linenUnit = isTurnoverUse && window.GPC_PRICING ? GPC_PRICING.turnoverLinenUnitPrice({ linens: Number(linens) }) : null;
+  // Add-ons a turnover already includes aren't offered; on a turnover the
+  // linen change is $12 x the dirty linen count, and is offered once a count is set.
   const turnoverIncluded = (window.GPC_PRICING && GPC_PRICING.TURNOVER_INCLUDED_ADDONS) || [];
   const visibleAddonPricing = isTurnoverUse
-    ? Object.fromEntries(Object.entries(addonPricing).filter(([name]) => !turnoverIncluded.includes(name)))
+    ? Object.fromEntries(Object.entries(addonPricing)
+        .filter(([name]) => !turnoverIncluded.includes(name) && (name !== linenAddon || linenUnit != null))
+        .map(([name, price]) => [name, name === linenAddon ? linenUnit : price]))
     : addonPricing;
+  const addonLabel = (name) => (isTurnoverUse && name === linenAddon ? `Dirty linen change (${linens} × $12)` : name);
 
   const [frequency, setFrequency] = React.useState("");
   const [booking, setBooking] = React.useState("");
@@ -268,10 +276,11 @@ function Calculator({ navy, gold, pricing, preset }) {
     setBooking("Monthly");
     setPresetNotice(true);
   }, [preset]);
-  // Switching to a turnover drops any add-on it already includes.
+  // Drop any picked add-on that is no longer offered (switching to a
+  // turnover, or clearing the linen count).
   React.useEffect(() => {
-    if (isTurnoverUse) setAddons(a => a.filter(name => !turnoverIncluded.includes(name)));
-  }, [isTurnoverUse]);
+    setAddons(a => a.filter(name => name in visibleAddonPricing));
+  }, [isTurnoverUse, linenUnit]);
   const toggleAddon = (name) => setAddons(a => a.includes(name) ? a.filter(x => x !== name) : [...a, name]);
   const setAddonQtyFor = (name, val) => setAddonQty(q => ({ ...q, [name]: Number(val) }));
 
@@ -283,6 +292,7 @@ function Calculator({ navy, gold, pricing, preset }) {
     kitchens: Number(kitchens) || 0,
     livingAreas: Number(livingAreas) || 0,
     propertyUse,
+    linens: isTurnoverUse && linens !== "" ? Number(linens) : undefined,
     pets, levels,
     // Ignored by the turnover model, and hidden in the form for it.
     condition: isTurnoverUse ? "" : condition,
@@ -350,6 +360,7 @@ function Calculator({ navy, gold, pricing, preset }) {
       sqft,
       bedrooms, fullBaths, halfBaths, kitchens, livingAreas,
       propertyUse,
+      linens: propertyInput.linens,
       pets, levels,
       condition: propertyInput.condition, lastCleaned: propertyInput.lastCleaned, occupancy: propertyInput.occupancy,
       estimatedHours: est ? est.hours : null,
@@ -427,10 +438,18 @@ function Calculator({ navy, gold, pricing, preset }) {
           </label>
           {isTurnoverUse && (
             <p style={{ fontSize: 12.5, color: navy, background: "#f3f6f9", borderRadius: 4, padding: "10px 12px", margin: "0 0 16px" }}>
-              Turnover pricing is for a guest check-out clean: kitchen, baths, floors, trash and a reset for the next guest. Bed making with your on-site linens is included at no charge. Laundry and sofa bed, futon or trundle linen changes can be added below or in your notes.
+              Turnover pricing is for a guest check-out clean: kitchen, baths, floors, trash and a reset for the next guest. Dirty linen change is $12 each for every bed, sofa bed, futon or trundle; enter how many below, then tick it under add-ons.
             </p>
           )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 16 }}>
+            {isTurnoverUse && (
+              <label><span style={labelStyle}>Dirty linens (beds, sofa beds, futons, trundles)</span>
+                <select style={selStyle} value={linens} onChange={e => setLinens(e.target.value)}>
+                  <option value="">None</option>
+                  {Array.from({ length: GPC_PRICING.MAX_LINENS }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n} (${n * GPC_PRICING.TURNOVER_LINEN_PRICE})</option>)}
+                </select>
+              </label>
+            )}
             <label><span style={labelStyle}>Bedrooms</span>
               <select style={selStyle} value={bedrooms} onChange={e => setBedrooms(e.target.value)}>
                 <option value="" disabled hidden></option>
@@ -528,7 +547,7 @@ function Calculator({ navy, gold, pricing, preset }) {
               {Object.keys(visibleAddonPricing).sort((a, b) => a.localeCompare(b)).map(name => (
                 <div key={name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", borderBottom: "1px solid #f0ede5", flexWrap: "wrap" }}>
                   <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: navy }}>
-                    <input type="checkbox" checked={addons.includes(name)} onChange={() => toggleAddon(name)} />{name}
+                    <input type="checkbox" checked={addons.includes(name)} onChange={() => toggleAddon(name)} />{addonLabel(name)}
                   </label>
                   <span style={{ marginLeft: "auto", color: "#7a746a", fontSize: 13 }}>${visibleAddonPricing[name]}</span>
                   {addons.includes(name) && (
@@ -566,7 +585,7 @@ function Calculator({ navy, gold, pricing, preset }) {
                   {addons.length === 0 ? (
                     <p style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", margin: 0 }}>None selected</p>
                   ) : addons.map(name => (
-                    <div key={name} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}><span style={{ color: "rgba(255,255,255,0.55)" }}>+ {name} — {addonOccurrences(name) === visitsCount ? (visitsCount === 1 ? "this visit" : `every visit ×${visitsCount}`) : addonOccurrences(name) === 1 ? "one-time" : `${addonOccurrences(name)} of ${visitsCount} visits`}</span><span style={{ color: "rgba(255,255,255,0.55)" }}>${money(visibleAddonPricing[name] * addonOccurrences(name))}</span></div>
+                    <div key={name} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}><span style={{ color: "rgba(255,255,255,0.55)" }}>+ {addonLabel(name)} — {addonOccurrences(name) === visitsCount ? (visitsCount === 1 ? "this visit" : `every visit ×${visitsCount}`) : addonOccurrences(name) === 1 ? "one-time" : `${addonOccurrences(name)} of ${visitsCount} visits`}</span><span style={{ color: "rgba(255,255,255,0.55)" }}>${money(visibleAddonPricing[name] * addonOccurrences(name))}</span></div>
                   ))}
                 </div>
 

@@ -1,7 +1,7 @@
 // Vacation rental turnover pricing: checks that the turnover model prices
 // where it was set (near Panama City Beach turnover rates), never below its
 // cost floor, matches between calculator and server, leaves ordinary home
-// pricing untouched, and never charges for bed making it already includes.
+// pricing untouched, and charges dirty linens at $12 per piece.
 //
 //   node test-turnover-pricing.mjs
 import { computeBookingPricing, resolveSingleAddonPrice, PricingError } from './functions/_lib/pricing.js';
@@ -84,14 +84,30 @@ for (const tier of TIERS) {
 
 // 5. Guards.
 const turnInput = { page: 'residential', tier: 'Essential', booking: 'One-time', months: 1, frequency: '', ...BASE, ...EXPECT['3BR/2BA 1000'][0], propertyUse: TURN };
-await rejects(() => computeBookingPricing(sql, { ...turnInput, addons: [{ name: 'Bed linen change', occurrences: 1 }] }, false), 'bed linen on turnover');
-await rejects(() => computeBookingPricing(sql, { ...turnInput, addons: [], extraAddons: [{ name: 'Bed linen change' }] }, false), 'bed linen extra on turnover');
+// Dirty linen change: $12 x count on a turnover, refused without a count.
+await rejects(() => computeBookingPricing(sql, { ...turnInput, addons: [{ name: 'Bed linen change', occurrences: 1 }] }, false), 'linen on turnover without count');
+await rejects(() => computeBookingPricing(sql, { ...turnInput, linens: 0, addons: [{ name: 'Bed linen change', occurrences: 1 }] }, false), 'linen on turnover with 0');
+await rejects(() => computeBookingPricing(sql, { ...turnInput, linens: 2.5, addons: [] }, false), 'fractional linen count');
+await rejects(() => computeBookingPricing(sql, { ...turnInput, linens: 31, addons: [] }, false), 'linen count over max');
+await rejects(() => computeBookingPricing(sql, { ...turnInput, addons: [], extraAddons: [{ name: 'Bed linen change' }] }, false), 'linen extra on turnover without count');
+for (const n of [1, 5, 8, 10, 30]) {
+  const r = await computeBookingPricing(sql, { ...turnInput, linens: n, addons: [{ name: 'Bed linen change', occurrences: 1 }] }, false);
+  ok(r.addonsTotalAmount === 12 * n && r.linens === n, `turnover ${n} linens = ${r.addonsTotalAmount}`);
+  const rec = await computeBookingPricing(sql, { ...turnInput, booking: 'Monthly', months: 1, frequency: '1 visit weekly', linens: n, addons: [{ name: 'Bed linen change', occurrences: 2 }] }, false);
+  ok(rec.addonsTotalAmount === 24 * n, `turnover ${n} linens on 2 visits = ${rec.addonsTotalAmount}`);
+  const ex = await computeBookingPricing(sql, { ...turnInput, linens: n, addons: [], extraAddons: [{ name: 'Bed linen change' }] }, false);
+  ok(ex.extraAddonsTotal === 12 * n, `turnover ${n} linens extra = ${ex.extraAddonsTotal}`);
+  ok(resolveSingleAddonPrice('residential', 'Bed linen change', { propertyUse: TURN, linens: n }, 1) === 12 * n, `single add-on ${n} linens`);
+  ok(MODEL.quote('residential', { ...BASE, ...EXPECT['3BR/2BA 1000'][0], propertyUse: TURN, linens: n }, 'Essential').price === 195, 'linens change base price');
+}
 await rejects(() => computeBookingPricing(sql, { ...turnInput, propertyUse: 'Hotel' }, false), 'unknown property use');
 await rejects(() => computeBookingPricing(sql, { ...turnInput, condition: 'Spotless-ish' }, false), 'bad condition on turnover');
 await rejects(() => computeBookingPricing(sql, { ...turnInput, propertyUse: 'Home', condition: '', lastCleaned: '', occupancy: '' }, false), 'home without condition');
 const homeLinen = await computeBookingPricing(sql, { page: 'residential', tier: 'Essential', booking: 'One-time', months: 1, frequency: '', ...homeProp, addons: [{ name: 'Bed linen change', occurrences: 1 }] }, false);
 ok(homeLinen.addonsTotalAmount === 12, 'home bed linen still $12');
-ok(resolveSingleAddonPrice('residential', 'Bed linen change', { propertyUse: TURN }, 1) === null, 'single add-on bed linen turnover');
+ok(resolveSingleAddonPrice('residential', 'Bed linen change', { propertyUse: TURN }, 1) === null, 'single add-on linen turnover without count');
+const homeCount = await computeBookingPricing(sql, { page: 'residential', tier: 'Essential', booking: 'One-time', months: 1, frequency: '', ...homeProp, linens: 9, addons: [{ name: 'Bed linen change', occurrences: 1 }] }, false);
+ok(homeCount.addonsTotalAmount === 12 && homeCount.linens === undefined, 'home ignores linen count');
 ok(resolveSingleAddonPrice('residential', 'Bed linen change', {}, 1) === 12, 'single add-on bed linen home');
 ok(resolveSingleAddonPrice('residential', 'Laundry wash/dry/fold', { propertyUse: TURN }, 1) === 35, 'single add-on laundry turnover');
 

@@ -138,8 +138,8 @@
   };
 
   // VACATION RENTAL TURNOVER — what Panama City Beach cleaners charge for a
-  // guest turnover (check-out to check-in, beds made with the owner's on-site
-  // linens). A turnover is lighter, faster and far more frequent than a full
+  // guest turnover (check-out to check-in). Changing dirty linens is a
+  // separate $12-per-piece add-on (see TURNOVER_LINEN_ADDON). A turnover is lighter, faster and far more frequent than a full
   // house clean, and the market prices it that way. Anchors, read Nov 2026:
   //   - Surge, "How to Pick an Airbnb Cleaner in Panama City Beach" (Aug 2026):
   //     2BR $100-160, 3BR $140-200, 4+BR $180-280 per standard turnover.
@@ -152,8 +152,7 @@
   // range while staying well above the turnover cost floor.
   const TURNOVER_REFERENCE = { base: 77, perBedroom: 21.5, perFullBath: 13, perHalfBath: 6.5, perSqft: 0.043 };
   // A turnover takes less crew time than a full clean of the same home (the
-  // same reasoning as recurringHoursFactor). Bed making is included and is
-  // covered by the per-bedroom hours.
+  // same reasoning as recurringHoursFactor).
   const TURNOVER_HOURS_FACTOR = 0.70;
   // Which complexity factors still apply to a turnover. Condition, time since
   // last clean and household size describe a lived-in home, not a rental that
@@ -162,7 +161,19 @@
   // Property use. "Home" keeps the original residential model unchanged.
   const RES_USES = { "Home": "home", "Vacation rental turnover": "turnover" };
   // Add-ons that a turnover already includes, so they can't be bought on top.
-  const TURNOVER_INCLUDED_ADDONS = ["Bed linen change"];
+  // None today: dirty linens are charged per piece (below).
+  const TURNOVER_INCLUDED_ADDONS = [];
+  // On a turnover, "Bed linen change" is a dirty linen change priced per
+  // sleeping spot (bed, sofa bed, futon or trundle): $12 x the count the
+  // customer enters, charged on each visit it's chosen for.
+  const TURNOVER_LINEN_ADDON = "Bed linen change";
+  const TURNOVER_LINEN_PRICE = 12;
+  const MAX_LINENS = 30;
+  function turnoverLinenUnitPrice(input) {
+    const n = Number(input && input.linens);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_LINENS) return null;
+    return TURNOVER_LINEN_PRICE * n;
+  }
 
   function isTurnover(input) {
     return !!input && RES_USES[input.propertyUse] === "turnover";
@@ -395,6 +406,7 @@
     VALID_MONTHS, monthlyDiscountFor, recurringPerVisit, appliedDiscountPct,
     TURNOVER_REFERENCE, TURNOVER_HOURS_FACTOR, TURNOVER_FACTOR_KEYS, RES_USES,
     TURNOVER_INCLUDED_ADDONS, isTurnover,
+    TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
   };
 
 })(typeof globalThis !== "undefined" ? globalThis : window);
