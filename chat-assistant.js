@@ -559,6 +559,14 @@
     return { topic: bestScore >= 3 ? best : null, score: bestScore, tokens: tokens, raw: raw, padded: padded };
   }
 
+  // When a question names a service and a served place, answer both parts.
+  var SERVICE_IN_PLACE = {
+    rental: 'vacation rental cleaning',
+    move: 'move-in and move-out cleaning',
+    residential: 'home cleaning',
+    commercial: 'commercial cleaning'
+  };
+
   // The whole brain: text in, bubbles out. Pure apart from ctx, so it can be
   // tested in Node. ctx = { side: 'residential' | 'commercial' | null, misses: 0 }
   function reply(text, ctx) {
@@ -581,11 +589,14 @@
     var served = findPlace(m.padded, SERVED);
     var nearby = served ? null : findPlace(m.padded, NEARBY);
     var topic = m.topic;
-    var areaish = topic && (topic.id === 'area' || topic.id === 'services' || topic.id === 'residential' || topic.id === 'commercial');
+    var areaish = topic && (topic.id === 'area' || topic.id === 'services' || topic.id === 'residential' || topic.id === 'commercial' || topic.id === 'rental' || topic.id === 'move');
     if ((served || nearby) && (!topic || areaish || m.score < 5)) {
       out.topic = 'area';
       if (served) {
-        out.bubbles = [['Yes, ' + titleCase(served) + ' is in our service area. We cover ' + SERVED_LABEL + '.'],
+        var kind = topic && SERVICE_IN_PLACE[topic.id];
+        out.bubbles = [[kind
+            ? 'Yes, we do ' + kind + ' in ' + titleCase(served) + '. Our service area runs from Pensacola to Panama City Beach.'
+            : 'Yes, ' + titleCase(served) + ' is in our service area. We cover ' + SERVED_LABEL + '.'],
           ['Want to see your price? ', L('resQuote'), '  \u00b7  ', L('comQuote')]];
       } else {
         out.bubbles = [[titleCase(nearby) + ' isn\u2019t on the list of areas our site names, which runs from Pensacola to Panama City Beach. ',
