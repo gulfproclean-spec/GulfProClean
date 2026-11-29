@@ -132,6 +132,9 @@ const RESIDENTIAL_ADDON_CATALOG = {
   "Heavy sand removal": 55, "Patio / balcony": 47, "Garage sweep": 62
 };
 
+// Mirrors GPC_PRICING.TURNOVER_INCLUDED_ADDONS in pricing-model.js.
+const TURNOVER_INCLUDED_ADDONS = ["Bed linen change"];
+
 function money(n) {
   const cents = Math.round(n * 100);
   const dollars = cents / 100;
@@ -609,7 +612,11 @@ function addonOptionsFor(booking) {
   const purchasedNames = new Set((booking.addons || []).map(a => a.name));
   const options = (booking.addons || []).map(a => ({ name: a.name, price: a.unitPrice, alreadyOwned: true }));
   if (booking.page === 'residential') {
+    // A vacation rental turnover already includes bed making; the server
+    // refuses those add-ons for it too (resolveSingleAddonPrice).
+    const turnover = booking.property_use === 'Vacation rental turnover';
     Object.keys(RESIDENTIAL_ADDON_CATALOG).forEach(name => {
+      if (turnover && TURNOVER_INCLUDED_ADDONS.includes(name)) return;
       if (!purchasedNames.has(name)) options.push({ name, price: RESIDENTIAL_ADDON_CATALOG[name], alreadyOwned: false });
     });
   }

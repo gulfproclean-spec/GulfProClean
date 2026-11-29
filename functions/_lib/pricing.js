@@ -64,9 +64,14 @@ function clampOccurrences(n, visitsCount) {
   return Math.min(Math.round(v), visitsCount);
 }
 
-function resolveResidentialAddon(name, occurrences, visitsCount) {
+function resolveResidentialAddon(name, occurrences, visitsCount, turnover) {
   const unitPrice = RESIDENTIAL_ADDON_CATALOG[name];
   if (unitPrice == null) throw new PricingError(`Unknown add-on: ${name}`);
+  // A vacation rental turnover already includes bed making, so it can't be
+  // bought (and charged) a second time.
+  if (turnover && MODEL.TURNOVER_INCLUDED_ADDONS.includes(name)) {
+    throw new PricingError(`"${name}" is already included in a vacation rental turnover.`);
+  }
   const occ = clampOccurrences(occurrences, visitsCount);
   return { name, unitPrice, occurrences: occ, total: unitPrice * occ };
 }
@@ -133,18 +138,31 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     const serviceable = await getResidentialSizeTier(sql, sqft);
     if (!serviceable) throw new PricingError('This property size is priced individually — please request a quote instead.');
 
+    // Property use: a missing value is an ordinary home, so bookings from
+    // before this field existed price exactly as they did.
+    const propertyUse = (input.propertyUse == null || input.propertyUse === '')
+      ? 'Home' : reqEnum(input.propertyUse, MODEL.RES_USES, 'property use');
+    const turnover = MODEL.RES_USES[propertyUse] === 'turnover';
+    // A turnover ignores condition, last cleaned and occupancy (see
+    // TURNOVER_FACTOR_KEYS) and the calculator hides them, so an empty value
+    // falls back to the table's first key instead of rejecting the booking.
+    // A value that is sent must still be a real key.
+    const resEnum = (value, table, label) =>
+      (turnover && (value == null || value === '')) ? Object.keys(table)[0] : reqEnum(value, table, label);
+
     modelInput = {
       sqft,
+      propertyUse,
       bedrooms:    reqCount(input.bedrooms, 'bedrooms'),
       fullBaths:   reqCount(input.fullBaths, 'full bathrooms'),
       halfBaths:   reqCount(input.halfBaths, 'half bathrooms'),
       kitchens:    reqCount(input.kitchens, 'kitchens'),
       livingAreas: reqCount(input.livingAreas, 'living areas'),
       pets:        reqEnum(input.pets, MODEL.RES_FACTORS.pets, 'pets'),
-      condition:   reqEnum(input.condition, MODEL.RES_FACTORS.condition, 'condition'),
-      lastCleaned: reqEnum(input.lastCleaned, MODEL.RES_FACTORS.lastCleaned, 'last cleaned'),
+      condition:   resEnum(input.condition, MODEL.RES_FACTORS.condition, 'condition'),
+      lastCleaned: resEnum(input.lastCleaned, MODEL.RES_FACTORS.lastCleaned, 'last cleaned'),
       levels:      reqEnum(input.levels, MODEL.RES_FACTORS.levels, 'levels'),
-      occupancy:   reqEnum(input.occupancy, MODEL.RES_FACTORS.occupancy, 'occupancy'),
+      occupancy:   resEnum(input.occupancy, MODEL.RES_FACTORS.occupancy, 'occupancy'),
     };
 
     const visitsPerMonth = parseInt(frequency, 10) || 1;
@@ -193,7 +211,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   const monthlyDiscountPct = MODEL.appliedDiscountPct(est, booking, monthsVal);
 
   const resolveAddon = page === 'residential'
-    ? (name, occ) => resolveResidentialAddon(name, occ, visitsCount)
+    ? (name, occ) => resolveResidentialAddon(name, occ, visitsCount, MODEL.isTurnover(modelInput))
     : (name, occ) => resolveCommercialAddon(name, occ, visitsCount, scopeVal);
 
   const resolvedAddons = (Array.isArray(addons) ? addons : []).map(a => resolveAddon(a.name, a.occurrences));
@@ -236,6 +254,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     // stored the One-Time/Standard Service Price, which is now est.price.
     afterFrequency: standardPrice,
     costFloor: est.costFloor, estimatedHours: est.hours, monthlyDiscountPct,
+    propertyUse: page === 'residential' ? modelInput.propertyUse : undefined,
     resolvedAddons, resolvedExtraAddons, extraAddonsTotal,
     grossTotal, taxRate, tax, finalTotal,
   };
@@ -247,6 +266,7 @@ export function resolveSingleAddonPrice(page, name, pricingInput, visitsCount) {
   if (page === 'residential') {
     const unitPrice = RESIDENTIAL_ADDON_CATALOG[name];
     if (unitPrice == null) return null;
+    if (MODEL.isTurnover(pricingInput || {}) && MODEL.TURNOVER_INCLUDED_ADDONS.includes(name)) return null;
     return unitPrice;
   }
   const spec = COMMERCIAL_ADDON_CATALOG[name];

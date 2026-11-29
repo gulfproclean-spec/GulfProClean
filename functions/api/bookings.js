@@ -32,7 +32,7 @@ export async function onRequestPost({ env, request }) {
   const {
     page, notes, tier, bookingType, months, frequency,
     sqft, areas, propertyType, occupancy, hardFloorPct,
-    bedrooms, fullBaths, halfBaths, kitchens, livingAreas, pets, condition, lastCleaned, levels,
+    bedrooms, fullBaths, halfBaths, kitchens, livingAreas, pets, condition, lastCleaned, levels, propertyUse,
     restrooms, breakRooms, offices, entrances, afterHours,
     addons, addonsApplied, extraAddons, scheduledDate, scheduledTime, visitDates,
     firstName, lastName, phone, addressLine1, unit, city, state, zip,
@@ -49,7 +49,7 @@ export async function onRequestPost({ env, request }) {
     return await createBooking({ env, sql, customer, body: {
       page, notes, tier, bookingType, months, frequency,
       sqft, areas, propertyType, occupancy, hardFloorPct,
-      bedrooms, fullBaths, halfBaths, kitchens, livingAreas, pets, condition, lastCleaned, levels,
+      bedrooms, fullBaths, halfBaths, kitchens, livingAreas, pets, condition, lastCleaned, levels, propertyUse,
       restrooms, breakRooms, offices, entrances, afterHours,
       addons, addonsApplied, extraAddons, scheduledDate, scheduledTime, visitDates,
       firstName, lastName, phone, addressLine1, unit, city, state, zip,
@@ -67,7 +67,7 @@ async function createBooking({ env, sql, customer, body }) {
   const {
     page, notes, tier, bookingType, months, frequency,
     sqft, areas, propertyType, occupancy, hardFloorPct,
-    bedrooms, fullBaths, halfBaths, kitchens, livingAreas, pets, condition, lastCleaned, levels,
+    bedrooms, fullBaths, halfBaths, kitchens, livingAreas, pets, condition, lastCleaned, levels, propertyUse,
     restrooms, breakRooms, offices, entrances, afterHours,
     addons, addonsApplied, extraAddons, scheduledDate, scheduledTime, visitDates,
     firstName, lastName, phone, addressLine1, unit, city, state, zip,
@@ -116,7 +116,7 @@ async function createBooking({ env, sql, customer, body }) {
     pricing = await computeBookingPricing(sql, {
       page, tier, booking: bookingType, months, frequency,
       sqft, areas, propertyType, occupancy, hardFloorPct,
-      bedrooms, fullBaths, halfBaths, kitchens, livingAreas, pets, condition, lastCleaned, levels,
+      bedrooms, fullBaths, halfBaths, kitchens, livingAreas, pets, condition, lastCleaned, levels, propertyUse,
       restrooms, breakRooms, offices, entrances, afterHours,
       addons: Array.isArray(addons) ? addons.map(a => ({ name: a && a.name, occurrences: a && a.occurrences })) : [],
       extraAddons: Array.isArray(extraAddons) ? extraAddons.map(e => ({ name: e && e.name })) : [],
@@ -171,7 +171,9 @@ async function createBooking({ env, sql, customer, body }) {
   // re-priced later (add-ons, plan changes) from exactly what was quoted.
   const pricingInput = page === 'residential'
     ? { sqft, bedrooms, fullBaths, halfBaths, kitchens, livingAreas,
-        pets, condition, lastCleaned, levels, occupancy }
+        pets, condition, lastCleaned, levels, occupancy,
+        // The value the server priced with ("Home" when none was sent).
+        propertyUse: pricing.propertyUse }
     : { sqft, restrooms, breakRooms, offices, entrances, areas,
         propertyType, occupancy, hardFloorPct, afterHours };
 
@@ -230,7 +232,8 @@ export async function onRequestGet({ env, request }) {
     return new Response(JSON.stringify({ error: 'not logged in' }), { status: 401 });
   }
   const rows = await sql`
-    select id, page, address, tier, booking_type, months, frequency, addons, addons_applied, extra_addons, visits_count, final_total, scheduled_date, scheduled_time, visit_dates, payment_status, canceled_at, first_name, last_name, phone, created_at, stripe_subscription_id, subscription_status
+    select id, page, address, tier, booking_type, months, frequency, addons, addons_applied, extra_addons, visits_count, final_total, scheduled_date, scheduled_time, visit_dates, payment_status, canceled_at, first_name, last_name, phone, created_at, stripe_subscription_id, subscription_status,
+      pricing_input->>'propertyUse' as property_use
     from bookings where customer_id = ${customer.id} order by created_at desc
   `;
   return new Response(JSON.stringify({ bookings: rows }), { headers: { 'Content-Type': 'application/json' } });

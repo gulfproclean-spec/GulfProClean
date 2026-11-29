@@ -794,6 +794,7 @@ async function confirmBooking() {
         condition: draft.condition,
         lastCleaned: draft.lastCleaned,
         levels: draft.levels,
+        propertyUse: draft.propertyUse,
         // Commercial scope. `restrooms` is a count from the calculator — this
         // used to send draft.restroomBand, which the calculator never sets, so
         // every commercial booking was rejected as "Invalid restroom count."
