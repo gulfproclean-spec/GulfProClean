@@ -13,7 +13,7 @@ const CASES = [
   ['do you offer free estimates', 'price'],
   ['Do you clean Airbnbs?', 'rental'], ['vacation rental turnover between guests', 'rental'], ['vrbo cleaning', 'rental'],
   ['I need a move out clean', 'move'], ['moving out end of lease', 'move'],
-  ['whats included in a deep clean', 'tiers'], ['difference between essential and premium', 'tiers'],
+  ['whats included in a deep clean', 'tiers'], ['difference between essential and premium', 'compare'],
   ['do you clean offices', 'commercial'], ['restaurant cleaning', 'commercial'], ['I manage an HOA', 'commercial'],
   ['what areas do you serve', 'area'], ['do you come to Destin?', 'area'], ['Do you service Crestview', 'area'], ['Pensacola', 'area'],
   ['how do I book', 'book'], ['can i schedule a cleaning for next week', 'book'],
@@ -36,6 +36,9 @@ const CASES = [
   ['hola cuanto cuesta limpiar mi casa', 'spanish'],
   ['what is the meaning of life', 'fallback'], ['asdfgh', 'fallback'],
   ['how much is an airbnb turnover', 'rental'], ['how much for my office', 'commercial'],
+  ["what's the difference between Essential and Preferred?", 'compare'], ['which plan is right for a 3-bedroom home?', 'compare'],
+  ['monthly vs one-time?', 'compare'], ['which tier should I get for my restaurant', 'compare'], ['essential or premium', 'compare'],
+  ['what plan do you recommend', 'compare'], ['is one time or biweekly better', 'compare'], ['compare your plans', 'compare'],
 ];
 
 let fail = 0;
@@ -77,5 +80,69 @@ if (C.formatHours({}) !== null) { fail++; console.log('FAIL empty hours'); }
 for (const q of ['<img src=x onerror=alert(1)>', '"><script>alert(1)</script>', 'a'.repeat(5000), '', null, '‮\u0000']) {
   try { C.reply(q, { side: null, misses: 0 }); } catch (e) { fail++; console.log('THREW on', q, e.message); }
 }
-console.log(fail ? `${fail} failure(s)` : `all ${CASES.length} questions routed correctly`);
+// -- Plan comparisons -------------------------------------------------------
+// Without the pricing engine, comparisons give no prices at all.
+{ const r = C.reply('essential vs premium', { side: 'residential', misses: 0 });
+  if (/\$\d/.test(flat(r.bubbles))) { fail++; console.log('FAIL compare shows a price without the pricing engine'); } }
+
+// A follow-up with details gets a pick; an unrelated question doesn't.
+{ const ctx = { side: null, misses: 0 };
+  C.reply('which plan is right for a 3-bedroom home?', ctx);
+  const r = C.reply('its our main home and we have 2 dogs', ctx);
+  if (r.topic !== 'compare' || !/Preferred/.test(flat(r.bubbles))) { fail++; console.log('FAIL compare follow-up pick', flat(r.bubbles)); }
+  const r2 = C.reply('are you insured', ctx);
+  if (r2.topic !== 'ask_team') { fail++; console.log('FAIL follow-up should not swallow other questions'); } }
+{ const r = C.reply('which tier should I get for my restaurant', { side: null, misses: 0 });
+  if (!/My pick for you: Preferred/.test(flat(r.bubbles))) { fail++; console.log('FAIL restaurant pick'); } }
+{ const r = C.reply('difference between a deep clean and a regular clean', { side: null, misses: 0 });
+  if (/My pick/.test(flat(r.bubbles))) { fail++; console.log('FAIL "difference" question turned into a pick'); } }
+{ const r = C.reply('I want to cancel, which plan is better', { side: null, misses: 0 });
+  if (r.topic === 'compare') { fail++; console.log('FAIL cancel question treated as a comparison'); } }
+
+// The words must match the tier and plan pages exactly (copied, not retyped).
+import { readFileSync } from 'node:fs';
+const TIERS = ['Essential', 'Preferred', 'Premium'];
+for (const [side, file] of [['residential', 'residential-sections.jsx'], ['commercial', 'commercial-sections.jsx']]) {
+  const src = readFileSync(new URL('./' + file, import.meta.url), 'utf8');
+  const tiersBlock = src.slice(src.indexOf('function ServiceTiers'), src.indexOf('const tierNames'));
+  const groups = [...tiersBlock.matchAll(/\["([^"]+)", \[([^\]]*)\]\]/g)].map(m => JSON.parse('[' + m[2] + ']'));
+  const plansBlock = src.slice(src.indexOf('const subs = ['));
+  TIERS.forEach((tier, i) => {
+    if (JSON.stringify(groups[i]) !== JSON.stringify(C.compareData.items[side][tier])) { fail++; console.log(`DRIFT ${side} ${tier} items`, groups[i]); }
+    const audience = (plansBlock.match(new RegExp(`\\["${tier}", (?:null|"[^"]*"), "([^"]*)"`)) || [])[1];
+    if (audience !== C.compareData.audience[side][tier]) { fail++; console.log(`DRIFT ${side} ${tier} audience`, audience); }
+  });
+}
+{ const src = readFileSync(new URL('./gulfproclean-shared.jsx', import.meta.url), 'utf8');
+  const block = src.slice(src.indexOf('const PRICING_RANGE_PROPERTIES = '), src.indexOf('const PRICING_RANGE_TIERS'));
+  const pageProps = Function('return ' + block.replace('const PRICING_RANGE_PROPERTIES = ', '').trim().replace(/;$/, ''))();
+  if (JSON.stringify(pageProps) !== JSON.stringify(C.compareData.rangeProperties)) { fail++; console.log('DRIFT range properties'); } }
+
+// With the pricing engine loaded, the chat's ranges equal the pages' ranges.
+await import('./pricing-model.js');
+const P = globalThis.GPC_PRICING;
+for (const side of ['residential', 'commercial']) {
+  const r = C.reply(side === 'commercial' ? 'compare business plans' : 'compare home plans', { side: null, misses: 0 });
+  const text = flat(r.bubbles);
+  for (const tier of ['Essential', 'Preferred', 'Premium']) {
+    const props = C.compareData.rangeProperties[side];
+    const a = P.quote(side, props.small, tier).price, b = P.quote(side, props.large, tier).price;
+    const fmt = (n) => '$' + Math.round(n).toLocaleString('en-US');
+    const want = `${tier}: `;
+    const line = text.split(' | ').find(l => l.startsWith(want)) || '';
+    if (!line.includes(fmt(Math.min(a, b)) + '–' + fmt(Math.max(a, b)))) { fail++; console.log(`FAIL ${side} ${tier} range`, line); }
+  }
+  if (!/not a final price/.test(text)) { fail++; console.log('FAIL compare missing "not a final price"'); }
+}
+{ const r = C.reply('monthly vs one-time?', { side: null, misses: 0 });
+  const t = flat(r.bubbles);
+  for (const d of ['5% biweekly', '7% monthly', '10% on a 6-month plan', '15% on a 12-month plan']) if (!t.includes(d)) { fail++; console.log('FAIL discount ladder', d); } }
+
+// Comparisons answer only when asked: no chip anywhere offers them.
+{ const offered = new Set([...C.reply('hi', { side: null, misses: 0 }).chips || []]);
+  for (const t of C.topics) for (const c of t.chips || []) offered.add(c);
+  for (const c of offered) if (/compar/i.test(c)) { fail++; console.log('FAIL a chip offers comparisons:', c); }
+  if (Object.keys(C.chips).some(k => /compar/i.test(k))) { fail++; console.log('FAIL compare chip still mapped'); } }
+
+console.log(fail ? `${fail} failure(s)` : `all ${CASES.length} questions routed correctly, plan comparisons match the site`);
 process.exit(fail ? 1 : 0);

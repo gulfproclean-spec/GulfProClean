@@ -559,6 +559,283 @@
     return { topic: bestScore >= 3 ? best : null, score: bestScore, tokens: tokens, raw: raw, padded: padded };
   }
 
+  // -- Plan comparisons ------------------------------------------------------
+  // Answers "Essential vs Preferred?", "which plan for a 3-bedroom?" or
+  // "monthly vs one-time?" with a short side-by-side and, when the visitor
+  // says enough, a suggested pick.
+  //
+  // Where the words come from (test-chat-assistant.mjs fails if they drift):
+  //   - TIER_ITEMS: the "Included" lists on the tier pages (ServiceTiers in
+  //     residential-sections.jsx / commercial-sections.jsx), copied verbatim.
+  //   - TIER_AUDIENCE: the "who it's for" line on each plan card (Plans in
+  //     the same files), copied verbatim.
+  //   - RANGE_PROPERTIES: the sample properties the pages' ballpark ranges use
+  //     (PRICING_RANGE_PROPERTIES in gulfproclean-shared.jsx).
+  // Prices are never stored here. They're computed live from window.GPC_PRICING
+  // (pricing-model.js), exactly as the pages compute their ballpark ranges, so
+  // the chat shows the same numbers as the site and follows any price change.
+  // If the pricing engine isn't loaded, the answer leaves prices out.
+
+  var TIER_NAMES = ['Essential', 'Preferred', 'Premium'];
+  var TIER_ITEMS = {
+    residential: {
+      Essential: ['Kitchen surfaces', 'Bathrooms', 'Floors', 'Dusting', 'Countertops', 'Mirrors', 'Sinks', 'Toilets', 'General tidying', 'Trash', 'High-touch surfaces'],
+      Preferred: ['Baseboards', 'Doors', 'Cabinet fronts', 'Ceiling fans', 'Detailed dusting', 'Under/behind accessible furniture', 'Detailed bathroom & kitchen'],
+      Premium: ['External kitchen appliances', 'Detailed baseboards', 'Vents', 'Blinds', 'Door frames', 'Wall spot cleaning', 'Heavy buildup', 'Detailed fixtures', 'Interior cabinets where applicable']
+    },
+    commercial: {
+      Essential: ['Trash & recycling', 'Restroom restock & sanitize', 'Floors (vacuum/mop)', 'Surface wipe-down', 'Entryway & glass doors', 'Break room surfaces', 'Dusting reachable surfaces'],
+      Preferred: ['Interior glass & partitions', 'Baseboards', 'Detailed restroom fixtures', 'High-touch disinfection', 'Kitchen/break room appliance exteriors', 'Window sills'],
+      Premium: ['Floor scrub & burnish', 'Interior windows', 'Vents & light fixtures', 'Upholstery spot clean', 'Detailed baseboards & corners', 'Behind/under movable furniture', 'Restroom grout & fixture detail']
+    }
+  };
+  var TIER_AUDIENCE = {
+    residential: {
+      Essential: 'Second homes \u00b7 Snowbirds \u00b7 Light-use',
+      Preferred: 'Families \u00b7 Primary residences \u00b7 Pets',
+      Premium: 'Luxury homes \u00b7 Executives \u00b7 High-use'
+    },
+    commercial: {
+      Essential: 'Small offices \u00b7 Light traffic',
+      Preferred: 'Restaurants \u00b7 Multi-tenant \u00b7 Daily traffic',
+      Premium: 'High-traffic sites \u00b7 Portfolios'
+    }
+  };
+  var RANGE_PROPERTIES = {
+    residential: {
+      small: { bedrooms: 1, fullBaths: 1, halfBaths: 0, kitchens: 1, livingAreas: 1, sqft: 700 },
+      large: { bedrooms: 5, fullBaths: 3, halfBaths: 1, kitchens: 1, livingAreas: 2, sqft: 3500 }
+    },
+    commercial: {
+      small: { sqft: 1500, restrooms: 2, breakRooms: 1, offices: 4, entrances: 1 },
+      large: { sqft: 8000, restrooms: 6, breakRooms: 2, offices: 15, entrances: 3 }
+    }
+  };
+  // Billing options as the quote pages list them, in months, and the
+  // fallback discount ladder if the pricing engine isn't loaded.
+  var BILLING = [
+    { months: 0.5, label: 'biweekly' }, { months: 1, label: 'monthly' },
+    { months: 6, label: 'on a 6-month plan' }, { months: 12, label: 'on a 12-month plan' }
+  ];
+  var FALLBACK_DISCOUNT = { 0.5: 0.05, 1: 0.07, 6: 0.10, 12: 0.15 };
+
+  function pricing() {
+    var g = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : null);
+    var p = g && g.GPC_PRICING;
+    return p && typeof p.quote === 'function' ? p : null;
+  }
+  function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+
+  // The same ballpark the tier pages show, or null.
+  function tierRange(side, tier) {
+    var p = pricing(), props = RANGE_PROPERTIES[side];
+    if (!p || !props) return null;
+    try {
+      var a = p.quote(side, props.small, tier).price;
+      var b = p.quote(side, props.large, tier).price;
+      if (!isFinite(a) || !isFinite(b) || a <= 0 || b <= 0) return null;
+      return money(Math.min(a, b)) + '\u2013' + money(Math.max(a, b));
+    } catch (e) { return null; }
+  }
+  function discountFor(months) {
+    var p = pricing();
+    if (p && typeof p.monthlyDiscountFor === 'function') {
+      var d = p.monthlyDiscountFor(months);
+      if (isFinite(d) && d >= 0 && d < 1) return d;
+    }
+    return FALLBACK_DISCOUNT[months];
+  }
+  function listItems(items, n) {
+    var some = items.slice(0, n).map(function (s) { return s.toLowerCase(); });
+    return some.join(', ') + (items.length > n ? ' and more' : '');
+  }
+  function audienceText(side, tier) {
+    var parts = TIER_AUDIENCE[side][tier].split(' \u00b7 ').map(function (s) { return s.toLowerCase().replace(/-use$/, ' use'); });
+    if (parts.length === 1) return parts[0];
+    return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+  }
+
+  var BUSINESS_RE = /\b(office|offices|business|businesses|restaurant|restaurants|retail|store|stores|shop|warehouse|commercial|facility|facilities|tenant|tenants|workplace|company|clinic|portfolio|portfolios)\b/;
+  var HOME_RE = /\b(home|homes|house|houses|condo|condos|apartment|townhouse|bedroom|bedrooms|bed|br|residential|family|kids|pets|dog|dogs|cat|cats|airbnb|vrbo|rental|rentals)\b/;
+  var RENTAL_RE = /\b(airbnb|vrbo|rental|rentals|turnover|turnovers|guests|str)\b/;
+
+  function compareSide(norm, ctx) {
+    if (BUSINESS_RE.test(norm)) return 'commercial';
+    if (HOME_RE.test(norm)) return 'residential';
+    return ctx.side === 'commercial' ? 'commercial' : ctx.side === 'residential' ? 'residential' : null;
+  }
+
+  function tiersNamed(norm) {
+    var out = [];
+    if (/\b(essential|basic|standard)\b/.test(norm) || /\bregular (clean|cleaning)\b/.test(norm)) out.push('Essential');
+    if (/\bpreferred\b/.test(norm)) out.push('Preferred');
+    if (/\b(premium|deepest|deep)\b/.test(norm)) out.push('Premium');
+    return out;
+  }
+  var FREQ_RE = [
+    ['one-time', /\b(one time|onetime|one off|single visit|just once)\b/],
+    ['weekly', /\b(weekly|every week|once a week)\b/],
+    ['biweekly', /\b(biweekly|bi weekly|every other week|every two weeks|every 2 weeks|twice a month)\b/],
+    ['monthly', /\b(monthly|once a month|every month)\b/],
+    ['recurring', /\b(recurring|subscription|subscribe|ongoing)\b/],
+    ['long', /\b(6 month|six month|12 month|twelve month|yearly|annual|year long)\b/]
+  ];
+  function freqsNamed(norm) {
+    var out = [];
+    for (var i = 0; i < FREQ_RE.length; i++) if (FREQ_RE[i][1].test(norm)) out.push(FREQ_RE[i][0]);
+    return out;
+  }
+
+  // Is this a request to compare or choose? Needs both a comparing phrase and
+  // something plan-shaped, so "which areas do you serve" doesn't count.
+  var COMPARE_RE = /\b(vs|versus|compare|compared|comparing|comparison|difference|differences|different|better|recommend|recommendation|suggest|worth it|right for|best for|best option|best plan|which one|which plan|which tier|which package|which option|what plan|what tier|what package|should i (get|choose|pick|go with|book)|help me (choose|pick|decide))\b/;
+  var PLANISH_RE = /\b(plan|plans|tier|tiers|package|packages|option|options|level|levels|essential|preferred|premium|basic|standard|deep|one time|onetime|weekly|biweekly|monthly|recurring|subscription|service|services|clean|cleaning)\b/;
+
+  function isCompareRequest(norm) {
+    var tiers = tiersNamed(norm), freqs = freqsNamed(norm);
+    if (tiers.length >= 2) return true;
+    if (freqs.length >= 2 && /\b(vs|versus|or|compare|difference|better|which)\b/.test(norm)) return true;
+    return COMPARE_RE.test(norm) && PLANISH_RE.test(norm);
+  }
+
+  // What the visitor told us, matched against who each tier is for on the
+  // plan cards. Strongest need wins: a deep reset beats everyday family use,
+  // which beats light use.
+  var CUES = {
+    residential: [
+      ['Premium', /\b(luxury|executive|high use|heavy use|heavy|buildup|build up|deep clean|deepest|deep cleaning|filthy|very dirty|really dirty|neglected|hasnt been cleaned|havent cleaned|not been cleaned in)\b/,
+        'it\u2019s our deepest clean, made for heavy buildup and high-use homes'],
+      ['Preferred', /\b(pet|pets|dog|dogs|cat|cats|kid|kids|child|children|family|families|baby|toddler|primary|main home|main house|live in|full time|everyday)\b/,
+        'it\u2019s aimed at families, primary homes and homes with pets'],
+      ['Essential', /\b(second home|vacation home|snowbird|snowbirds|light use|lightly used|rarely|barely use|just me|live alone|by myself|single person|small apartment|studio|keep it tidy|maintenance)\b/,
+        'it covers the core clean, which suits second homes and light use']
+    ],
+    commercial: [
+      ['Premium', /\b(high traffic|heavy traffic|portfolio|portfolios|multiple locations|several locations|multi site|multiple sites|many sites|large facility|floor scrub|burnish)\b/,
+        'it\u2019s built for high-traffic sites and multi-site portfolios'],
+      ['Preferred', /\b(restaurant|restaurants|multi tenant|tenants|daily traffic|busy|customers all day|break room)\b/,
+        'it\u2019s aimed at restaurants, multi-tenant buildings and daily traffic'],
+      ['Essential', /\b(small office|small business|retail|store|shop|light traffic|few people|small team|startup)\b/,
+        'it covers the essentials for small offices and light traffic']
+    ]
+  };
+  function pickFor(side, norm) {
+    var list = CUES[side] || [];
+    for (var i = 0; i < list.length; i++) if (list[i][1].test(norm)) return { tier: list[i][0], why: list[i][2] };
+    return null;
+  }
+  function freqPick(norm) {
+    if (/\b(move out|move in|moving|one time|just once|single visit|before guests|party|event|open house|listing photos)\b/.test(norm)) {
+      return 'For a single occasion like a move or an event, a one-time clean fits.';
+    }
+    if (/\b(every week|weekly|every other week|biweekly|twice a month|once a month|monthly|regularly|ongoing|keep it clean|keep it up)\b/.test(norm)) {
+      return 'Since you want it kept up regularly, a recurring plan costs less per visit than booking one-time cleans.';
+    }
+    return null;
+  }
+
+  function quoteNudge(side, pricesShown) {
+    var q = side === 'commercial' ? L('comQuote') : L('resQuote');
+    var span = side === 'commercial' ? 'a small office to a large facility' : 'a small studio to a large home';
+    return [pricesShown ? 'Prices are one-time ballparks for ' + span + ', not a final price. ' : '',
+      'Your exact price takes under a minute, no account needed: ', q, '.'];
+  }
+
+  function tierCompareAnswer(ctx, norm, side, onlyTiers) {
+    var tiers = onlyTiers && onlyTiers.length >= 2 ? onlyTiers : TIER_NAMES;
+    var isRental = side === 'residential' && RENTAL_RE.test(norm);
+    var bubbles = [];
+    bubbles.push([tiers.length === 3
+      ? 'Here\u2019s how our ' + (side === 'commercial' ? 'business' : 'home') + ' cleaning tiers compare. Each one includes everything in the tier before it:'
+      : 'Here\u2019s ' + tiers.join(' vs ') + (side === 'commercial' ? ' for a business' : ' for a home') + ':']);
+    for (var i = 0; i < tiers.length; i++) {
+      var t = tiers[i], idx = TIER_NAMES.indexOf(t);
+      var what = idx === 0 ? listItems(TIER_ITEMS[side][t], 5)
+        : 'everything in ' + TIER_NAMES[idx - 1] + ', plus ' + listItems(TIER_ITEMS[side][t], 4);
+      var range = tierRange(side, t);
+      bubbles.push([t + ': ' + what.charAt(0).toUpperCase() + what.slice(1) + '. Best for ' + audienceText(side, t) + '.' +
+        (range ? ' About ' + range + ' a visit.' : '')]);
+    }
+    var p = pickFor(side, norm);
+    if (p && tiers.indexOf(p.tier) === -1) p = null;
+    // "What's the difference between a deep and a regular clean?" asks what
+    // differs, not which to buy: don't turn the word "deep" into a pick.
+    if (p && /\b(difference|differences|vs|versus|compare|comparison)\b/.test(norm) && tiersNamed(norm).indexOf(p.tier) !== -1) p = null;
+    var f = freqPick(norm);
+    if (isRental) {
+      bubbles.push(['For a vacation rental, guest turnovers are priced on their own. Choose \u201cVacation rental turnover\u201d on ', L('resQuote', 'the home price page'), '.']);
+    } else if (p) {
+      bubbles.push(['My pick for you: ' + p.tier + ', since ' + p.why + '.' + (f ? ' ' + f : '')]);
+    } else {
+      if (f) bubbles.push([f]);
+      bubbles.push([side === 'commercial'
+        ? 'Tell me the type of business and how busy it gets, and I\u2019ll suggest one.'
+        : 'Size changes the price, not the tier. Tell me if it\u2019s your main home or a second home, and about pets or buildup, and I\u2019ll suggest one.']);
+    }
+    bubbles.push(quoteNudge(side, !!tierRange(side, tiers[0])));
+    ctx.compare = { side: side };
+    return bubbles;
+  }
+
+  function freqCompareAnswer(ctx, norm, side) {
+    var ladder = BILLING.map(function (b) { return Math.round(discountFor(b.months) * 100) + '% ' + b.label; });
+    var bubbles = [
+      ['One-time: a single visit at the standard price, with no commitment. Good for a move, a deep clean before guests or an event.'],
+      ['Recurring: billed monthly, and you can skip or reschedule anytime. Each visit costs less than the one-time price: ' +
+        ladder.slice(0, -1).join(', ') + ' and ' + ladder[ladder.length - 1] + '.'],
+      ['Biweekly and monthly plans have no contract. The 6- and 12-month plans save more in exchange for the commitment.']
+    ];
+    var f = freqPick(norm);
+    bubbles.push([f || 'If you\u2019d want us back more than once, recurring is the better value. Just one visit? Go one-time.']);
+    bubbles.push(['First-time customers also save 10% for a limited time.']);
+    bubbles.push(quoteNudge(side || 'residential', false));
+    ctx.compare = { side: side || 'residential' };
+    return bubbles;
+  }
+
+  // Entry point for a comparison question (only when a visitor asks; no chip offers it).
+  function compareAnswer(ctx, text) {
+    var norm = normalize(text);
+    var side = compareSide(norm, ctx);
+    var tiers = tiersNamed(norm), freqs = freqsNamed(norm);
+    var asksTier = /\b(tier|tiers|level|levels|package|packages)\b/.test(norm) || !!pickFor(side || 'residential', norm);
+    if (!tiers.length && freqs.length && !asksTier) {
+      if (side) ctx.side = side;
+      return freqCompareAnswer(ctx, norm, side);
+    }
+    var bubbles = tierCompareAnswer(ctx, norm, side || 'residential', tiers);
+    if (side) ctx.side = side;
+    else bubbles.push(['Comparing for a business? ', L('comTiers'), '.']);
+    return bubbles;
+  }
+
+  // A follow-up right after a comparison ("it's our main home and we have 2
+  // dogs") gets the suggested pick, not a generic answer about pets.
+  function compareFollowUp(ctx, text) {
+    if (!ctx.compare) return null;
+    var norm = normalize(text);
+    var side = BUSINESS_RE.test(norm) ? 'commercial' : ctx.compare.side;
+    var p = pickFor(side, norm);
+    var f = freqPick(norm);
+    if (!p && !f) return null;
+    var bubbles = [];
+    if (p) {
+      var range = tierRange(side, p.tier);
+      bubbles.push(['Then I\u2019d go with ' + p.tier + ', since ' + p.why + '.' + (range ? ' It runs about ' + range + ' a visit one-time.' : '')]);
+    }
+    if (f) bubbles.push([f]);
+    bubbles.push(quoteNudge(side, !!(p && tierRange(side, p.tier))));
+    return bubbles;
+  }
+
+  var COMPARE_TOPIC = {
+    id: 'compare', priority: 6, words: {}, phrases: {},
+    answer: compareAnswer,
+    chips: ['Plans & discounts', 'Book a cleaning']
+  };
+
+  TOPIC_BY_ID.compare = COMPARE_TOPIC;
+
   // When a question names a service and a served place, answer both parts.
   var SERVICE_IN_PLACE = {
     rental: 'vacation rental cleaning',
@@ -584,6 +861,33 @@
     var privateNote = PRIVATE_INFO.test(String(text || ''))
       ? ['Just a heads-up: please don\u2019t share personal details like your phone, email, address or card number in this chat. To have the team follow up with you, ', L('contact', 'use our contact form'), '.']
       : null;
+
+    // Comparing or choosing between plans gets a side-by-side, and the next
+    // message, if it says something about the property, gets a pick.
+    var NOT_COMPARE = { complaint: 1, cancel: 1, reschedule: 1, jobs: 1, vendor: 1, account: 1, contact: 1 };
+    var norm = m.padded.trim();
+    var leaving = /\b(cancel|cancellation|refund|complaint|complain|reschedule|unhappy)\b/.test(norm);
+    if (!leaving && !(m.topic && NOT_COMPARE[m.topic.id]) && isCompareRequest(norm)) {
+      ctx.misses = 0;
+      out.topic = 'compare';
+      out.bubbles = compareAnswer(ctx, text);
+      out.chips = COMPARE_TOPIC.chips;
+      if (privateNote) out.bubbles.unshift(privateNote);
+      return out;
+    }
+    var FOLLOWS_COMPARE = { pets: 1, residential: 1, commercial: 1, services: 1, move: 1, tiers: 1, plans: 1, rental: 1 };
+    if (ctx.compare && (!m.topic || m.score < 5 || FOLLOWS_COMPARE[m.topic.id])) {
+      var follow = compareFollowUp(ctx, text);
+      if (follow) {
+        ctx.misses = 0;
+        out.topic = 'compare';
+        out.bubbles = follow;
+        out.chips = ['Book a cleaning', 'Talk to the team'];
+        if (privateNote) out.bubbles.unshift(privateNote);
+        return out;
+      }
+    }
+    ctx.compare = null;
 
     // A place name answers the service-area question directly.
     var served = findPlace(m.padded, SERVED);
@@ -633,6 +937,7 @@
     var id = CHIPS[label];
     var topic = TOPIC_BY_ID[id];
     if (!topic) return reply(label, ctx);
+    if (id !== 'compare') ctx.compare = null;
     if (topic.setSide) ctx.side = topic.setSide;
     ctx.misses = 0;
     return { bubbles: topic.answer(ctx, label), chips: topic.chips || null, topic: id };
@@ -987,9 +1292,20 @@
     ], START_CHIPS);
   }
 
+  // Plan comparisons show the same ballpark prices as the tier pages, from
+  // the same pricing engine. Pages that don't already load it get it when the
+  // chat first opens (same-origin script, allowed by the site's CSP).
+  function loadPricing() {
+    if (window.GPC_PRICING || document.querySelector('script[src$="pricing-model.js"]')) return;
+    var sc = document.createElement('script');
+    sc.src = '/pricing-model.js';
+    sc.async = true;
+    document.head.appendChild(sc);
+  }
+
   function openChat() {
     hideTeaser(true);
-    if (!ui.built) { ctx.side = sideFromPath(); buildPanel(); }
+    if (!ui.built) { ctx.side = sideFromPath(); buildPanel(); loadPricing(); }
     ui.panel.hidden = false;
     ui.launch.setAttribute('aria-expanded', 'true');
     // Don't pop the phone keyboard over the greeting on small screens.
@@ -1040,7 +1356,8 @@
     else init();
   }
 
-  var api = { reply: reply, replyForChip: replyForChip, formatHours: formatHours, topics: TOPICS, pages: PAGES, chips: CHIPS };
+  var api = { reply: reply, replyForChip: replyForChip, formatHours: formatHours, topics: TOPICS, pages: PAGES, chips: CHIPS,
+    compareData: { items: TIER_ITEMS, audience: TIER_AUDIENCE, rangeProperties: RANGE_PROPERTIES } };
   if (typeof window !== 'undefined') window.GPC_CHAT = api;
   if (typeof globalThis !== 'undefined') globalThis.GPC_CHAT = api;
 })();
