@@ -654,6 +654,13 @@
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
     COMMERCIAL_RATE_PER_SQFT, commercialRateBand,
     NEW_CUSTOMER_OFFER, newCustomerOfferEligible, newCustomerFirstVisit,
+    // Retired Nov 30 2026. Kept as harmless no-ops so a page whose older JSX
+    // is still in a visitor's cache keeps rendering instead of going blank.
+    COMMERCIAL_INTRO: { pct: 0, endsOn: null, label: '' },
+    COMMERCIAL_FIRST_MONTH_PCT: 0,
+    commercialIntroActive: () => false,
+    commercialFirstMonthVisits: () => 0,
+    commercialFirstMonth: () => ({ pct: 0, perVisit: 0, visits: 0, total: 0, reason: null }),
     COMMERCIAL_SPECIAL_PRICING_SQFT, commercialNeedsSpecialPricing, COMMERCIAL_LARGE_SITE_TYPES, COMMERCIAL_LARGE_SITE_RATES, commercialLargeSiteRate, commercialLargeSiteStart,
     COMMERCIAL_ADDONS, COMMERCIAL_INCLUDED, commercialAddonsFor, commercialAddonUnitPrice,
     COMMERCIAL_VALID_MONTHS, TERM_WEEKS, WEEKS_PER_MONTH, billedVisitsPerCycle, scheduledVisits, billedVisitsForBooking,
