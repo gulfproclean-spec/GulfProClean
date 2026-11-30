@@ -1,7 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { getCustomerFromSession } from '../../../_lib/auth.js';
 import { estimateRefund } from '../../../_lib/refunds.js';
-import { firstMonthDiscountOf } from '../../../_lib/subscription-billing.js';
+import { storedDiscountOf } from '../../../_lib/subscription-billing.js';
 import { monthlyDiscountFor, VALID_MONTHS } from '../../../_lib/pricing.js';
 import { sendPlanChangeRequestNotificationEmail } from '../../../_lib/email.js';
 
@@ -43,9 +43,11 @@ function eligibilityError(booking) {
 function computeNewPerVisit(booking, newMonths) {
   const standardPrice = Number(booking.after_frequency_price);
   const newDiscountPct = monthlyDiscountFor(newMonths);
-  // A commercial booking on the first-month model got its 10% on the first
-  // month only, so later visits carry no first-time percentage.
-  const firstTimeDiscountPct = booking.is_first_time && firstMonthDiscountOf(booking) === null ? 0.10 : 0;
+  // A booking with a stored one-time discount (the new-customer 50% off the
+  // first visit, or a commercial first-month 10%) got it on the first bill
+  // only, so later visits carry no first-time percentage. Only older
+  // bookings carry the per-visit first-time 10%.
+  const firstTimeDiscountPct = booking.is_first_time && storedDiscountOf(booking) === null ? 0.10 : 0;
   const combinedDiscountPct = newDiscountPct + firstTimeDiscountPct;
   return Math.round(standardPrice * (1 - combinedDiscountPct) * 100) / 100;
 }

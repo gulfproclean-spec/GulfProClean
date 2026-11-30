@@ -1,7 +1,8 @@
 // Commercial pricing rules: property type moves the price on every tier,
-// the per-visit rate falls with visits per week, and the limited-time intro
-// offer is real (ends on its date), is 10% off the first month only, never
-// stacks with the first-time 10% and never sells a visit below cost.
+// the per-visit rate falls with visits per week, plan visits never sell
+// below cost, and the new-customer offer (Nov 30 2026) is exactly 50% off the
+// first visit, only for a new customer on a Biweekly or Monthly plan. The old
+// 10% intro / first-month offer is gone.
 //
 //   node test-commercial-pricing.mjs
 import './pricing-model.js';
@@ -37,11 +38,10 @@ for (const propertyType of TYPES) for (const visitsPerWeek of [1, 2, 3, 5, 7]) {
   const during = M.quote('commercial', input, tier, { now: DURING });
   const after = M.quote('commercial', input, tier, { now: AFTER });
 
-  // The offer ends on its own, and it no longer changes the per-visit price:
-  // it is 10% off the first month only.
-  ok(during.introApplied && !after.introApplied, `${where}: intro on/off wrong`);
-  ok(M.quote('commercial', input, tier, { now: LAST_MINUTE }).introApplied, `${where}: intro ended early`);
-  ok(during.price === after.price && during.price === during.regularPrice, `${where}: intro moved the per-visit price`);
+  // No intro offer any more, and the date no longer moves the price.
+  ok(!during.introApplied && !after.introApplied, `${where}: intro offer still on`);
+  ok(!M.quote('commercial', input, tier, { now: LAST_MINUTE }).introApplied, `${where}: intro offer still on`);
+  ok(during.price === after.price && during.price === during.regularPrice, `${where}: date moved the per-visit price`);
   // The regular price is rounded to the nearest $5, so it can sit up to
   // $2.50 under the floor; that predates this.
   ok(during.price >= during.costFloor - 2.5, `${where}: $${during.price} below floor $${during.costFloor}`);
@@ -50,22 +50,15 @@ for (const propertyType of TYPES) for (const visitsPerWeek of [1, 2, 3, 5, 7]) {
   for (const [booking, months] of PLANS) {
     const plan = M.recurringPerVisit(during, booking, months);
     ok(plan >= during.recurringCostFloor - 0.5 || plan === during.price, `${where} ${booking}/${months}: plan below recurring floor`);
-    const fm = M.commercialFirstMonth(during, booking, months, visitsPerWeek, { now: DURING });
     const w2 = `${where} ${booking}/${months}`;
-    // One 10% at most, first month only, never below the floor or minimum.
-    ok(fm.perVisit >= 0 && fm.perVisit <= during.price * 0.10 + 0.005, `${w2}: first month ${fm.perVisit} over 10%`);
-    const floor = booking === 'One-time' ? during.costFloor : during.recurringCostFloor;
-    if (fm.perVisit > 0) ok(plan - fm.perVisit >= Math.max(floor, M.COST_MODEL.commercialMinimumVisit) - 0.01, `${w2}: first month below floor`);
-    ok(fm.visits === (fm.perVisit > 0 ? M.commercialFirstMonthVisits(booking, months, visitsPerWeek) : 0), `${w2}: first month covers ${fm.visits} visits`);
-    if (booking === 'Monthly' && months >= 1 && fm.perVisit > 0) ok(Math.abs(fm.visits - visitsPerWeek * 52 / 12) < 1e-9, `${w2}: first month is not one monthly bill`);
-    // The intro and first-time 10% never stack, and first-time keeps it after the offer.
-    const both = M.commercialFirstMonth(during, booking, months, visitsPerWeek, { firstTime: true, now: DURING });
-    ok(both.total === fm.total, `${w2}: intro and first-time stacked`);
-    const ftAfter = M.commercialFirstMonth(after, booking, months, visitsPerWeek, { firstTime: true, now: AFTER });
-    ok(ftAfter.total === fm.total && ftAfter.reason === (fm.total > 0 ? 'first-time' : null), `${w2}: first-time after the offer differs`);
-    ok(M.commercialFirstMonth(after, booking, months, visitsPerWeek, { now: AFTER }).total === 0, `${w2}: intro still on after end date`);
-    // Labor stays under 60% of what we collect, even in the first month.
-    ok(during.laborCost / (plan - fm.perVisit) < 0.60, `${w2}: labor ${(100 * during.laborCost / (plan - fm.perVisit)).toFixed(0)}% of revenue`);
+    const eligible = booking === 'Monthly' && (months === 0.5 || months === 1);
+    const fv = M.newCustomerFirstVisit(during, booking, months, { firstTime: true });
+    // Exactly half the first visit's plan price, one visit, eligible plans only.
+    ok(Math.abs(fv.total - (eligible ? Math.round(plan * 0.5 * 100) / 100 : 0)) < 1e-9, `${w2}: first visit off ${fv.total}`);
+    ok(fv.visits === (eligible ? 1 : 0), `${w2}: offer covers ${fv.visits} visits`);
+    ok(M.newCustomerOfferEligible(booking, months) === eligible, `${w2}: eligibility wrong`);
+    // Returning customers get nothing.
+    ok(M.newCustomerFirstVisit(during, booking, months, { firstTime: false }).total === 0, `${w2}: returning customer got the offer`);
   }
 }
 
@@ -94,7 +87,7 @@ ok(near(w, 0.12) && near(m, 0.08) && near(n, 0.06), `headline rates are ${w}, ${
 const home = { sqft: 1800, bedrooms: 3, fullBaths: 2, halfBaths: 1, kitchens: 1, livingAreas: 2 };
 const r1 = M.quote('residential', home, 'Essential', { now: DURING });
 const r2 = M.quote('residential', home, 'Essential', { now: AFTER });
-ok(r1.price === r2.price && !r1.introApplied, 'residential price moved with the commercial offer');
+ok(r1.price === r2.price && !r1.introApplied, 'residential price moved with the date');
 
 console.log(`${checks} checks`);
 if (failures.length) {
@@ -102,4 +95,4 @@ if (failures.length) {
   failures.slice(0, 25).forEach(x => console.error('  ' + x));
   process.exit(1);
 }
-console.log('PASS — commercial type, frequency and intro pricing hold everywhere');
+console.log('PASS — commercial type, frequency and new-customer offer hold everywhere');

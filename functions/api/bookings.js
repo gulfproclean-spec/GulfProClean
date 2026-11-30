@@ -175,12 +175,12 @@ async function createBooking({ env, sql, customer, body }) {
         // The value the server priced with ("Home" when none was sent).
         propertyUse: pricing.propertyUse, linens: pricing.linens }
     : { sqft, restrooms, breakRooms, offices, entrances, areas,
-        propertyType, occupancy, hardFloorPct, afterHours,
-        // Server-priced, not client input: the first month's 10% in pre-tax
-        // dollars (0 when it doesn't apply). Its presence marks a booking
-        // priced with the first-month model, which billing, refunds and
-        // plan changes read (functions/_lib/subscription-billing.js).
-        first_month_discount: pricing.firstMonthDiscount };
+        propertyType, occupancy, hardFloorPct, afterHours };
+  // Server-priced, not client input: the new-customer 50% off the first
+  // visit, in pre-tax dollars (0 when it doesn't apply). Its presence marks a
+  // booking priced with the first-visit model, which billing, refunds and
+  // plan changes read (functions/_lib/subscription-billing.js).
+  pricingInput.first_visit_discount = pricing.firstVisitDiscount;
 
   // after_frequency_price stores the One-Time/Standard Service Price
   // (pricing.standardPrice), not the pre-surcharge base rate — it's the

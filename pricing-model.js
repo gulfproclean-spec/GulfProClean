@@ -172,25 +172,13 @@
   // the labor factor in COM_FACTORS.propertyType.
   // (Defined below COM_FACTORS; read through commercialTypeAdj.)
 
-  // LIMITED-TIME INTRO OFFER (commercial). A real offer with a real end: a
-  // commercial booking made through endsOn (end of day, US Central) gets
-  // INTRO_PCT off its FIRST MONTH only, on every plan including 6- and
-  // 12-month terms. From the second month on, the plan discount
-  // (monthlyDiscountFor) is the only discount. A first-time commercial
-  // customer gets the same 10% off the first month after the offer ends; the
-  // two never stack. See commercialFirstMonth below. After endsOn the engine
-  // stops applying the offer on its own; nothing has to be switched off.
-  const COMMERCIAL_INTRO = {
-    pct: 0.10,
-    endsOn: "2027-01-31",
-    endsAtMs: Date.UTC(2027, 1, 1, 6, 0, 0),   // Feb 1 2027 00:00 CST
-    label: "Intro offer",
-  };
-
-  function commercialIntroActive(now) {
-    const t = now == null ? Date.now() : (now instanceof Date ? now.getTime() : Number(now));
-    return Number.isFinite(t) && t < COMMERCIAL_INTRO.endsAtMs;
-  }
+  // NEW-CUSTOMER OFFER (homes and businesses), owner's decision Nov 30
+  // 2026: a new customer who books a no-contract Biweekly (months 0.5) or
+  // Monthly (months 1) plan gets 50% off the FIRST VISIT only. Not on
+  // one-time cleans and not on 6- or 12-month terms. It replaces the old
+  // first-time 10% (homes) and the commercial 10% first month / intro offer.
+  // See newCustomerFirstVisit below.
+  const NEW_CUSTOMER_OFFER = { pct: 0.50, months: [0.5, 1] };
 
   // VACATION RENTAL TURNOVER — what Panama City Beach cleaners charge for a
   // guest turnover (check-out to check-in). Changing dirty linens is a
@@ -447,16 +435,6 @@
     return Math.max(0, est.price - recurringPerVisit(est, booking, months)) / est.price;
   }
 
-  // COMMERCIAL FIRST-MONTH 10%. One 10% off the first month of a commercial
-  // booking, for the intro offer (booked through COMMERCIAL_INTRO.endsOn) or
-  // a first-time customer; the two never stack. It comes off on top of the
-  // plan discount for the first month only, on every plan including 6- and
-  // 12-month terms. From the second month on the plan discount is the only
-  // discount. The first month is the first bill's visits: a monthly bill
-  // (52/12 weeks of visits) on monthly, 6- and 12-month plans, the first
-  // 2-week bill on the every-2-weeks plan, and the visit itself on a
-  // one-time booking. Like the intro price before it, it never takes a
-  // visit below the cost floor or the commercial minimum.
   // Commercial sites over this size get special pricing: no automatic price,
   // a custom quote instead. Up to and including it is priced as usual.
   const COMMERCIAL_SPECIAL_PRICING_SQFT = 5000;
@@ -490,34 +468,23 @@
     const perVisit = Math.max(s * rate, COST_MODEL.commercialMinimumVisit);
     return { rate, perVisit, monthly: perVisit * v * 52 / 12 };
   }
-  const COMMERCIAL_FIRST_MONTH_PCT = 0.10;
-
-  function commercialFirstMonthVisits(booking, months, visitsPerWeek) {
-    if (booking === "One-time") return 1;
-    return billedVisitsPerCycle("commercial", Number(months), Number(visitsPerWeek) || 1);
+  // Is this booking the kind the new-customer offer covers? Whether the
+  // customer is new is decided server-side (functions/_lib/first-time.js).
+  function newCustomerOfferEligible(booking, months) {
+    return booking === "Monthly" && NEW_CUSTOMER_OFFER.months.includes(Number(months));
   }
 
-  // opts: { firstTime, now }. Returns the dollars off each first-month
-  // visit (pre-tax), the visits it covers and the total.
-  function commercialFirstMonth(est, booking, months, visitsPerWeek, opts) {
-    const o = opts || {};
-    const none = { pct: 0, perVisit: 0, visits: 0, total: 0, reason: null };
-    if (!est || !est.price) return none;
-    const intro = commercialIntroActive(o.now);
-    if (!intro && !o.firstTime) return none;
+  // opts: { firstTime }. The dollars off the first visit (pre-tax): half of
+  // that visit's plan price, cleaning only (add-ons are never discounted).
+  // Every later visit is the plan price. It is a promotion, so it is a true
+  // 50% and is not clamped to the cost floor.
+  function newCustomerFirstVisit(est, booking, months, opts) {
+    const none = { pct: 0, perVisit: 0, visits: 0, total: 0 };
+    if (!est || !est.price || !(opts && opts.firstTime) || !newCustomerOfferEligible(booking, months)) return none;
     const planPrice = recurringPerVisit(est, booking, months);
-    const floor = booking === "One-time" ? est.costFloor
-      : (est.recurringCostFloor != null ? est.recurringCostFloor : est.costFloor);
-    const lowest = Math.max(floor, COST_MODEL.commercialMinimumVisit);
-    const room = Math.max(0, planPrice - lowest);
-    const perVisit = Math.floor(Math.min(est.price * COMMERCIAL_FIRST_MONTH_PCT, room) * 100) / 100;
+    const perVisit = Math.round(planPrice * NEW_CUSTOMER_OFFER.pct * 100) / 100;
     if (perVisit <= 0) return none;
-    const visits = commercialFirstMonthVisits(booking, months, visitsPerWeek);
-    return {
-      pct: perVisit / est.price, perVisit, visits,
-      total: Math.round(perVisit * visits * 100) / 100,
-      reason: intro ? "intro" : "first-time",
-    };
+    return { pct: NEW_CUSTOMER_OFFER.pct, perVisit, visits: 1, total: perVisit };
   }
 
   // opts.now (Date or ms) fixes the clock, for tests; defaults to now.
@@ -558,20 +525,15 @@
     price = Math.round(price / 5) * 5;   // nearest $5 — quotes should look considered
     const regularPrice = price;
 
-    // Commercial intro offer: whether a booking made now gets it (10% off
-    // the first month only; see commercialFirstMonth). It no longer changes
-    // the per-visit price.
-    const introApplied = !isRes && commercialIntroActive(opts && opts.now);
-
     const vsMarketPct = marketRef > 0 ? (1 - price / marketRef) : 0;
 
     return {
       price,
-      // regularPrice equals price. introApplied: a commercial booking made now
-      // gets the intro offer (10% off its first month). Residential: false.
+      // regularPrice equals price. The commercial intro offer ended Nov 30
+      // 2026, so introApplied is always false; kept for older callers.
       regularPrice,
-      introApplied,
-      introEndsOn: introApplied ? COMMERCIAL_INTRO.endsOn : null,
+      introApplied: false,
+      introEndsOn: null,
       hours: Math.round(hours * 100) / 100,
       hourlyCost: Math.round(hourlyCost * 100) / 100,
       laborCost: Math.round(laborCost * 100) / 100,
@@ -690,8 +652,8 @@
     TURNOVER_REFERENCE, TURNOVER_HOURS_FACTOR, TURNOVER_FACTOR_KEYS, RES_USES,
     TURNOVER_INCLUDED_ADDONS, isTurnover,
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
-    COMMERCIAL_RATE_PER_SQFT, commercialRateBand, COMMERCIAL_INTRO, commercialIntroActive,
-    COMMERCIAL_FIRST_MONTH_PCT, commercialFirstMonth, commercialFirstMonthVisits,
+    COMMERCIAL_RATE_PER_SQFT, commercialRateBand,
+    NEW_CUSTOMER_OFFER, newCustomerOfferEligible, newCustomerFirstVisit,
     COMMERCIAL_SPECIAL_PRICING_SQFT, commercialNeedsSpecialPricing, COMMERCIAL_LARGE_SITE_TYPES, COMMERCIAL_LARGE_SITE_RATES, commercialLargeSiteRate, commercialLargeSiteStart,
     COMMERCIAL_ADDONS, COMMERCIAL_INCLUDED, commercialAddonsFor, commercialAddonUnitPrice,
     COMMERCIAL_VALID_MONTHS, TERM_WEEKS, WEEKS_PER_MONTH, billedVisitsPerCycle, scheduledVisits, billedVisitsForBooking,

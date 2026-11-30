@@ -28,11 +28,13 @@
   'use strict';
 
   var NAVY = '#153238', GOLD = '#b68235', GOLD_DARK = '#8a6221', CREAM = '#f5f2ec', RULE = '#d8d3c8';
-  // Discount wording, kept in step with pricing-model.js: commercial gets one
-  // 10% off the first month only (intro offer, or first-time after it ends),
-  // then the plan discount; home cleaning first-time customers save 10%.
-  var COMMERCIAL_FIRST_MONTH = 'commercial plans get 10% off the first month for a limited time. After that, the plan discount is the only discount.';
-  var HOME_FIRST_TIME = 'first-time customers save 10% for a limited time.';
+  // Discount wording, kept in step with pricing-model.js (NEW_CUSTOMER_OFFER):
+  // new customers, homes and businesses, get 50% off the first visit on a
+  // no-contract Biweekly or Monthly plan. Not on one-time cleans or 6- and
+  // 12-month plans. After the first visit, the plan price.
+  var NEW_CUSTOMER_OFFER = 'new customers get 50% off their first visit when they sign up for a biweekly or monthly plan. It isn\u2019t available on one-time cleans or 6- and 12-month plans.';
+  var COMMERCIAL_FIRST_MONTH = NEW_CUSTOMER_OFFER;
+  var HOME_FIRST_TIME = NEW_CUSTOMER_OFFER;
 
   // Every link the assistant can show. Answers refer to these by key.
   var PAGES = {
@@ -260,7 +262,7 @@
         return [
           ['Prices depend on the property, so our instant estimators give you an exact number in under a minute, no account needed:'],
           [L('resQuote'), '  \u00b7  ', L('comQuote')],
-          ['Recurring plans cost less per visit. For a limited time, first-time home cleaning customers save 10%, and commercial plans get 10% off the first month.']
+          ['Recurring plans cost less per visit, and ' + NEW_CUSTOMER_OFFER]
         ];
       },
       chips: ['Plans & discounts', 'Book a cleaning']
@@ -274,7 +276,7 @@
         return [
           [side === 'commercial' ? 'Right now ' + COMMERCIAL_FIRST_MONTH
             : side === 'residential' ? 'Right now ' + HOME_FIRST_TIME
-            : 'Right now first-time home cleaning customers save 10%, and commercial plans get 10% off the first month (limited time).'],
+            : 'Right now ' + NEW_CUSTOMER_OFFER],
           ['Recurring plans also save off the one-time price: about 5% biweekly, 7% monthly, 10% on a 6-month plan and 15% on a 12-month plan. You\u2019ll see the exact price before you book.'],
           ['Asking about another kind of discount? ', L('contact', 'Send us a message'), ' and the team will let you know.']
         ];
@@ -800,7 +802,7 @@
     ];
     var f = freqPick(norm);
     bubbles.push([f || 'If you\u2019d want us back more than once, recurring is the better value. Just one visit? Go one-time.']);
-    bubbles.push([side === 'commercial' ? 'Commercial plans also get 10% off the first month for a limited time, then the plan discount.' : 'First-time home cleaning customers also save 10% for a limited time.']);
+    bubbles.push(['New customers also get 50% off their first visit on a biweekly or monthly plan.']);
     bubbles.push(quoteNudge(side || 'residential', false));
     ctx.compare = { side: side || 'residential' };
     return bubbles;

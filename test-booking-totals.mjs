@@ -1,15 +1,17 @@
-// The booking summary itemises two discounts (billing plan, first-time
-// customer) instead of showing one merged number, and applies them
-// ADDITIVELY: every eligible percentage is summed into one combined
-// percentage, which comes off the Standard Service Price exactly once —
-// not compounded (10% off an already plan-discounted price).
+// The booking summary itemises two discounts (billing plan, new-customer
+// offer) instead of showing one merged number:
+//
+//   - the billing-plan discount, baked into draft.afterBooking, on every
+//     visit the booking pays for;
+//   - the new-customer offer: 50% off the FIRST VISIT's plan price only, for
+//     a first-time customer on a no-contract Biweekly (months 0.5) or Monthly
+//     (months 1) plan. Never on One-time, 6- or 12-month plans, or add-ons.
 //
 //   node test-booking-totals.mjs
 //
 // computeTotals is extracted from book.html itself rather than copied, so
-// this tests the code that actually ships. functions/_lib/pricing.js
-// applies the identical combined-percentage formula server-side; this file
-// only covers the client-side display.
+// this tests the code that actually ships. functions/_lib/pricing.js applies
+// the identical formula server-side (see test-first-time-additive-parity.mjs).
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('./book.html', import.meta.url), 'utf8');
@@ -25,18 +27,17 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
 
 let checks = 0, failures = [];
 
-// Standard price, plan price, visits, add-ons, tax — swept across every
-// billing plan and both eligibility states.
 const PLANS = [
-  { label: 'One-time',               standard: 300, after: 300 },
-  { label: 'Biweekly',               standard: 300, after: 285 },   // 5%
-  { label: 'Monthly',                standard: 300, after: 279 },   // 7%
-  { label: '6-Month Subscription',   standard: 300, after: 270 },   // 10%
-  { label: '12-Month Subscription',  standard: 300, after: 255 },   // 15%
-  { label: 'Biweekly',               standard: 425, after: 403.75 },
-  { label: '12-Month Subscription',  standard: 815, after: 692.75 },
+  { label: 'One-time',               booking: 'One-time', months: 1,   standard: 300, after: 300 },
+  { label: 'Biweekly',               booking: 'Monthly',  months: 0.5, standard: 300, after: 285 },   // 5%
+  { label: 'Monthly',                booking: 'Monthly',  months: 1,   standard: 300, after: 279 },   // 7%
+  { label: '6-Month Subscription',   booking: 'Monthly',  months: 6,   standard: 300, after: 270 },   // 10%
+  { label: '12-Month Subscription',  booking: 'Monthly',  months: 12,  standard: 300, after: 255 },   // 15%
+  { label: 'Biweekly',               booking: 'Monthly',  months: 0.5, standard: 425, after: 403.75 },
+  { label: 'Monthly',                booking: 'Monthly',  months: 1,   standard: 265, after: 246.45 },
+  { label: '12-Month Subscription',  booking: 'Monthly',  months: 12,  standard: 815, after: 692.75 },
   // Cost-floor case: the engine clamped the plan price above the nominal %.
-  { label: '12-Month Subscription',  standard: 300, after: 273 },
+  { label: '12-Month Subscription',  booking: 'Monthly',  months: 12,  standard: 300, after: 273 },
 ];
 
 for (const plan of PLANS)
@@ -46,87 +47,54 @@ for (const addons of [0, 150])
 for (const taxRate of [0, 0.06]) {
   state = { isFirstTime, extraAddons: [] };
   draft = {
+    booking: plan.booking, months: plan.months,
     standardPrice: plan.standard, afterBooking: plan.after,
     visitsCount: visits, addonsTotalAmount: addons,
     allAddonPricing: {}, taxRate, bookingLabel: plan.label,
   };
   const t = computeTotals(state, draft);
   const where = `${plan.label} $${plan.standard}->$${plan.after} x${visits} ft=${isFirstTime} addons=${addons} tax=${taxRate}`;
+  const offer = isFirstTime && plan.booking === 'Monthly' && (plan.months === 0.5 || plan.months === 1);
+  const expectedOff = offer ? round2(plan.after * 0.5) : 0;
 
-  // 1. The two itemised rows must sum to the combined discount the single
-  //    row used to display.
+  // 1. The new-customer offer: half the first visit's plan price, only on a
+  //    Biweekly or Monthly plan, only for a first-time customer.
   checks++;
-  if (!near(t.planDiscount + t.firstTimeDiscount, t.discount)) {
-    failures.push(`${where}: plan $${t.planDiscount.toFixed(2)} + firstTime $${t.firstTimeDiscount.toFixed(2)} != combined $${t.discount.toFixed(2)}`);
-  }
+  if (!near(t.firstVisitDiscount, expectedOff)) failures.push(`${where}: first visit off $${t.firstVisitDiscount}, expected $${expectedOff}`);
 
-  // 2. Per-visit price is the STANDARD price with the combined percentage
-  //    (plan % + first-time %) taken off once — additive, not compounding.
-  //    Algebraically: standard*(1 - planPct - ftPct) = after - standard*ftPct,
-  //    since after = standard*(1 - planPct) already.
+  // 2. Every visit is the plan price; the offer is not spread over visits.
   checks++;
-  const expectedPerVisit = plan.after - (isFirstTime ? plan.standard * 0.10 : 0);
-  if (!near(t.perVisit, expectedPerVisit)) {
-    failures.push(`${where}: perVisit $${t.perVisit.toFixed(2)}, expected $${expectedPerVisit.toFixed(2)}`);
-  }
+  if (!near(t.perVisit, plan.after)) failures.push(`${where}: perVisit $${t.perVisit.toFixed(2)}, expected $${plan.after}`);
 
-  // 3. Final total must match that same additive formula.
+  // 3. Final total: visits at the plan price, add-ons, less the offer, with tax.
   checks++;
-  const expectedFinal = (expectedPerVisit * visits + addons) * (1 + taxRate);
-  if (!near(t.finalTotal, expectedFinal)) {
-    failures.push(`${where}: finalTotal $${t.finalTotal.toFixed(2)}, expected $${expectedFinal.toFixed(2)}`);
-  }
+  const expectedFinal = (plan.after * visits + addons - expectedOff) * (1 + taxRate);
+  if (!near(t.finalTotal, expectedFinal)) failures.push(`${where}: finalTotal $${t.finalTotal.toFixed(2)}, expected $${expectedFinal.toFixed(2)}`);
 
-  // 4. The percentage shown next to the plan row must match its dollars.
+  // 4. The rows add up: plan discount + offer = total discounts shown.
+  checks++;
+  if (!near(t.planDiscount + t.firstVisitDiscount, t.discount)) failures.push(`${where}: rows don't add to total discount`);
+
+  // 5. The percentage shown next to the plan row must match its dollars.
   checks++;
   const impliedPlanDollars = plan.standard * t.planDiscountPct * visits;
-  if (!near(impliedPlanDollars, t.planDiscount)) {
-    failures.push(`${where}: plan pct ${(t.planDiscountPct*100).toFixed(2)}% implies $${impliedPlanDollars.toFixed(2)}, row shows $${t.planDiscount.toFixed(2)}`);
-  }
+  if (!near(impliedPlanDollars, t.planDiscount)) failures.push(`${where}: plan pct implies $${impliedPlanDollars.toFixed(2)}, row shows $${t.planDiscount.toFixed(2)}`);
 
-  // 5. A One-time booking has no plan discount, whatever else is true.
+  // 6. A One-time booking has no plan discount and no offer.
   if (plan.label === 'One-time') {
     checks++;
-    if (t.planDiscount !== 0) failures.push(`${where}: One-time showed a plan discount of $${t.planDiscount.toFixed(2)}`);
+    if (t.planDiscount !== 0 || t.firstVisitDiscount !== 0) failures.push(`${where}: One-time showed a discount`);
   }
 
-  // 6. The first-time 10% is measured off the STANDARD price (the same base
-  //    the plan discount is measured against) — not off the
-  //    already-plan-discounted price. That is what makes this additive: a
-  //    biweekly (5%) first-time customer gets 15% off standard, not 10% off
-  //    a 5%-discounted price. Applies to every booking type including
-  //    One-time.
-  //
-  //    NOT rounded to cents. functions/_lib/pricing.js computes the charged
-  //    price at full precision and does not round either, so rounding here
-  //    would make the shown price differ from the charged one — which is
-  //    the exact class of bug this codebase already had once. Only the
-  //    DISPLAY rounds, via money().
-  checks++;
-  const expectedFirstTime = isFirstTime ? plan.standard * 0.10 * visits : 0;
-  if (!near(t.firstTimeDiscount, expectedFirstTime)) {
-    failures.push(`${where}: firstTime $${t.firstTimeDiscount.toFixed(3)}, expected $${expectedFirstTime.toFixed(3)}`);
-  }
-
-  // 7. Because the rows are rounded for display but the arithmetic is not,
-  //    the printed rows can sit up to a cent away from the printed subtotal.
-  //    That is inherent to showing rounded components of an exact sum, and
-  //    the alternative — rounding the arithmetic — would break parity with
-  //    the server. Bounded here so it can never grow past a cent unnoticed.
+  // 7. Printed rows stay within a cent of the printed subtotal.
   checks++;
   const printedDrift = Math.abs(
-    (round2(t.grossTotal + addons) - round2(t.planDiscount) - round2(t.firstTimeDiscount))
-    - round2(t.subtotal)
-  );
-  if (printedDrift > 0.01) {
-    failures.push(`${where}: printed rows drift $${printedDrift.toFixed(4)} from printed subtotal (max 1c)`);
-  }
+    (round2(t.grossTotal + addons) - round2(t.planDiscount) - round2(t.firstVisitDiscount)) - round2(t.subtotal));
+  if (printedDrift > 0.01) failures.push(`${where}: printed rows drift $${printedDrift.toFixed(4)}`);
 
   // 8. Neither discount ever touches add-ons.
   checks++;
-  if (!near(t.subtotal - addons, t.perVisit * visits)) {
-    failures.push(`${where}: add-ons were discounted`);
-  }
+  if (!near(t.subtotal - addons, t.perVisit * visits - expectedOff)) failures.push(`${where}: add-ons were discounted`);
 }
 
 console.log(`${checks} checks`);
@@ -135,4 +103,4 @@ if (failures.length) {
   failures.slice(0, 20).forEach(f => console.error('  ' + f));
   process.exit(1);
 }
-console.log('PASS — additive discount stacking checks out against the standard price');
+console.log('PASS — plan discount and new-customer first-visit offer check out');
