@@ -386,7 +386,9 @@ function Calculator({ navy, gold, pricing, preset }) {
     visitsPerWeek: booking === "One-time" ? 1 : (parseInt(frequency, 10) || 1),
   };
 
-  const hasScope = !!tier && sqftNum > 0 && restrooms !== "" && breakRooms !== "" &&
+  // Over 5,000 sq ft gets special pricing: no automatic price, a custom quote.
+  const specialPricing = GPC_PRICING.commercialNeedsSpecialPricing(sqftNum);
+  const hasScope = !specialPricing && !!tier && sqftNum > 0 && restrooms !== "" && breakRooms !== "" &&
     offices !== "" && areas !== "" && !!propertyType && !!occupancy && !!hardFloorPct;
   const hasAllInputs = hasScope && !!booking && (booking === "One-time" || !!frequency);
 
@@ -470,6 +472,7 @@ function Calculator({ navy, gold, pricing, preset }) {
   const missingRequired = !firstName.trim() || !lastName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim() || !zip.trim();
   const handleBookIt = () => {
     if (missingRequired) { alert("Please fill in all required fields (name, phone, and full address) to book."); return; }
+    if (specialPricing) { window.location.href = "/contact.html"; return; }
     if (!hasAllInputs) { alert("Please fill in the facility scope, service tier, frequency, and billing plan to see your price before booking."); return; }
     const fullAddress = [addressLine1.trim(), unit.trim(), `${city.trim()}, ${stateVal} ${zip.trim()}`].filter(Boolean).join(", ");
     sessionStorage.setItem("gpc_booking_draft", JSON.stringify({
@@ -658,7 +661,13 @@ function Calculator({ navy, gold, pricing, preset }) {
           <div style={{ background: "rgba(255,255,255,0.06)", borderRadius: 8, padding: "24px 28px", color: "#fff", position: "sticky", top: 20 }}>
             <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>Summary</p>
 
-            {!hasAllInputs ? (
+            {specialPricing ? (
+              <div style={{ marginTop: 14 }}>
+                <p style={{ fontSize: 17, fontWeight: 600, color: "#fff", margin: "0 0 8px" }}>Special pricing for sites over 5,000 sq ft</p>
+                <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "rgba(255,255,255,0.85)", margin: "0 0 14px" }}>Larger facilities get a custom quote built around your site, schedule and scope. Send us your details and our team will get back to you with your price.</p>
+                <a href="/contact.html" style={{ display: "inline-block", background: "#b68235", color: "#fff", padding: "12px 20px", borderRadius: 6, fontWeight: 600, textDecoration: "none" }}>Request a custom quote</a>
+              </div>
+            ) : !hasAllInputs ? (
               <div style={{ marginTop: 14 }}>
                 <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "rgba(255,255,255,0.85)" }}>Fill in your facility scope, then pick a service tier, frequency and billing plan to see your price.</p>
               </div>

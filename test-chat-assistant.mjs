@@ -149,6 +149,11 @@ for (const q of ['any discounts?', 'how much do you charge?', 'monthly vs one-ti
 { const t = flat(C.reply('any discounts?', { side: 'commercial', misses: 0 }).bubbles);
   if (!/10% off the first month/.test(t) || !/plan discount is the only discount/.test(t)) { fail++; console.log('FAIL commercial discount answer', t); } }
 
+// Over 5,000 sq ft gets special pricing, and the chat says so to businesses.
+{ const t = flat(C.reply('how much do you charge?', { side: 'commercial', misses: 0 }).bubbles);
+  if (!/over 5,000 sq ft get special pricing/.test(t)) { fail++; console.log('FAIL commercial price answer misses special pricing', t); } }
+if (C.compareData.rangeProperties.commercial.large.sqft > 5000) { fail++; console.log('FAIL chat range uses a site over 5,000 sq ft'); }
+
 // Comparisons answer only when asked: no chip anywhere offers them.
 { const offered = new Set([...C.reply('hi', { side: null, misses: 0 }).chips || []]);
   for (const t of C.topics) for (const c of t.chips || []) offered.add(c);

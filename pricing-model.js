@@ -457,6 +457,10 @@
   // 2-week bill on the every-2-weeks plan, and the visit itself on a
   // one-time booking. Like the intro price before it, it never takes a
   // visit below the cost floor or the commercial minimum.
+  // Commercial sites over this size get special pricing: no automatic price,
+  // a custom quote instead. Up to and including it is priced as usual.
+  const COMMERCIAL_SPECIAL_PRICING_SQFT = 5000;
+  function commercialNeedsSpecialPricing(sqft) { return Number(sqft) > COMMERCIAL_SPECIAL_PRICING_SQFT; }
   const COMMERCIAL_FIRST_MONTH_PCT = 0.10;
 
   function commercialFirstMonthVisits(booking, months, visitsPerWeek) {
@@ -659,6 +663,7 @@
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
     COMMERCIAL_RATE_PER_SQFT, commercialRateBand, COMMERCIAL_INTRO, commercialIntroActive,
     COMMERCIAL_FIRST_MONTH_PCT, commercialFirstMonth, commercialFirstMonthVisits,
+    COMMERCIAL_SPECIAL_PRICING_SQFT, commercialNeedsSpecialPricing,
     COMMERCIAL_ADDONS, COMMERCIAL_INCLUDED, commercialAddonsFor, commercialAddonUnitPrice,
     COMMERCIAL_VALID_MONTHS, TERM_WEEKS, WEEKS_PER_MONTH, billedVisitsPerCycle, scheduledVisits, billedVisitsForBooking,
   };

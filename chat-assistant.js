@@ -181,7 +181,7 @@
         return [
           ['For businesses we clean offices, retail spaces, restaurants and multi-site property portfolios, on a schedule built around your hours.'],
           ['Pricing is based on your facility\u2019s size, restrooms and service areas. You can see your price in under a minute, no account needed: ',
-            L('comQuote'), '. For large or non-standard facilities, ', L('contact', 'send us a message'), '.']
+            L('comQuote'), '. Sites over 5,000 sq ft get special pricing with a custom quote: ', L('contact', 'send us a message'), '.']
         ];
       },
       chips: ['Plans & discounts', "What's included", 'Talk to the team']
@@ -250,7 +250,7 @@
         if (side === 'commercial') {
           return [
             ['There\u2019s no one-size price. It\u2019s based on your facility\u2019s size, restrooms and service areas. Our estimator shows your price in under a minute, no account needed: ', L('comQuote'), '.'],
-            ['Recurring plans cost less per visit, and ' + COMMERCIAL_FIRST_MONTH + ' For big or unusual sites our team can put together a custom quote: ', L('contact', 'send us a message'), '.']
+            ['Recurring plans cost less per visit, and ' + COMMERCIAL_FIRST_MONTH + ' Sites over 5,000 sq ft get special pricing with a custom quote: ', L('contact', 'send us a message'), '.']
           ];
         }
         if (side === 'residential') {
@@ -616,7 +616,7 @@
     },
     commercial: {
       small: { sqft: 1500, restrooms: 2, breakRooms: 1, offices: 4, entrances: 1 },
-      large: { sqft: 8000, restrooms: 6, breakRooms: 2, offices: 15, entrances: 3 }
+      large: { sqft: 5000, restrooms: 6, breakRooms: 2, offices: 15, entrances: 3 }
     }
   };
   // Billing options as the quote pages list them, in months, and the

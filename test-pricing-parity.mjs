@@ -38,7 +38,7 @@ const RES_FACTORS = { pets: 'No pets', condition: 'Average', lastCleaned: '1–3
 
 const COM_SITES = [
   { label: 'office 4k',  sqft: 4000,  restrooms: 4, breakRooms: 1, offices: 8,  entrances: 2, areas: 6 },
-  { label: 'retail 12k', sqft: 12000, restrooms: 6, breakRooms: 2, offices: 4,  entrances: 3, areas: 9 },
+  { label: 'retail 5k',  sqft: 5000,  restrooms: 6, breakRooms: 2, offices: 4,  entrances: 3, areas: 9 },
 ];
 const COM_FACTORS = { propertyType: 'Retail / high traffic', occupancy: 'Moderate',
                       hardFloorPct: '51–75%', afterHours: 'After close' };
@@ -201,6 +201,20 @@ try {
   failures.push('oversized property was priced instead of refused');
 } catch (e) { /* expected */ }
 checks++;
+
+// Commercial: up to 5,000 sq ft is priced; anything over gets special pricing
+// (a custom quote), so the server refuses to price it.
+for (const [sqft, priced] of [[5000, true], [5001, false], [6000, false], [12000, false]]) {
+  let refused = false;
+  try {
+    await computeBookingPricing(sql, {
+      page: 'commercial', tier: 'Essential', booking: 'Monthly', months: 1, frequency: '1 visit weekly',
+      sqft, restrooms: 4, breakRooms: 1, offices: 8, entrances: 2, areas: 6, ...COM_FACTORS, addons: [], extraAddons: [],
+    }, false);
+  } catch (e) { refused = /special pricing/.test(e.message); }
+  checks++;
+  if (refused === priced) failures.push(`commercial ${sqft} sq ft: ${priced ? 'refused' : 'priced'}`);
+}
 
 console.log(`${checks} checks`);
 if (failures.length) {

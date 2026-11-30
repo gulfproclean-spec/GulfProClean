@@ -194,6 +194,7 @@ export async function computeBookingPricing(sql, input, isFirstTime, opts) {
     const sqft = Number(input.sqft);
     const areas = Number(input.areas);
     if (!Number.isFinite(sqft) || sqft <= 0) throw new PricingError('Invalid property size.');
+    if (MODEL.commercialNeedsSpecialPricing(sqft)) throw new PricingError('Sites over 5,000 sq ft get special pricing. Please request a custom quote instead.');
     if (!Number.isFinite(areas) || areas < 0) throw new PricingError('Invalid service area count.');
     // Same one-time carve-out as the residential branch above.
     if (booking !== 'One-time' && !(frequency in COMMERCIAL_FREQ_ADJ)) throw new PricingError('Invalid cleaning frequency.');
