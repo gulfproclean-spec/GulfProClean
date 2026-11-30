@@ -61,7 +61,7 @@ for (const [q, want] of CASES) {
   if (!JSON.stringify(r.bubbles).includes('comQuote')) { fail++; console.log('FAIL commercial context'); } }
 // Two misses in a row point to a person.
 { const ctx = { side: null, misses: 0 }; C.reply('zzz', ctx); const r = C.reply('qqq', ctx);
-  if (!JSON.stringify(r.bubbles).includes('phone')) { fail++; console.log('FAIL second miss'); } }
+  if (!JSON.stringify(r.bubbles).includes('contact')) { fail++; console.log('FAIL second miss'); } }
 // Personal details get a warning.
 { const r = C.reply('my number is 850-555-1234 call me', { side: null, misses: 0 });
   if (!JSON.stringify(r.bubbles).includes("don’t share personal")) { fail++; console.log('FAIL private info'); } }

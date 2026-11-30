@@ -28,7 +28,6 @@
   'use strict';
 
   var NAVY = '#153238', GOLD = '#b68235', GOLD_DARK = '#8a6221', CREAM = '#f5f2ec', RULE = '#d8d3c8';
-  var PHONE_TEXT = '850-677-5077';
   // Discount wording, kept in step with pricing-model.js: commercial gets one
   // 10% off the first month only (intro offer, or first-time after it ends),
   // then the plan discount; home cleaning first-time customers save 10%.
@@ -38,7 +37,6 @@
   // Every link the assistant can show. Answers refer to these by key.
   var PAGES = {
     contact:     { href: '/contact.html', text: 'Send us a message' },
-    phone:       { href: 'tel:+18506775077', text: 'Call ' + PHONE_TEXT },
     resQuote:    { href: '/residential-quote.html', text: 'Get my home price' },
     comQuote:    { href: '/commercial-quote.html', text: 'Get my business price' },
     resPlans:    { href: '/residential-plans.html', text: 'Home plans' },
@@ -139,7 +137,7 @@
       answer: function () {
         return [
           ["I'm Gulf ProClean's virtual assistant, not a person, so I can only answer quick questions."],
-          ['To reach our team, ', L('contact'), ' or ', L('phone'), '.']
+          ['To reach our team, ', L('contact', 'send us a message'), '.']
         ];
       }
     },
@@ -366,7 +364,7 @@
       answer: function () {
         return [
           ['You can reschedule yourself from ', L('account'), ' up until 24 hours before your visit. Recurring plans can skip and reschedule anytime.'],
-          ['Inside 24 hours? Please ', L('phone', 'call ' + PHONE_TEXT), '.']
+          ['Inside 24 hours? Please ', L('contact', 'send us a message'), ' and the team will help.']
         ];
       }
     },
@@ -378,7 +376,7 @@
         return [
           ['No contracts, cancel anytime. For recurring service there\u2019s no notice period, and you\u2019re never charged for visits that haven\u2019t happened yet.'],
           ['A one-time clean cancelled before the visit is refunded minus a $50 cancellation fee. On a 6- or 12-month plan, cancelling early reconciles the extra discount against visits already done.'],
-          ['Full terms are in the service agreement you see when booking. To cancel, ', L('contact', 'send us a message'), ' or ', L('phone', 'call ' + PHONE_TEXT), '.']
+          ['Full terms are in the service agreement you see when booking. To cancel, ', L('contact', 'send us a message'), '.']
         ];
       }
     },
@@ -395,7 +393,7 @@
       phrases: { 'same day': 6, 'right away': 5, 'last minute': 5, 'this weekend': 3 },
       answer: function () {
         return [
-          ['Online bookings need at least 24 hours\u2019 notice. If you need us sooner, please ', L('phone', 'call ' + PHONE_TEXT), ' and the team will see what they can do.']
+          ['Online bookings need at least 24 hours\u2019 notice. If you need us sooner, please ', L('contact', 'send us a message'), ' and the team will see what they can do.']
         ];
       }
     },
@@ -458,7 +456,7 @@
       words: { contact: 4, phone: 4, call: 3, email: 4, number: 3, reach: 3, text: 2, message: 2 },
       phrases: { 'phone number': 6, 'get in touch': 6, 'contact you': 6, 'email address': 5, 'call you': 5 },
       answer: function () {
-        return [['You can ', L('phone', 'call us at ' + PHONE_TEXT), ' or ', L('contact', 'send a message here'), ', and the team will get back to you.']];
+        return [['You can ', L('contact', 'send us a message here'), ', and the team will get back to you.']];
       }
     },
     {
@@ -493,7 +491,7 @@
       answer: function () {
         return [
           [pick(['I\u2019m really sorry about that.', 'I\u2019m sorry to hear that.']) + ' This is one for our team, so they can look into it and make it right.'],
-          ['Please ', L('contact', 'send us a message'), ' with what happened, or ', L('phone', 'call ' + PHONE_TEXT), '.']
+          ['Please ', L('contact', 'send us a message'), ' with what happened.']
         ];
       }
     },
@@ -509,7 +507,7 @@
       answer: function () {
         return [
           [pick(['Good question!', 'Great question.']) + ' I don\u2019t want to give you a wrong answer on that one, so our team will answer it directly.'],
-          [L('contact'), ' or ', L('phone'), '.']
+          [L('contact'), '.']
         ];
       }
     }
@@ -868,8 +866,7 @@
 
     if (looksSpanish(m.raw)) {
       out.topic = 'spanish';
-      out.bubbles = [['\u00a1Hola! Por ahora solo respondo en ingl\u00e9s. Puedes escribirnos aqu\u00ed: ', L('contact', 'Enviar un mensaje'),
-        ', o llamar al ', L('phone', PHONE_TEXT), '.']];
+      out.bubbles = [['\u00a1Hola! Por ahora solo respondo en ingl\u00e9s. Puedes escribirnos aqu\u00ed: ', L('contact', 'Enviar un mensaje'), '.']];
       return out;
     }
 
@@ -930,7 +927,7 @@
       ctx.misses = (ctx.misses || 0) + 1;
       out.topic = 'fallback';
       out.bubbles = ctx.misses >= 2
-        ? [['Sorry, I\u2019m still not sure I can help with that one. Our team can: ', L('contact'), ' or ', L('phone'), '.']]
+        ? [['Sorry, I\u2019m still not sure I can help with that one. Our team can help: ', L('contact'), '.']]
         : [[pick(['Hmm, I\u2019m not sure I have a good answer for that one.', 'That one\u2019s a bit beyond what I can answer here.']) +
             ' I can help with services, pricing, service area, plans and booking. For anything else, ', L('contact', 'send our team a message'), '.']];
       out.chips = START_CHIPS;
@@ -989,7 +986,7 @@
   }
   function hoursFallback() {
     return [['You\u2019ll see every open day and time when you pick your visit during booking. Bookings need at least 24 hours\u2019 notice.'],
-      ['Questions about timing? ', L('phone', 'Call ' + PHONE_TEXT), '.']];
+      ['Questions about timing? ', L('contact', 'Send us a message'), '.']];
   }
   function hoursAnswer() {
     if (typeof fetch !== 'function') return hoursFallback();
@@ -1169,7 +1166,7 @@
     queue = queue.then(function () {
       var r;
       try { r = fromChip ? replyForChip(text, ctx) : reply(text, ctx); }
-      catch (e) { r = { bubbles: [['Sorry, something went wrong on my end. ', L('contact'), ' or ', L('phone'), '.']] }; }
+      catch (e) { r = { bubbles: [['Sorry, something went wrong on my end. ', L('contact'), '.']] }; }
       return Promise.resolve(r.bubbles).then(function (bubbles) {
         if (r.privateNote) bubbles = [r.privateNote].concat(bubbles);
         saveExchange(text, bubbles || [], r.topic);
