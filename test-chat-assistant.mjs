@@ -138,5 +138,11 @@ for (const side of ['residential', 'commercial']) {
   const t = flat(r.bubbles);
   for (const d of ['5% biweekly', '7% monthly', '10% on a 6-month plan', '15% on a 12-month plan']) if (!t.includes(d)) { fail++; console.log('FAIL discount ladder', d); } }
 
+// Comparisons answer only when asked: no chip anywhere offers them.
+{ const offered = new Set([...C.reply('hi', { side: null, misses: 0 }).chips || []]);
+  for (const t of C.topics) for (const c of t.chips || []) offered.add(c);
+  for (const c of offered) if (/compar/i.test(c)) { fail++; console.log('FAIL a chip offers comparisons:', c); }
+  if (Object.keys(C.chips).some(k => /compar/i.test(k))) { fail++; console.log('FAIL compare chip still mapped'); } }
+
 console.log(fail ? `${fail} failure(s)` : `all ${CASES.length} questions routed correctly, plan comparisons match the site`);
 process.exit(fail ? 1 : 0);

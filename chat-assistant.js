@@ -234,7 +234,7 @@
             : ['Full lists: ', L('resTiers'), '  \u00b7  ', L('comTiers')]
         ];
       },
-      chips: ['Compare plans', 'Get a price']
+      chips: ['Get a price', 'Add-ons']
     },
     {
       id: 'price', priority: 2,
@@ -260,7 +260,7 @@
           ['Recurring plans cost less per visit, and first-time customers save 10% on any plan for a limited time.']
         ];
       },
-      chips: ['Compare plans', 'Plans & discounts']
+      chips: ['Plans & discounts', 'Book a cleaning']
     },
     {
       id: 'discount', priority: 4,
@@ -300,7 +300,7 @@
           tail, [L('resPlans'), '  \u00b7  ', L('comPlans')]
         ];
       },
-      chips: ['Compare plans', 'Cancellation policy']
+      chips: ['Plans & discounts', 'Cancellation policy']
     },
     {
       id: 'addons', priority: 4,
@@ -514,10 +514,9 @@
   var CHIPS = {
     'Get a price': 'price', 'Service area': 'area', 'Book a cleaning': 'book', "What's included": 'tiers',
     'Plans & discounts': 'plans', 'Add-ons': 'addons', 'Cancellation policy': 'cancel', 'Booking hours': 'hours',
-    'Reschedule': 'reschedule', 'Talk to the team': 'contact', 'For my home': 'residential', 'For my business': 'commercial',
-    'Compare plans': 'compare'
+    'Reschedule': 'reschedule', 'Talk to the team': 'contact', 'For my home': 'residential', 'For my business': 'commercial'
   };
-  var START_CHIPS = ['Get a price', 'Compare plans', 'Service area', 'Book a cleaning', 'Talk to the team'];
+  var START_CHIPS = ['Get a price', 'Service area', "What's included", 'Book a cleaning', 'Talk to the team'];
 
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
 
@@ -794,7 +793,7 @@
     return bubbles;
   }
 
-  // Entry point for a comparison question (or the "Compare plans" chip).
+  // Entry point for a comparison question (only when a visitor asks; no chip offers it).
   function compareAnswer(ctx, text) {
     var norm = normalize(text);
     var side = compareSide(norm, ctx);
