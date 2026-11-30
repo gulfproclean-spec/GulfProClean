@@ -29,6 +29,7 @@
   table { width: 100%; border-collapse: collapse; min-width: 520px; font-size: 14px; }
   th { text-align: left; font-weight: 500; color: #7a746a; padding: 0 12px 8px 0; border-bottom: 2px solid #153238; }
   td { padding: 8px 12px 8px 0; border-bottom: 1px solid #e3ded2; }
+  .btn { display: inline-block; margin-top: 16px; background: #b68235; color: #153238; padding: 12px 20px; border-radius: 4px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -47,6 +48,8 @@
       <p class="result" id="lsq-result" aria-live="polite"></p>
       <p class="sub" id="lsq-detail"></p>
       <p class="note" id="lsq-note"></p>
+      <a class="btn" id="lsq-request" href="/contact.html?quote=custom">Get an actual quote</a>
+      <p class="sub" style="margin-top:8px">Opens the quote request form with these details filled in.</p>
     </div>
 
     <div class="card">
@@ -56,6 +59,7 @@
     </div>
   </main>
 <script src="pricing-model.js"></script>
+<script src="custom-quote.js"></script>
 <script>
 (function () {
   var P = window.GPC_PRICING;
@@ -88,6 +92,16 @@
       ' a month at ' + v + ' visit' + (v === 1 ? '' : 's') + ' a week, before plan discounts.';
     el('lsq-note').textContent = sqft <= P.COMMERCIAL_SPECIAL_PRICING_SQFT ? 'Sites up to 5,000 sq ft are priced by the website calculator instead.' : '';
   }
+  el('lsq-request').addEventListener('click', function (e) {
+    var sqft = Math.max(0, Number(el('lsq-sqft').value) || 0);
+    if (!sqft) return; // nothing entered: the form opens empty
+    var v = Math.min(7, Math.max(1, Math.round(Number(el('lsq-visits').value) || 1)));
+    var st = P.commercialLargeSiteStart({ type: el('lsq-type').value, sqft: sqft, visitsPerWeek: v, tier: el('lsq-tier').value });
+    e.preventDefault();
+    if (window.GPC_CUSTOM_QUOTE) GPC_CUSTOM_QUOTE.save({ sqft: sqft, propertyType: el('lsq-type').value, visitsPerWeek: v,
+      tier: el('lsq-tier').value, startPerVisit: st.perVisit, startMonthly: st.monthly });
+    window.location.href = '/contact.html?quote=custom';
+  });
   ['lsq-sqft', 'lsq-type', 'lsq-visits', 'lsq-tier'].forEach(function (id) {
     el(id).addEventListener('input', update); el(id).addEventListener('change', update);
   });
