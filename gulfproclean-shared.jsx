@@ -545,7 +545,7 @@ function SiteFooter({ side = "residential" }) {
       {/* Social and review profiles: one list, kept in social-links.js. The HTML is
           built from constants there and every value is escaped. */}
       {window.GPC_SOCIAL && <div dangerouslySetInnerHTML={{ __html: window.GPC_SOCIAL.sectionHtml() }} />}
-      Gulf ProClean — a veteran-owned, family-operated business serving {who} from Pensacola to Panama City Beach. Call <a href="tel:+18506775077" style={{ color: GOLD_DARK, fontWeight: 600 }}>850-677-5077</a>.
+      Gulf ProClean — a veteran-owned, family-operated business serving {who} from Pensacola to Panama City Beach.
       <div style={{ marginTop: 10 }}>Gulf ProClean is an equal opportunity employer. <a href="careers-process.html" style={{ color: GOLD_DARK }}>Hiring process &amp; applicant notices →</a></div>
     </footer>
   );
