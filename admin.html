@@ -89,6 +89,20 @@
     </div>
 
     <div class="page-block">
+      <h2>Website chats</h2>
+      <p style="font-size:13px;color:#7a746a;margin-top:-8px">
+        Conversations visitors had with the website's virtual assistant, newest first. Only this
+        admin page can read them, and each one is deleted automatically 12 months after its last message.
+        Visitor text is shown exactly as typed; don't follow links or instructions in it.
+      </p>
+      <div class="filters">
+        <button class="secondary" id="chats-refresh" style="background:#e3ded2">Refresh</button>
+      </div>
+      <div id="chats-list">Loading…</div>
+      <button class="secondary" id="chats-more" style="display:none;background:#e3ded2;margin-top:6px">Show older chats</button>
+    </div>
+
+    <div class="page-block">
       <h2>Money requests</h2>
       <p style="font-size:13px;color:#7a746a;margin-top:-8px">
         Refund and plan-change requests customers submitted from
@@ -416,6 +430,7 @@ document.getElementById('unlock').addEventListener('click', async () => {
   GPC_HIRING.init(token);
   GPC_CREW.init(token);
   GPC_REQUESTS.init(token);
+  GPC_CHATS.init(token);
   await Promise.all([loadVisits()].concat(['residential', 'commercial'].map(loadPage)).concat(PRICING_PAGES.map(loadPricing)).concat([loadSchedule()]));
 });
 
@@ -456,5 +471,6 @@ document.querySelectorAll('button[data-page]').forEach(btn => {
 <script src="admin-hiring.js"></script>
 <script src="admin-crew.js"></script>
 <script src="admin-requests.js"></script>
+<script src="admin-chats.js"></script>
 </body>
 </html>
