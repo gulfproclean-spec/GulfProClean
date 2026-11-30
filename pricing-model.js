@@ -58,6 +58,8 @@
                               // admin, marketing, and profit. Lower this
                               // number to price higher / bank more margin.
     minimumVisit: 129,        // no visit is worth dispatching a crew below this
+    commercialMinimumVisit: 150, // commercial visits: travel, after-hours access
+                              // and set-up make anything under this a loss
 
     // A recurring maintenance visit genuinely takes less time than the
     // first/one-time clean of the same home: there is two weeks of buildup to
@@ -132,10 +134,63 @@
   // re-calibrate this table against national data again.
   const MARKET_REFERENCE = {
     residential: { base: 115, perBedroom: 32, perFullBath: 38, perHalfBath: 16, perSqft: 0.013 },
-    // Commercial is quoted per sq ft far more often than per room.
-    // No comparable local published anchor found yet — these remain estimates.
-    commercial:  { base: 60, perSqft: 0.085, perRestroom: 26 },
+    // Commercial is quoted per sq ft, and the per-visit rate falls as visits
+    // per week rise (each visit removes less buildup). These are the market
+    // reference rates for a standard office at the Essential tier; after
+    // POSITION_FACTOR they land at the regular prices below. See
+    // COMMERCIAL_RATE_PER_SQFT for the bands and the sources.
+    commercial:  { perSqftByFrequency: null }, // filled in from COMMERCIAL_RATE_PER_SQFT
   };
+
+  // COMMERCIAL PER-VISIT RATES, by visits per week. Regular price per sq ft
+  // (Essential, standard office) = reference x POSITION_FACTOR:
+  //   weekly or less  0.13   -> $0.120 / sq ft
+  //   2-3 a week      0.0865 -> $0.080 / sq ft
+  //   4+ a week       0.065  -> $0.060 / sq ft
+  // Anchors, read Nov 2026: ISSA (Dec 2025) general office $0.09-0.17/sq ft;
+  // Angi office $0.10-0.20; Housecall Pro (Nov 2026) $0.10-0.20 per visit for
+  // recurring service; Cynsational Clean, Pensacola (Feb 2025) $0.11-0.25.
+  // Multi-visit contracts run well below the weekly rate per visit (Yellow
+  // Bird, Florida, Jul 2026: 2,500 sq ft at 2x/week ~$0.04-0.05 a visit), so
+  // the 2-3x and 4x+ steps are our own estimate between those points. The
+  // cost floor in quote() keeps any of these from pricing a visit at a loss.
+  const COMMERCIAL_RATE_PER_SQFT = [
+    { maxVisitsPerWeek: 1,        label: "Weekly or less", ref: 0.13 },
+    { maxVisitsPerWeek: 3,        label: "2–3 visits a week", ref: 0.0865 },
+    { maxVisitsPerWeek: Infinity, label: "4+ visits a week", ref: 0.065 },
+  ];
+  MARKET_REFERENCE.commercial.perSqftByFrequency = COMMERCIAL_RATE_PER_SQFT;
+
+  function commercialRateBand(visitsPerWeek) {
+    const v = Number(visitsPerWeek) >= 1 ? Number(visitsPerWeek) : 1;
+    return COMMERCIAL_RATE_PER_SQFT.find(b => v <= b.maxVisitsPerWeek);
+  }
+
+  // Property type moves the PRICE, not only the hours: a clinic or a
+  // restaurant is billed above an office of the same size across the market
+  // (ISSA: medical $0.14-0.29/sq ft vs office $0.09-0.17). Same percentages as
+  // the labor factor in COM_FACTORS.propertyType.
+  // (Defined below COM_FACTORS; read through commercialTypeAdj.)
+
+  // LIMITED-TIME INTRO OFFER (commercial). A real offer with a real end: a
+  // commercial booking made through endsOn (end of day, US Central) gets
+  // INTRO_PCT off its FIRST MONTH only, on every plan including 6- and
+  // 12-month terms. From the second month on, the plan discount
+  // (monthlyDiscountFor) is the only discount. A first-time commercial
+  // customer gets the same 10% off the first month after the offer ends; the
+  // two never stack. See commercialFirstMonth below. After endsOn the engine
+  // stops applying the offer on its own; nothing has to be switched off.
+  const COMMERCIAL_INTRO = {
+    pct: 0.10,
+    endsOn: "2027-01-31",
+    endsAtMs: Date.UTC(2027, 1, 1, 6, 0, 0),   // Feb 1 2027 00:00 CST
+    label: "Intro offer",
+  };
+
+  function commercialIntroActive(now) {
+    const t = now == null ? Date.now() : (now instanceof Date ? now.getTime() : Number(now));
+    return Number.isFinite(t) && t < COMMERCIAL_INTRO.endsAtMs;
+  }
 
   // VACATION RENTAL TURNOVER — what Panama City Beach cleaners charge for a
   // guest turnover (check-out to check-in). Changing dirty linens is a
@@ -289,11 +344,17 @@
       (sqft / 1000) * L.hoursPer1000Sqft;
   }
 
+  function commercialTypeAdj(input) {
+    const adj = COM_FACTORS.propertyType[input && input.propertyType];
+    return adj == null ? 0 : adj;
+  }
+
+  // Regular market reference for one visit: sq ft x the rate for how often we
+  // come, raised for the kind of property. A missing visitsPerWeek is a
+  // weekly (or one-time) visit.
   function commercialMarketReference(input) {
-    const M = MARKET_REFERENCE.commercial;
-    return M.base +
-      (Number(input.sqft) || 0) * M.perSqft +
-      (Number(input.restrooms) || 0) * M.perRestroom;
+    const band = commercialRateBand(input && input.visitsPerWeek);
+    return (Number(input.sqft) || 0) * band.ref * (1 + commercialTypeAdj(input));
   }
 
   // --- THE ENGINE ----------------------------------------------------------
@@ -307,6 +368,46 @@
   // different numbers. One definition, read by everything, makes that
   // structurally impossible rather than a thing to remember.
   const VALID_MONTHS = [0.5, 1, 6, 12];
+  // Commercial offers the same plans as residential: no-contract biweekly or
+  // monthly, or a 6- or 12-month term (26 or 52 weeks from the start date the
+  // client requests, billed monthly).
+  const COMMERCIAL_VALID_MONTHS = [0.5, 1, 6, 12];
+  // Weeks in a 6- or 12-month term.
+  const TERM_WEEKS = { 6: 26, 12: 52 };
+
+  // A year has 52 weeks, so a month averages 52 / 12 = 4.33 weeks. Plans are
+  // priced on that, not on a flat 4 weeks (which billed a weekly client 48
+  // visits a year for 52 cleaned). Every-2-weeks billing is exact already
+  // (26 bills x 2 weeks = 52).
+  const WEEKS_PER_MONTH = 52 / 12;
+
+  // Visits one plan bill pays for, residential or commercial: every 2 weeks
+  // bills 2 weeks of visits; every monthly bill (the no-contract monthly plan
+  // and the 6- and 12-month plans, which bill monthly) pays for 52/12 weeks.
+  // `page` is kept for callers; both pages bill the same way.
+  function billedVisitsPerCycle(page, months, visitsPerWeek) {
+    const v = Number(visitsPerWeek) > 0 ? Number(visitsPerWeek) : 1;
+    if (Number(months) === 0.5) return v * 2;
+    return v * WEEKS_PER_MONTH;
+  }
+
+  // Visits scheduled at booking. A no-contract plan schedules its first
+  // stretch (2 weeks, or 4 weeks for monthly) and renews from there. A 6- or
+  // 12-month plan schedules the whole term: 26 or 52 weeks of visits.
+  function scheduledVisits(months, visitsPerWeek) {
+    const v = Number(visitsPerWeek) > 0 ? Number(visitsPerWeek) : 1;
+    const m = Number(months);
+    if (m === 0.5) return v * 2;
+    if (m === 1) return v * 4;
+    return v * (TERM_WEEKS[m] || Math.round(m * WEEKS_PER_MONTH));
+  }
+
+  // Visits the booking's own price pays for: one bill on a no-contract plan,
+  // the whole term on a 6- or 12-month plan.
+  function billedVisitsForBooking(page, months, visitsPerWeek) {
+    const m = Number(months);
+    return (m === 0.5 || m === 1) ? billedVisitsPerCycle(page, m, visitsPerWeek) : scheduledVisits(m, visitsPerWeek);
+  }
 
   function monthlyDiscountFor(m) {
     return m >= 12 ? 0.15      // 12-month commitment
@@ -346,7 +447,48 @@
     return Math.max(0, est.price - recurringPerVisit(est, booking, months)) / est.price;
   }
 
-  function quote(side, input, tier) {
+  // COMMERCIAL FIRST-MONTH 10%. One 10% off the first month of a commercial
+  // booking, for the intro offer (booked through COMMERCIAL_INTRO.endsOn) or
+  // a first-time customer; the two never stack. It comes off on top of the
+  // plan discount for the first month only, on every plan including 6- and
+  // 12-month terms. From the second month on the plan discount is the only
+  // discount. The first month is the first bill's visits: a monthly bill
+  // (52/12 weeks of visits) on monthly, 6- and 12-month plans, the first
+  // 2-week bill on the every-2-weeks plan, and the visit itself on a
+  // one-time booking. Like the intro price before it, it never takes a
+  // visit below the cost floor or the commercial minimum.
+  const COMMERCIAL_FIRST_MONTH_PCT = 0.10;
+
+  function commercialFirstMonthVisits(booking, months, visitsPerWeek) {
+    if (booking === "One-time") return 1;
+    return billedVisitsPerCycle("commercial", Number(months), Number(visitsPerWeek) || 1);
+  }
+
+  // opts: { firstTime, now }. Returns the dollars off each first-month
+  // visit (pre-tax), the visits it covers and the total.
+  function commercialFirstMonth(est, booking, months, visitsPerWeek, opts) {
+    const o = opts || {};
+    const none = { pct: 0, perVisit: 0, visits: 0, total: 0, reason: null };
+    if (!est || !est.price) return none;
+    const intro = commercialIntroActive(o.now);
+    if (!intro && !o.firstTime) return none;
+    const planPrice = recurringPerVisit(est, booking, months);
+    const floor = booking === "One-time" ? est.costFloor
+      : (est.recurringCostFloor != null ? est.recurringCostFloor : est.costFloor);
+    const lowest = Math.max(floor, COST_MODEL.commercialMinimumVisit);
+    const room = Math.max(0, planPrice - lowest);
+    const perVisit = Math.floor(Math.min(est.price * COMMERCIAL_FIRST_MONTH_PCT, room) * 100) / 100;
+    if (perVisit <= 0) return none;
+    const visits = commercialFirstMonthVisits(booking, months, visitsPerWeek);
+    return {
+      pct: perVisit / est.price, perVisit, visits,
+      total: Math.round(perVisit * visits * 100) / 100,
+      reason: intro ? "intro" : "first-time",
+    };
+  }
+
+  // opts.now (Date or ms) fixes the clock, for tests; defaults to now.
+  function quote(side, input, tier, opts) {
     const isRes = side === "residential";
     const turnover = isRes && isTurnover(input);
     const tierMult = TIER_MULTIPLIER[tier] || 1;
@@ -361,7 +503,11 @@
       factors = isRes ? factorTotal(RES_FACTORS, input) : factorTotal(COM_FACTORS, input);
     }
 
-    const hours = rawHours * tierMult * (1 + factors);
+    // Commercial visits at 2+ a week are maintenance visits: far less buildup
+    // per visit, so they are costed at the lighter recurring hours (the same
+    // recurringHoursFactor residential plans use) and that becomes their floor.
+    const comFrequent = !isRes && (Number(input && input.visitsPerWeek) || 1) >= 2;
+    const hours = rawHours * tierMult * (1 + factors) * (comFrequent ? COST_MODEL.recurringHoursFactor : 1);
     const hourlyCost = loadedHourlyCost(tier);
     const laborCost = hours * hourlyCost;
     const costFloor = laborCost / COST_MODEL.targetLaborRatio;
@@ -374,13 +520,25 @@
     const marketPrice = marketRef * POSITION_FACTOR;
 
     const belowFloor = marketPrice < costFloor;
-    let price = Math.max(costFloor, marketPrice, COST_MODEL.minimumVisit);
+    const minimumVisit = isRes ? COST_MODEL.minimumVisit : COST_MODEL.commercialMinimumVisit;
+    let price = Math.max(costFloor, marketPrice, minimumVisit);
     price = Math.round(price / 5) * 5;   // nearest $5 — quotes should look considered
+    const regularPrice = price;
+
+    // Commercial intro offer: whether a booking made now gets it (10% off
+    // the first month only; see commercialFirstMonth). It no longer changes
+    // the per-visit price.
+    const introApplied = !isRes && commercialIntroActive(opts && opts.now);
 
     const vsMarketPct = marketRef > 0 ? (1 - price / marketRef) : 0;
 
     return {
       price,
+      // regularPrice equals price. introApplied: a commercial booking made now
+      // gets the intro offer (10% off its first month). Residential: false.
+      regularPrice,
+      introApplied,
+      introEndsOn: introApplied ? COMMERCIAL_INTRO.endsOn : null,
       hours: Math.round(hours * 100) / 100,
       hourlyCost: Math.round(hourlyCost * 100) / 100,
       laborCost: Math.round(laborCost * 100) / 100,
@@ -389,7 +547,7 @@
       // (lighter) hours. recurringPerVisit clamps against this, not costFloor.
       // A turnover's hours are already the lighter visit, so its recurring
       // floor is its own floor, not reduced a second time.
-      recurringCostFloor: Math.round(turnover ? costFloor : costFloor * COST_MODEL.recurringHoursFactor),
+      recurringCostFloor: Math.round((turnover || comFrequent) ? costFloor : costFloor * COST_MODEL.recurringHoursFactor),
       turnover,
       marketReference: Math.round(marketRef),
       marketPrice: Math.round(marketPrice),
@@ -397,6 +555,98 @@
       vsMarketPct,         // how far under the market reference we actually landed
       laborRatio: price > 0 ? laborCost / price : 0,
     };
+  }
+
+  // ---------------------------------------------------------------------
+  // Commercial add-ons, by business type. One catalog for the calculator
+  // and the server, so the price shown is the price charged.
+  //
+  // Rates sit at the low end of published US ranges (Housecall Pro
+  // commercial pricing guide, updated Nov 5 2026; Housecall Pro carpet
+  // prices, Oct 2 2026; HomeGuide strip & wax and tile & grout guides;
+  // WebstaurantStore restaurant cleaning guide, Oct 31 2024):
+  //   strip & wax $0.30-1.50/sq ft, floor waxing $0.10-0.40, commercial
+  //   carpet $0.10-0.40 ($0.15-0.25 typical), indoor windows $2-10 each,
+  //   commercial tile & grout $0.50-2.00, surface disinfection $0.05-0.15,
+  //   sidewalks $0.10-0.30, dumpster pads $0.75-1.00, kitchen degreasing
+  //   about $100 per hour.
+  // Each add-on is priced from the facility scope the quote form already
+  // collects. Floor add-ons use the hard-floor or carpet share of the
+  // building, not the whole square footage.
+  const ALL_COM_TYPES = ["Standard office", "Retail / high traffic", "Medical", "Restaurant"];
+  const HARD_FLOOR_SHARE = { "0–25%": 0.125, "26–50%": 0.375, "51–75%": 0.625, "76–100%": 0.875 };
+  const COMMERCIAL_ADDONS = {
+    "Carpet extraction":                { parts: { carpetSqft: 0.18 }, min: 150, types: ALL_COM_TYPES,
+                                          note: "Hot-water extraction of carpeted areas" },
+    "Floor strip & wax":                { parts: { hardFloorSqft: 0.35 }, min: 250, types: ["Standard office", "Retail / high traffic", "Medical"],
+                                          note: "Strip old finish, 3 to 4 new coats on VCT" },
+    "Floor scrub & recoat":             { parts: { hardFloorSqft: 0.18 }, min: 175, types: ["Standard office", "Retail / high traffic", "Medical"],
+                                          note: "Machine scrub and 1 to 2 fresh coats" },
+    "Interior glass & windows":         { parts: { sqft: 0.04 }, min: 95, types: ALL_COM_TYPES,
+                                          note: "Inside of windows, glass doors and partitions" },
+    "Exterior window washing":          { parts: { sqft: 0.04 }, min: 125, types: ALL_COM_TYPES,
+                                          note: "Ground-floor exterior glass and storefront" },
+    "High / low dusting":               { parts: { sqft: 0.04 }, min: 125, types: ALL_COM_TYPES,
+                                          note: "Vents, ledges, light fixtures and baseboards" },
+    "Restroom deep sanitize":           { parts: { restrooms: 45 }, min: 95, types: ALL_COM_TYPES,
+                                          note: "Descale fixtures, scrub floors and partitions" },
+    "Trash & dumpster area detail":     { parts: { areas: 95 }, min: 95, types: ALL_COM_TYPES,
+                                          note: "Clean and deodorize trash and recycling areas" },
+    "Pressure washing — entryways/dumpster pads": { parts: { entrances: 60, areas: 95 }, min: 150, types: ALL_COM_TYPES,
+                                          note: "Entry walkways and dumpster pads" },
+    "Electrostatic disinfection":       { parts: { sqft: 0.05 }, min: 125, types: ["Standard office", "Retail / high traffic", "Medical"],
+                                          note: "EPA-registered disinfectant on all touch surfaces" },
+    "Exam room touch-point disinfection": { parts: { offices: 12 }, min: 95, types: ["Medical"],
+                                          note: "Exam tables, chairs, counters and handles, per room" },
+    "Kitchen equipment degreasing":     { parts: { areas: 250 }, min: 250, types: ["Restaurant"],
+                                          note: "Degrease kitchen floors, walls and equipment exteriors" },
+    "Hood exterior & filter wipe-down": { parts: { areas: 95 }, min: 95, types: ["Restaurant"],
+                                          note: "Hood exterior and filters only, not duct cleaning" },
+    "Tile & grout scrub":               { parts: { areas: 175, restrooms: 45 }, min: 195, types: ["Restaurant", "Medical"],
+                                          note: "Machine scrub of kitchen and restroom tile and grout" },
+    "Post-construction cleanup":        { parts: { sqft: 0.25 }, min: 750, types: ALL_COM_TYPES,
+                                          note: "Dust, debris and residue after a build-out" },
+  };
+
+  // What a regular visit covers for each business type. The property type
+  // percentage in COM_FACTORS.propertyType pays for the extra scope.
+  const COMMERCIAL_INCLUDED = {
+    "Standard office": ["Trash and recycling out", "Restrooms cleaned and restocked", "Break room and kitchenette wiped down", "Desks and touch points dusted and wiped", "Carpets vacuumed, hard floors mopped"],
+    "Retail / high traffic": ["Sales floor vacuumed and mopped", "Entry glass and doors cleaned", "Fitting rooms and checkout counters wiped", "Restrooms cleaned and restocked", "Trash and recycling out"],
+    "Medical": ["Exam rooms and waiting room touch points disinfected", "Restrooms disinfected and restocked", "Floors vacuumed and mopped with disinfectant", "Regular trash out (no sharps or medical waste)", "Front desk and break room wiped down"],
+    "Restaurant": ["Dining tables, chairs and booths wiped", "Restrooms cleaned and restocked", "Front-of-house floors swept and mopped", "Kitchen floors swept and mopped", "Trash and recycling out"],
+  };
+
+  function commercialAddonScope(input) {
+    const sqft = Number(input && input.sqft) || 0;
+    const share = HARD_FLOOR_SHARE[input && input.hardFloorPct];
+    const hard = share == null ? 0.5 : share;
+    return {
+      sqft,
+      hardFloorSqft: sqft * hard,
+      carpetSqft: sqft * (1 - hard),
+      restrooms: Number(input && input.restrooms) || 0,
+      areas: Number(input && input.areas) || 0,
+      entrances: Number(input && input.entrances) || 0,
+      offices: Number(input && input.offices) || 0,
+    };
+  }
+
+  // Add-on names offered for a business type, in catalog order.
+  function commercialAddonsFor(propertyType) {
+    return Object.keys(COMMERCIAL_ADDONS).filter(n => COMMERCIAL_ADDONS[n].types.includes(propertyType));
+  }
+
+  // Price of one occurrence of an add-on for this facility, or null when the
+  // add-on doesn't exist or isn't offered for the facility's business type.
+  function commercialAddonUnitPrice(name, input) {
+    const spec = Object.prototype.hasOwnProperty.call(COMMERCIAL_ADDONS, name) ? COMMERCIAL_ADDONS[name] : null;
+    if (!spec) return null;
+    if (input && input.propertyType && !spec.types.includes(input.propertyType)) return null;
+    const scope = commercialAddonScope(input);
+    let raw = 0;
+    for (const [unit, rate] of Object.entries(spec.parts)) raw += rate * (scope[unit] || 0);
+    return Math.round(Math.max(raw, spec.min));
   }
 
   root.GPC_PRICING = {
@@ -407,6 +657,10 @@
     TURNOVER_REFERENCE, TURNOVER_HOURS_FACTOR, TURNOVER_FACTOR_KEYS, RES_USES,
     TURNOVER_INCLUDED_ADDONS, isTurnover,
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
+    COMMERCIAL_RATE_PER_SQFT, commercialRateBand, COMMERCIAL_INTRO, commercialIntroActive,
+    COMMERCIAL_FIRST_MONTH_PCT, commercialFirstMonth, commercialFirstMonthVisits,
+    COMMERCIAL_ADDONS, COMMERCIAL_INCLUDED, commercialAddonsFor, commercialAddonUnitPrice,
+    COMMERCIAL_VALID_MONTHS, TERM_WEEKS, WEEKS_PER_MONTH, billedVisitsPerCycle, scheduledVisits, billedVisitsForBooking,
   };
 
 })(typeof globalThis !== "undefined" ? globalThis : window);

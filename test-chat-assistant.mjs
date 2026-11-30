@@ -138,6 +138,17 @@ for (const side of ['residential', 'commercial']) {
   const t = flat(r.bubbles);
   for (const d of ['5% biweekly', '7% monthly', '10% on a 6-month plan', '15% on a 12-month plan']) if (!t.includes(d)) { fail++; console.log('FAIL discount ladder', d); } }
 
+// Discount wording matches the pricing: commercial gets 10% off the first
+// month only, then the plan discount; nothing promises 10% "on any plan".
+for (const side of ['commercial', 'residential', null])
+for (const q of ['any discounts?', 'how much do you charge?', 'monthly vs one-time?']) {
+  const t = flat(C.reply(q, { side, misses: 0 }).bubbles);
+  if (/on any plan/i.test(t)) { fail++; console.log(`FAIL ${side} "${q}" still says 10% on any plan`); }
+  if (side === 'commercial' && /10%/.test(t) && !/first month/.test(t) && !/10% on a 6-month/.test(t)) { fail++; console.log(`FAIL ${side} "${q}" commercial 10% without "first month"`); }
+}
+{ const t = flat(C.reply('any discounts?', { side: 'commercial', misses: 0 }).bubbles);
+  if (!/10% off the first month/.test(t) || !/plan discount is the only discount/.test(t)) { fail++; console.log('FAIL commercial discount answer', t); } }
+
 // Comparisons answer only when asked: no chip anywhere offers them.
 { const offered = new Set([...C.reply('hi', { side: null, misses: 0 }).chips || []]);
   for (const t of C.topics) for (const c of t.chips || []) offered.add(c);

@@ -2,49 +2,15 @@ import { neon } from '@neondatabase/serverless';
 import { getCustomerFromSession } from '../../../_lib/auth.js';
 import { stripeRequest } from '../../../_lib/stripe.js';
 import { getOrCreateStripeCustomer } from '../../../_lib/stripe-customer.js';
+import { subscriptionBilling } from '../../../_lib/subscription-billing.js';
 
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-// Visits-per-week is not stored directly, but it's exactly recoverable from
-// how functions/_lib/pricing.js computed visits_count in the first place:
-// visitsPerWeek * monthsVal * 4 for every Monthly booking, residential or
-// commercial (see computeBookingPricing). Recomputing it here (rather than
-// storing it) means there's one formula for the relationship, not two that
-// can drift apart.
-function visitsPerWeekOf(booking) {
-  const months = Number(booking.months);
-  const visits = Number(booking.visits_count);
-  if (!Number.isFinite(months) || months <= 0 || !Number.isFinite(visits)) return null;
-  return visits / (months * 4);
-}
-
-// How this booking's plan maps to a Stripe recurring price: how often an
-// invoice fires, and how many visits that invoice covers. Biweekly (0.5mo)
-// bills every 2 weeks; every other plan bills monthly — including the
-// 6- and 12-month plans, which commit the customer for that long (via
-// subscription_data.cancel_at below) but still bill in normal monthly
-// cycles rather than one lump sum upfront.
-function cycleFor(months, visitsPerWeek) {
-  if (months === 0.5) {
-    return { interval: 'week', intervalCount: 2, visitsPerCycle: visitsPerWeek * 2 };
-  }
-  return { interval: 'month', intervalCount: 1, visitsPerCycle: visitsPerWeek * 4 };
-}
-
-// 6- and 12-month plans are sold as a commitment, which Stripe has no native
-// concept of — subscription_data.cancel_at is what actually enforces it:
-// Stripe stops billing and auto-cancels the subscription at the term end
-// rather than renewing forever. Term start is the first scheduled visit
-// (falls back to now if one somehow isn't set yet).
-function commitmentCancelAt(booking, months) {
-  if (months !== 6 && months !== 12) return null;
-  const start = booking.scheduled_date ? new Date(`${String(booking.scheduled_date).slice(0, 10)}T00:00:00`) : new Date();
-  const end = new Date(start);
-  end.setMonth(end.getMonth() + months);
-  return Math.floor(end.getTime() / 1000);
-}
+// 6- and 12-month plans bill 6 or 12 monthly bills. Checkout can't set an
+// end date on the subscription it creates, so the Stripe webhook sets
+// cancel_at once checkout completes (see functions/_lib/subscription-term.js).
 
 export async function onRequestPost(context) {
   // A handful of steps below (the initial booking lookup chief among them)
@@ -91,14 +57,10 @@ async function startCheckout({ env, request, params }) {
 
   if (booking.booking_type === 'Monthly') {
     const months = Number(booking.months);
-    const visitsPerWeek = visitsPerWeekOf(booking);
-    if (!visitsPerWeek || visitsPerWeek <= 0) {
-      return json({ error: 'invalid booking schedule' }, 400);
-    }
-    const { interval, intervalCount, visitsPerCycle } = cycleFor(months, visitsPerWeek);
-    const perVisit = Number(booking.per_visit_price);
-    const perCycleCents = Math.round(perVisit * visitsPerCycle * 100);
-    if (!Number.isFinite(perCycleCents) || perCycleCents <= 0) {
+    // Visits, add-ons and sales tax, as priced on the booking. The first
+    // invoice is the booking's final_total; see subscription-billing.js.
+    const billing = subscriptionBilling(booking, description);
+    if (!billing) {
       return json({ error: 'invalid booking total' }, 400);
     }
 
@@ -109,7 +71,25 @@ async function startCheckout({ env, request, params }) {
       return json({ error: e.message || 'Could not set up billing' }, 502);
     }
 
-    const cancelAt = commitmentCancelAt(booking, months);
+    // First-time 10% on a no-contract plan, or a commercial booking's
+    // first-month 10% on any plan: off the first bill only, as a single-use
+    // coupon, so later bills charge the plan price.
+    let discounts;
+    if (billing.firstTimeCreditCents > 0) {
+      try {
+        const coupon = await stripeRequest(env, 'POST', 'coupons', {
+          amount_off: billing.firstTimeCreditCents,
+          currency: 'usd',
+          duration: 'once',
+          max_redemptions: 1,
+          name: billing.firstMonthModel ? '10% off your first month' : 'First-time customer, 10% off first bill',
+          metadata: { booking_id: booking.id },
+        });
+        discounts = [{ coupon: coupon.id }];
+      } catch (e) {
+        return json({ error: e.message || 'Could not start checkout' }, 502);
+      }
+    }
 
     try {
       session = await stripeRequest(env, 'POST', 'checkout/sessions', {
@@ -118,18 +98,10 @@ async function startCheckout({ env, request, params }) {
         customer: stripeCustomerId,
         success_url: successUrl,
         cancel_url: cancelUrl,
-        line_items: [{
-          quantity: 1,
-          price_data: {
-            currency: 'usd',
-            unit_amount: perCycleCents,
-            recurring: { interval, interval_count: intervalCount },
-            product_data: { name: description.slice(0, 250) },
-          },
-        }],
+        line_items: billing.lineItems,
+        ...(discounts ? { discounts } : {}),
         subscription_data: {
-          metadata: { booking_id: booking.id },
-          ...(cancelAt ? { cancel_at: cancelAt } : {}),
+          metadata: { booking_id: booking.id, term_months: String(months) },
         },
       });
     } catch (e) {

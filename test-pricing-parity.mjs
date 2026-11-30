@@ -49,6 +49,8 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
 async function check(page, site, factors, tier, plan, frequency) {
   const modelInput = { ...site, ...factors };
   delete modelInput.label;
+  // Commercial: the calculator passes visits per week (one-time = weekly).
+  if (page === 'commercial') modelInput.visitsPerWeek = plan.booking === 'One-time' ? 1 : (parseInt(frequency, 10) || 1);
 
   // What the calculator shows the customer.
   const est = MODEL.quote(page, modelInput, tier);
@@ -73,8 +75,23 @@ async function check(page, site, factors, tier, plan, frequency) {
   if (!near(server.taxRate, expectedTax)) {
     failures.push(`${where}: taxRate ${server.taxRate}, expected ${expectedTax}`);
   }
-  // Total must be exactly per-visit x visits (no add-ons here), plus tax.
-  const expectedSubtotal = server.perVisit * server.visitsCount;
+  // Total must be exactly per-visit x billed visits (no add-ons here), plus
+  // tax. Plans are priced on 52 weeks a year: every 2 weeks bills 2 weeks of
+  // visits, monthly bills 52/12 weeks, and a 6- or 12-month plan covers 26 or
+  // 52 weeks, which it also schedules.
+  const vpw = parseInt(frequency, 10) || 1;
+  const weeksBilled = { 0.5: 2, 1: 52 / 12, 6: 26, 12: 52 }[plan.months];
+  const weeksScheduled = { 0.5: 2, 1: 4, 6: 26, 12: 52 }[plan.months];
+  const billed = plan.booking === 'One-time' ? 1 : vpw * weeksBilled;
+  const scheduled = plan.booking === 'One-time' ? 1 : vpw * weeksScheduled;
+  if (!near(server.billedVisits, billed)) failures.push(`${where}: billed ${server.billedVisits} visits, expected ${billed}`);
+  if (server.visitsCount !== scheduled) failures.push(`${where}: scheduled ${server.visitsCount} visits, expected ${scheduled}`);
+  // Commercial takes its first-month 10% (intro or first-time) off once.
+  const expectedSubtotal = server.perVisit * billed - (server.firstMonthDiscount || 0);
+  if (page === 'commercial' && est.introApplied) {
+    const fm = MODEL.commercialFirstMonth(est, plan.booking, plan.months, modelInput.visitsPerWeek, {});
+    if (!near(server.firstMonthDiscount, fm.total)) failures.push(where + ': first month ' + server.firstMonthDiscount + ' vs shown ' + fm.total);
+  }
   if (!near(server.finalTotal, expectedSubtotal * (1 + expectedTax))) {
     failures.push(`${where}: finalTotal $${server.finalTotal.toFixed(2)} != subtotal $${expectedSubtotal.toFixed(2)} + tax`);
   }
@@ -84,8 +101,11 @@ for (const tier of TIERS) {
   for (const site of RES_HOMES) for (const plan of PLANS) {
     await check('residential', site, RES_FACTORS, tier, plan, '1 visit weekly');
   }
-  for (const site of COM_SITES) for (const plan of PLANS) {
-    await check('commercial', site, COM_FACTORS, tier, plan, '3 visits weekly');
+  // Commercial offers every plan: biweekly, monthly, and 6- or 12-month terms.
+  for (const site of COM_SITES) for (const plan of PLANS.filter(p => p.booking === 'One-time' || MODEL.COMMERCIAL_VALID_MONTHS.includes(p.months))) {
+    for (const f of ['1 visit weekly', '3 visits weekly', '5 visits weekly']) {
+      await check('commercial', site, COM_FACTORS, tier, plan, f);
+    }
   }
 }
 

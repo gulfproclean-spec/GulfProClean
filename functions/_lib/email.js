@@ -216,7 +216,7 @@ export async function sendBookingConfirmationEmail(env, {
   const refundNote = bookingType === 'One-time'
     ? "This is a one-time visit. If it hasn't happened yet, you can cancel anytime for a full refund minus a $50 cancellation fee."
     : (months >= 6
-        ? `You're on our ${months}-month subscription. You can cancel anytime — the discount already applied is deducted from your refund.`
+        ? `You're on our ${months}-month subscription (${months >= 12 ? 52 : 26} weeks). You can cancel anytime — the discount already applied is deducted from your refund.`
         : "You're on our month-to-month plan. Cancel anytime — no notice period required.");
 
   const html = `
@@ -231,7 +231,7 @@ export async function sendBookingConfirmationEmail(env, {
         ${technicianName ? `<tr><td style="padding:6px 0;color:#7a746a">Technician</td><td style="padding:6px 0;text-align:right">${esc(technicianName)}</td></tr>` : ''}
         <tr><td style="padding:12px 0;font-weight:600;border-top:1px solid #e3ded2">Total paid</td><td style="padding:12px 0;font-weight:600;text-align:right;border-top:1px solid #e3ded2">${money(finalTotal)}</td></tr>
       </table>
-      <p style="font-size:13px;color:#7a746a">No contracts — cancel anytime. ${refundNote}</p>
+      <p style="font-size:13px;color:#7a746a">${refundNote}</p>
       ${technicianName ? `<p style="font-size:13px;color:#7a746a">${esc(technicianName)} is assigned to this visit; the office may reassign it if needed.</p>` : ''}
       <p style="font-size:13px;color:#7a746a">Manage or reschedule this booking anytime from your account.</p>
       ${scheduledDate && scheduledTime ? '<p style="font-size:13px;color:#7a746a">A calendar invite for your first visit is attached.</p>' : ''}
@@ -264,7 +264,7 @@ export async function sendRenewalReminderEmail(env, { to, page, tier, months, en
     <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#153238">
       <h2 style="margin:0 0 8px">Your subscription is ending ${when}</h2>
       <p style="color:#3d4a4d">Your ${months}-month ${esc(tier)} plan (${pageLabel}) ends on ${dateStr}. Renew from your account to keep your discounted rate and stay on schedule.</p>
-      <p style="font-size:13px;color:#7a746a">No contracts — cancel anytime. Manage or renew this subscription anytime from your account.</p>
+      <p style="font-size:13px;color:#7a746a">Manage or renew this subscription anytime from your account.</p>
     </div>
   `;
 

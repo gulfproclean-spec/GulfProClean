@@ -22,6 +22,10 @@ export class PricingError extends Error {}
 export const monthlyDiscountFor = MODEL.monthlyDiscountFor;
 export const VALID_MONTHS = MODEL.VALID_MONTHS;
 
+// Florida sales tax: commercial cleaning is taxable, residential is not.
+// Stripe subscription billing reads the same rate (subscription-billing.js).
+export const taxRateFor = (page) => (page === 'commercial' ? 0.06 : 0);
+
 const RESIDENTIAL_FREQ_ADJ = {
   "1 visit weekly": 0,
   "2 visits weekly": 0,
@@ -39,7 +43,6 @@ const RESIDENTIAL_ADDON_CATALOG = {
   "Heavy sand removal": 55, "Patio / balcony": 47, "Garage sweep": 62,
 };
 
-const COMMERCIAL_TYPE_ADJ = { "Standard office": 0, "Retail / high traffic": 0.10, "Medical": 0.25, "Restaurant": 0.30 };
 const COMMERCIAL_FREQ_ADJ = { "1 visit weekly": 0, "2 visits weekly": 0, "3 visits weekly": 0, "4 visits weekly": 0, "5 visits weekly": 0, "6 visits weekly": 0, "7 visits weekly": 0 };
 const COMMERCIAL_OCCUPANCY_ADJ = { "Light": 0, "Moderate": 0.05, "Heavy": 0.10, "Very heavy": 0.175 };
 const COMMERCIAL_RESTROOM_BAND_COUNT = { "1–2": 2, "3–5": 4, "6–10": 8, "11+": 12 };
@@ -47,16 +50,8 @@ const COMMERCIAL_HARD_FLOOR_ADJ = { "0–25%": 0, "26–50%": 0.025, "51–75%":
 const areaAdj = (n) => (n <= 1 ? 0 : n <= 3 ? 0.05 : 0.10);
 const highRestroomThreshold = (s) => (s <= 2500 ? 4 : s <= 5000 ? 6 : s <= 10000 ? 10 : s <= 20000 ? 15 : 25);
 
-const COMMERCIAL_ADDON_CATALOG = {
-  "Post-construction cleanup": { rate: 0.25, unit: "sqft", min: 750 },
-  "Exterior window washing": { rate: 0.75, unit: "sqft", min: 350 },
-  "High / low dusting": { rate: 0.08, unit: "sqft", min: 250 },
-  "Restroom deep sanitize": { rate: 75, unit: "restrooms", min: 250 },
-  "Trash & dumpster area detail": { rate: 175, unit: "areas", min: 175 },
-  "Carpet extraction": { rate: 0.35, unit: "sqft", min: 300 },
-  "Kitchen equipment degreasing": { rate: 175, unit: "areas", min: 250 },
-  "Pressure washing — entryways/dumpster pads": { rate: 0.35, unit: "sqft", min: 300 },
-};
+// Commercial add-ons live in pricing-model.js (COMMERCIAL_ADDONS) so the
+// calculator and the server price them from one catalog, by business type.
 
 function clampOccurrences(n, visitsCount) {
   const v = Number(n);
@@ -88,10 +83,10 @@ function resolveResidentialAddon(name, occurrences, visitsCount, modelInput) {
   return { name, unitPrice, occurrences: occ, total: unitPrice * occ };
 }
 
-function resolveCommercialAddon(name, occurrences, visitsCount, scopeVal) {
-  const spec = COMMERCIAL_ADDON_CATALOG[name];
-  if (!spec) throw new PricingError(`Unknown add-on: ${name}`);
-  const unitPrice = Math.round(Math.max(spec.rate * scopeVal[spec.unit], spec.min));
+function resolveCommercialAddon(name, occurrences, visitsCount, modelInput) {
+  if (!Object.prototype.hasOwnProperty.call(MODEL.COMMERCIAL_ADDONS, name)) throw new PricingError(`Unknown add-on: ${name}`);
+  const unitPrice = MODEL.commercialAddonUnitPrice(name, modelInput);
+  if (unitPrice == null) throw new PricingError(`"${name}" isn't offered for a ${modelInput.propertyType} property.`);
   const occ = clampOccurrences(occurrences, visitsCount);
   return { name, unitPrice, occurrences: occ, total: unitPrice * occ };
 }
@@ -128,14 +123,21 @@ function requireTier(tier) {
 // Computes the full, authoritative price breakdown for a booking from raw
 // selections only. `isFirstTime` must come from the server's own DB check,
 // never from the client.
-export async function computeBookingPricing(sql, input, isFirstTime) {
+// opts.now fixes the clock for tests only; it is never read from the request.
+export async function computeBookingPricing(sql, input, isFirstTime, opts) {
   const { page, tier, booking, months, frequency, addons, extraAddons } = input;
   requireTier(tier);
   if (booking !== 'One-time' && booking !== 'Monthly') throw new PricingError('Invalid billing type.');
   const monthsVal = booking === 'Monthly' ? Number(months) : 1;
   if (booking === 'Monthly' && !VALID_MONTHS.includes(monthsVal)) throw new PricingError('Invalid number of months.');
+  if (page === 'commercial' && booking === 'Monthly' && !MODEL.COMMERCIAL_VALID_MONTHS.includes(monthsVal)) {
+    throw new PricingError('Invalid number of months.');
+  }
 
   let modelInput, visitsCount, scopeVal;
+  // Visits the booking's price pays for. Plans are priced on 52 weeks a year
+  // (see billedVisitsForBooking in pricing-model.js).
+  let billedVisits;
 
   if (page === 'residential') {
     const sqft = Number(input.sqft);
@@ -183,9 +185,10 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
       modelInput.linens = n;
     }
 
-    const visitsPerMonth = parseInt(frequency, 10) || 1;
-    const isWeeklyCadence = !frequency.toLowerCase().includes('monthly');
-    visitsCount = booking === 'One-time' ? 1 : (isWeeklyCadence ? visitsPerMonth * monthsVal * 4 : visitsPerMonth * monthsVal);
+    // Every residential frequency is weekly (RESIDENTIAL_FREQ_ADJ).
+    const visitsPerWeek = parseInt(frequency, 10) || 1;
+    visitsCount = booking === 'One-time' ? 1 : MODEL.scheduledVisits(monthsVal, visitsPerWeek);
+    billedVisits = booking === 'One-time' ? 1 : MODEL.billedVisitsForBooking('residential', monthsVal, visitsPerWeek);
     scopeVal = null;
   } else if (page === 'commercial') {
     const sqft = Number(input.sqft);
@@ -209,7 +212,12 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
     };
 
     const visitsPerWeek = parseInt(frequency, 10) || 1;
-    visitsCount = booking === 'One-time' ? 1 : visitsPerWeek * monthsVal * 4;
+    // The per-visit rate depends on visits per week; a one-time visit is
+    // priced as weekly. Must match the calculator's facilityInput exactly.
+    modelInput.visitsPerWeek = booking === 'One-time' ? 1 : visitsPerWeek;
+    visitsCount = booking === 'One-time' ? 1 : MODEL.scheduledVisits(monthsVal, visitsPerWeek);
+    billedVisits = booking === 'One-time' ? 1 : MODEL.billedVisitsForBooking('commercial', monthsVal, visitsPerWeek);
+    modelInput.areas = areas;
     scopeVal = { sqft, restrooms, areas };
   } else {
     throw new PricingError('Invalid page.');
@@ -218,7 +226,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   // One engine, shared with the browser. est.price is the One-Time/Standard
   // Service Price — already positioned against the cost floor and the market
   // reference — and every recurring discount comes off it.
-  const est = MODEL.quote(page, modelInput, tier);
+  const est = MODEL.quote(page, modelInput, tier, { now: opts && opts.now });
   const standardPrice = est.price;
 
   // recurringPerVisit applies the ladder AND the cost-floor clamp, so the
@@ -230,9 +238,19 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
 
   const resolveAddon = page === 'residential'
     ? (name, occ) => resolveResidentialAddon(name, occ, visitsCount, modelInput)
-    : (name, occ) => resolveCommercialAddon(name, occ, visitsCount, scopeVal);
+    : (name, occ) => resolveCommercialAddon(name, occ, visitsCount, modelInput);
 
-  const resolvedAddons = (Array.isArray(addons) ? addons : []).map(a => resolveAddon(a.name, a.occurrences));
+  if (billedVisits == null) billedVisits = visitsCount;
+  // An add-on booked for every visit recurs with the visits, so it is billed
+  // for the same number of visits as the plan.
+  const resolvedAddons = (Array.isArray(addons) ? addons : []).map(a => {
+    const r = resolveAddon(a.name, a.occurrences);
+    if (visitsCount > 1 && r.occurrences >= visitsCount) {
+      r.everyVisit = true;
+      r.total = r.unitPrice * billedVisits;
+    }
+    return r;
+  });
   const addonsTotalAmount = resolvedAddons.reduce((s, a) => s + a.total, 0);
 
   const purchasedNames = new Set(resolvedAddons.map(a => a.name));
@@ -256,18 +274,39 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   // Standard Service Price exactly once. This must match book.html's
   // computeTotals() exactly — that page shows the customer the price this
   // function then charges.
-  const firstTimeDiscountPct = isFirstTime ? 0.10 : 0;
+  //
+  // Commercial is different: one 10% off the FIRST MONTH only (the intro
+  // offer, or a first-time customer; never both), on top of the plan
+  // discount, on every plan including 6- and 12-month terms. Every later
+  // visit is charged the plan price (see commercialFirstMonth in
+  // pricing-model.js). perVisit is then the plan price, and the first
+  // month's discount is its own dollar amount, firstMonthDiscount.
+  const isCommercial = page === 'commercial';
+  const firstMonth = isCommercial
+    ? MODEL.commercialFirstMonth(est, booking, monthsVal, modelInput.visitsPerWeek, { firstTime: !!isFirstTime, now: opts && opts.now })
+    : null;
+  const firstMonthDiscount = firstMonth ? firstMonth.total : 0;
+  const firstTimeDiscountPct = !isCommercial && isFirstTime ? 0.10 : 0;
   const combinedDiscountPct = monthlyDiscountPct + firstTimeDiscountPct;
   const perVisit = standardPrice * (1 - combinedDiscountPct);
-  const plannedSubtotal = perVisit * visitsCount + addonsTotalAmount;
+  const plannedSubtotal = perVisit * billedVisits + addonsTotalAmount - firstMonthDiscount;
   const subtotal = plannedSubtotal + extraAddonsTotal;
-  const grossTotal = standardPrice * visitsCount + addonsTotalAmount;
-  const taxRate = page === 'commercial' ? 0.06 : 0;
+  const grossTotal = standardPrice * billedVisits + addonsTotalAmount;
+  const taxRate = taxRateFor(page);
   const tax = subtotal * taxRate;
   const finalTotal = subtotal + tax;
 
   return {
-    tier, visitsCount, perVisit, standardPrice, addonsTotalAmount,
+    tier, visitsCount, billedVisits, perVisit, standardPrice, addonsTotalAmount,
+    // Commercial: the first month's 10% (pre-tax dollars), how many visits it
+    // covers and why it applies ('intro' or 'first-time'). Zero otherwise.
+    firstMonthDiscount, firstMonthVisits: firstMonth ? firstMonth.visits : 0,
+    firstMonthPerVisit: firstMonth ? firstMonth.perVisit : 0, firstMonthReason: firstMonth ? firstMonth.reason : null,
+    // Per-visit plan price without the first-time 10%, which a no-contract
+    // plan gives on its first bill only (see subscription-billing.js).
+    planPerVisit: afterBooking,
+    // Commercial intro offer: the regular price it is measured against.
+    regularPrice: est.regularPrice, introApplied: est.introApplied, introEndsOn: est.introEndsOn,
     // Kept for callers that persist after_frequency_price; it has always
     // stored the One-Time/Standard Service Price, which is now est.price.
     afterFrequency: standardPrice,
@@ -285,15 +324,11 @@ export function resolveSingleAddonPrice(page, name, pricingInput, visitsCount) {
   if (page === 'residential') {
     return residentialAddonUnitPrice(name, pricingInput || {});
   }
-  const spec = COMMERCIAL_ADDON_CATALOG[name];
-  if (!spec) return null;
-  const scopeVal = {
-    sqft: Number(pricingInput.sqft),
-    restrooms: Number.isFinite(Number(pricingInput.restrooms))
-      ? Number(pricingInput.restrooms)
-      : COMMERCIAL_RESTROOM_BAND_COUNT[pricingInput.restroomBand],
-    areas: Number(pricingInput.areas),
-  };
-  if (!Number.isFinite(scopeVal.sqft) || !Number.isFinite(scopeVal.restrooms) || !Number.isFinite(scopeVal.areas)) return null;
-  return Math.round(Math.max(spec.rate * scopeVal[spec.unit], spec.min));
+  const input = pricingInput || {};
+  const restrooms = Number.isFinite(Number(input.restrooms)) && input.restrooms !== '' && input.restrooms != null
+    ? Number(input.restrooms)
+    : COMMERCIAL_RESTROOM_BAND_COUNT[input.restroomBand];
+  const scope = { ...input, sqft: Number(input.sqft), restrooms, areas: Number(input.areas) };
+  if (!Number.isFinite(scope.sqft) || !Number.isFinite(scope.restrooms) || !Number.isFinite(scope.areas)) return null;
+  return MODEL.commercialAddonUnitPrice(name, scope);
 }

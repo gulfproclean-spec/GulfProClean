@@ -27,7 +27,9 @@ export async function onRequestPost({ env, request }) {
     select b.id, b.page, b.tier, b.months,
            b.reminder_30_sent_at, b.reminder_15_sent_at, b.reminder_0_sent_at,
            c.email,
-           (b.scheduled_date + (b.months * interval '1 month'))::date as end_date
+           -- The term runs 26 or 52 weeks from the requested start date
+           -- (functions/_lib/subscription-term.js).
+           (b.scheduled_date + (case when b.months = 12 then 52 else 26 end) * interval '1 week')::date as end_date
     from bookings b
     join customers c on c.id = b.customer_id
     where b.booking_type = 'Monthly' and b.months in (6, 12)
