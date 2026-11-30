@@ -181,7 +181,7 @@
         return [
           ['For businesses we clean offices, retail spaces, restaurants and multi-site property portfolios, on a schedule built around your hours.'],
           ['Pricing is based on your facility\u2019s size, restrooms and service areas. You can see your price in under a minute, no account needed: ',
-            L('comQuote'), '. Sites over 5,000 sq ft get special pricing with a custom quote: ', L('contact', 'send us a message'), '.']
+            L('comQuote'), '. Sites over 5,000 sq ft get special pricing with a custom quote' + largeSiteStart() + ': ', L('contact', 'send us a message'), '.']
         ];
       },
       chips: ['Plans & discounts', "What's included", 'Talk to the team']
@@ -250,7 +250,7 @@
         if (side === 'commercial') {
           return [
             ['There\u2019s no one-size price. It\u2019s based on your facility\u2019s size, restrooms and service areas. Our estimator shows your price in under a minute, no account needed: ', L('comQuote'), '.'],
-            ['Recurring plans cost less per visit, and ' + COMMERCIAL_FIRST_MONTH + ' Sites over 5,000 sq ft get special pricing with a custom quote: ', L('contact', 'send us a message'), '.']
+            ['Recurring plans cost less per visit, and ' + COMMERCIAL_FIRST_MONTH + ' Sites over 5,000 sq ft get special pricing with a custom quote' + largeSiteStart() + ': ', L('contact', 'send us a message'), '.']
           ];
         }
         if (side === 'residential') {
@@ -633,6 +633,13 @@
     return p && typeof p.quote === 'function' ? p : null;
   }
   function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+  // Where a custom quote for a site over 5,000 sq ft starts, from the same
+  // rates the commercial tier page shows, or '' without the pricing engine.
+  function largeSiteStart() {
+    var p = pricing(), r = p && p.COMMERCIAL_LARGE_SITE_RATES && p.COMMERCIAL_LARGE_SITE_RATES['Standard office'];
+    if (!r) return '';
+    return ', starting at $' + r.weekly.toFixed(3).replace(/0$/, '') + ' a sq ft per visit for a weekly office, less for more visits a week';
+  }
 
   // The same ballpark the tier pages show, or null.
   function tierRange(side, tier) {
