@@ -255,7 +255,7 @@ const PRICING_RANGE_PROPERTIES = {
   },
   commercial: {
     small: { sqft: 1500, restrooms: 2, breakRooms: 1, offices: 4, entrances: 1 },
-    large: { sqft: 8000, restrooms: 6, breakRooms: 2, offices: 15, entrances: 3 },
+    large: { sqft: 5000, restrooms: 6, breakRooms: 2, offices: 15, entrances: 3 },
   },
 };
 const PRICING_RANGE_TIERS = ["Essential", "Preferred", "Premium"];

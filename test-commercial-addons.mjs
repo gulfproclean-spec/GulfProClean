@@ -39,6 +39,14 @@ for (const tier of ['Essential', 'Premium']) for (const [booking, months, freque
     // Adding to an existing booking prices the same as at checkout.
     ok(resolveSingleAddonPrice('commercial', name, { ...input, areas: String(site.areas) }) === unit, `${where}: ${name} later add-on price differs`);
   }
+  // Over 5,000 sq ft gets special pricing: the server refuses an automatic price.
+  if (M.commercialNeedsSpecialPricing(site.sqft)) {
+    let refused = false;
+    try { await computeBookingPricing(null, { page: 'commercial', tier, booking, months, frequency, ...input, addons: [], extraAddons: [] }, false); }
+    catch (e) { refused = /special pricing/.test(e.message); }
+    ok(refused, `${where}: over 5,000 sq ft was priced instead of sent to a custom quote`);
+    continue;
+  }
   // The server charges the add-on prices the calculator shows.
   const server = await computeBookingPricing(null, {
     page: 'commercial', tier, booking, months, frequency, ...input,
