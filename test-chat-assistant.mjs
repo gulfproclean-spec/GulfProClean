@@ -104,9 +104,14 @@ import { readFileSync } from 'node:fs';
 const TIERS = ['Essential', 'Preferred', 'Premium'];
 for (const [side, file] of [['residential', 'residential-sections.jsx'], ['commercial', 'commercial-sections.jsx']]) {
   const src = readFileSync(new URL('./' + file, import.meta.url), 'utf8');
-  const tiersBlock = src.slice(src.indexOf('function ServiceTiers'), src.indexOf('const tierNames'));
+  const tiersBlock = src.slice(src.indexOf(side === 'residential' ? 'const RES_TIER_GROUPS' : 'const COM_TIER_GROUPS'), src.indexOf('function ServiceTiers'));
   const groups = [...tiersBlock.matchAll(/\["([^"]+)", \[([^\]]*)\]\]/g)].map(m => JSON.parse('[' + m[2] + ']'));
   const plansBlock = src.slice(src.indexOf('const subs = ['));
+  if (groups.length !== 3) { fail++; console.log(`DRIFT ${side} tier lists not found`); }
+  { const t = flat(C.reply('what is the difference between essential, preferred and premium?', { side, misses: 0 }).bubbles).toLowerCase();
+    TIERS.forEach((tier, i) => (groups[i] || []).forEach(item => {
+      if (!t.includes(item.toLowerCase())) { fail++; console.log(`FAIL ${side} chat compare misses ${tier} item: ${item}`); } }));
+    if (!t.includes('everything in essential, plus') || !t.includes('everything in preferred, plus')) { fail++; console.log(`FAIL ${side} chat compare misses the build-up`, t); } }
   TIERS.forEach((tier, i) => {
     if (JSON.stringify(groups[i]) !== JSON.stringify(C.compareData.items[side][tier])) { fail++; console.log(`DRIFT ${side} ${tier} items`, groups[i]); }
     const audience = (plansBlock.match(new RegExp(`\\["${tier}", (?:null|"[^"]*"), "([^"]*)"`)) || [])[1];

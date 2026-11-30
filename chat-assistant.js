@@ -653,9 +653,9 @@
     }
     return FALLBACK_DISCOUNT[months];
   }
-  function listItems(items, n) {
-    var some = items.slice(0, n).map(function (s) { return s.toLowerCase(); });
-    return some.join(', ') + (items.length > n ? ' and more' : '');
+  function listAll(items) {
+    var all = items.map(function (s) { return s.toLowerCase(); });
+    return all.length < 2 ? all.join('') : all.slice(0, -1).join(', ') + ' and ' + all[all.length - 1];
   }
   function audienceText(side, tier) {
     var parts = TIER_AUDIENCE[side][tier].split(' \u00b7 ').map(function (s) { return s.toLowerCase().replace(/-use$/, ' use'); });
@@ -758,8 +758,8 @@
       : 'Here\u2019s ' + tiers.join(' vs ') + (side === 'commercial' ? ' for a business' : ' for a home') + ':']);
     for (var i = 0; i < tiers.length; i++) {
       var t = tiers[i], idx = TIER_NAMES.indexOf(t);
-      var what = idx === 0 ? listItems(TIER_ITEMS[side][t], 5)
-        : 'everything in ' + TIER_NAMES[idx - 1] + ', plus ' + listItems(TIER_ITEMS[side][t], 4);
+      var what = idx === 0 ? 'includes ' + listAll(TIER_ITEMS[side][t])
+        : 'everything in ' + TIER_NAMES[idx - 1] + ', plus ' + listAll(TIER_ITEMS[side][t]);
       var range = tierRange(side, t);
       bubbles.push([t + ': ' + what.charAt(0).toUpperCase() + what.slice(1) + '. Best for ' + audienceText(side, t) + '.' +
         (range ? ' About ' + range + ' a visit.' : '')]);
