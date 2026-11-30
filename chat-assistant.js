@@ -29,6 +29,11 @@
 
   var NAVY = '#153238', GOLD = '#b68235', GOLD_DARK = '#8a6221', CREAM = '#f5f2ec', RULE = '#d8d3c8';
   var PHONE_TEXT = '850-677-5077';
+  // Discount wording, kept in step with pricing-model.js: commercial gets one
+  // 10% off the first month only (intro offer, or first-time after it ends),
+  // then the plan discount; home cleaning first-time customers save 10%.
+  var COMMERCIAL_FIRST_MONTH = 'commercial plans get 10% off the first month for a limited time. After that, the plan discount is the only discount.';
+  var HOME_FIRST_TIME = 'first-time customers save 10% for a limited time.';
 
   // Every link the assistant can show. Answers refer to these by key.
   var PAGES = {
@@ -245,19 +250,19 @@
         if (side === 'commercial') {
           return [
             ['There\u2019s no one-size price. It\u2019s based on your facility\u2019s size, restrooms and service areas. Our estimator shows your price in under a minute, no account needed: ', L('comQuote'), '.'],
-            ['Recurring plans cost less per visit, and for big or unusual sites our team can put together a custom quote: ', L('contact', 'send us a message'), '.']
+            ['Recurring plans cost less per visit, and ' + COMMERCIAL_FIRST_MONTH + ' For big or unusual sites our team can put together a custom quote: ', L('contact', 'send us a message'), '.']
           ];
         }
         if (side === 'residential') {
           return [
             ['There\u2019s no one-size price. It\u2019s based on your rooms and home size. Our estimator shows your exact price in under a minute, no account needed: ', L('resQuote'), '.'],
-            ['Recurring plans cost less per visit, and first-time customers save 10% on any plan for a limited time.']
+            ['Recurring plans cost less per visit, and ' + HOME_FIRST_TIME]
           ];
         }
         return [
           ['Prices depend on the property, so our instant estimators give you an exact number in under a minute, no account needed:'],
           [L('resQuote'), '  \u00b7  ', L('comQuote')],
-          ['Recurring plans cost less per visit, and first-time customers save 10% on any plan for a limited time.']
+          ['Recurring plans cost less per visit. For a limited time, first-time home cleaning customers save 10%, and commercial plans get 10% off the first month.']
         ];
       },
       chips: ['Plans & discounts', 'Book a cleaning']
@@ -266,9 +271,12 @@
       id: 'discount', priority: 4,
       words: { discount: 4, deal: 3, coupon: 4, promo: 4, promotion: 4, special: 2, save: 2, saving: 2, offer: 1, military: 2, veteran: 1, senior: 2 },
       phrases: { 'first time': 4, 'new customer': 4, 'promo code': 5, 'any deals': 4, 'military discount': 3 },
-      answer: function () {
+      answer: function (ctx) {
+        var side = sideOf(ctx);
         return [
-          ['Right now first-time customers save 10% on any plan (limited time).'],
+          [side === 'commercial' ? 'Right now ' + COMMERCIAL_FIRST_MONTH
+            : side === 'residential' ? 'Right now ' + HOME_FIRST_TIME
+            : 'Right now first-time home cleaning customers save 10%, and commercial plans get 10% off the first month (limited time).'],
           ['Recurring plans also save off the one-time price: about 5% biweekly, 7% monthly, 10% on a 6-month plan and 15% on a 12-month plan. You\u2019ll see the exact price before you book.'],
           ['Asking about another kind of discount? ', L('contact', 'Send us a message'), ' and the team will let you know.']
         ];
@@ -787,7 +795,7 @@
     ];
     var f = freqPick(norm);
     bubbles.push([f || 'If you\u2019d want us back more than once, recurring is the better value. Just one visit? Go one-time.']);
-    bubbles.push(['First-time customers also save 10% for a limited time.']);
+    bubbles.push([side === 'commercial' ? 'Commercial plans also get 10% off the first month for a limited time, then the plan discount.' : 'First-time home cleaning customers also save 10% for a limited time.']);
     bubbles.push(quoteNudge(side || 'residential', false));
     ctx.compare = { side: side || 'residential' };
     return bubbles;
