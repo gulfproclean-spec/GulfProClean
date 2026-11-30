@@ -37,22 +37,28 @@ const DEFAULT_PRICING_RESIDENTIAL = [
 // headline number can never drift from what the calculator actually says.
 const RES_STARTER_PROPERTY = { bedrooms: 1, fullBaths: 1, halfBaths: 0, kitchens: 1, livingAreas: 1, sqft: 700 };
 
-function ServiceTiers({ navy, gold }) {
-  const groups = [
+// What each tier adds, in order. The tier page, the plan cards and the
+// website chat all read these lists (the chat keeps a checked copy).
+const RES_TIER_GROUPS = [
     ["Essential Clean", ["Kitchen surfaces", "Bathrooms", "Floors", "Dusting", "Countertops", "Mirrors", "Sinks", "Toilets", "General tidying", "Trash", "High-touch surfaces"]],
     ["Preferred Clean", ["Baseboards", "Doors", "Cabinet fronts", "Ceiling fans", "Detailed dusting", "Under/behind accessible furniture", "Detailed bathroom & kitchen"]],
     ["Premium", ["External kitchen appliances", "Detailed baseboards", "Vents", "Blinds", "Door frames", "Wall spot cleaning", "Heavy buildup", "Detailed fixtures", "Interior cabinets where applicable"]]
-  ];
+];
+
+function ServiceTiers({ navy, gold }) {
+  const groups = RES_TIER_GROUPS;
   const tierNames = groups.map(g => g[0]);
   const rows = groups.flatMap(([tier, items]) => items.map(item => ({ item, from: tierNames.indexOf(tier) })));
   return (
     <section id="tiers" style={{ padding: "56px clamp(20px,5vw,56px)", maxWidth: 1200, margin: "0 auto" }}>
       <Kicker gold="#8a6221">Service tiers</Kicker>
       <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 32, color: navy, margin: 0, maxWidth: 640 }}>Choose how deep we go</h1>
-      <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Every tier includes everything in the tier before it — compare all three at a glance.</p>
+      <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Each tier includes everything in the tier before it, then adds more. Here is what you get and what each step up adds.</p>
       <PricingRanges navy={navy} gold={gold} side="residential" />
       <p style={{ fontSize: 13, color: "#7a746a", margin: "-4px 0 0" }}>Ranges span a small studio up to a large single-family home — recurring plans discount further off these numbers. <a href="residential-quote.html" style={{ color: "#8a6221" }}>Get your exact price</a> in under a minute — no account needed.</p>
-      <div style={{ overflowX: "auto", marginTop: 32 }}>
+      <TierBuildUp navy={navy} gold={gold} groups={groups} />
+      <p style={{ fontSize: 15, fontWeight: 600, color: navy, margin: "40px 0 0" }}>Compare all three at a glance</p>
+      <div style={{ overflowX: "auto", marginTop: 16 }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 620 }}>
           <thead>
             <tr>
@@ -150,6 +156,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
                   <h4 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 20, color: navy, margin: 0 }}>{name}</h4>
                   <p style={{ fontSize: 12.5, color: "#7a746a", margin: "6px 0 0" }}>{audience}</p>
                   <p style={{ fontSize: 12.5, color: "#7a746a", margin: "16px 0 0" }}>{cadence}</p>
+                  <TierScopeLine gold={gold} groups={RES_TIER_GROUPS} tier={name} href="residential-tiers.html#tiers" />
                   <PlanList gold={gold} items={features} />
                   <a href={quoteLinkFor("residential", { tier: name, frequency: calcFrequency })} style={{ display: "inline-block", marginTop: 22, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, width: "100%", textAlign: "center", boxSizing: "border-box" }}>Choose {name} — get your price</a>
                 </div>

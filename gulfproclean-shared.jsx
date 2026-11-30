@@ -319,6 +319,48 @@ function PlanList({ items, gold }) {
   );
 }
 
+// What each tier includes, and what each step up adds on top of the tier
+// below it. groups is [[tierName, [items added at that tier]], ...] in order.
+function TierBuildUp({ navy, gold, groups }) {
+  let total = 0;
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 24, marginTop: 32 }}>
+      {groups.map(([name, items], i) => {
+        total += items.length;
+        const lead = i === 0 ? "Includes:" : `Everything in ${groups[i - 1][0]}, plus:`;
+        const count = i === 0 ? `${items.length} tasks` : `${items.length} added · ${total} tasks in all`;
+        return (
+          <div key={name} style={{ border: `1px solid ${i === groups.length - 1 ? gold : RULE}`, borderRadius: 6, padding: "24px 24px 20px", background: "#fff" }}>
+            <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: GOLD_DARK, margin: 0 }}>{i === 0 ? "Base tier" : `Step up ${i}`}</p>
+            <h3 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 21, color: navy, margin: "6px 0 0" }}>{name}</h3>
+            <p style={{ fontSize: 12.5, color: "#7a746a", margin: "4px 0 0" }}>{count}</p>
+            <p style={{ fontSize: 14, fontWeight: 600, color: navy, margin: "16px 0 0" }}>{lead}</p>
+            <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0, fontSize: 14, color: "#3d4a4d" }}>
+              {items.map(item => (
+                <li key={item} style={{ padding: "4px 0", display: "flex", gap: 8 }}><span style={{ color: gold, fontWeight: 700 }}>{i === 0 ? "✓" : "+"}</span>{item}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// One line on a plan card saying which cleaning checklist that plan gets.
+function TierScopeLine({ gold, groups, tier, href }) {
+  const i = groups.findIndex(([name]) => name === tier || name.startsWith(tier + " "));
+  if (i < 0) return null;
+  const text = i === 0
+    ? `${groups[0][0]} checklist: ${groups[0][1].length} tasks`
+    : `Everything in ${groups[i - 1][0]}, plus ${groups[i][1].length} more tasks`;
+  return (
+    <p style={{ fontSize: 13.5, color: "#3d4a4d", margin: "14px 0 0" }}>
+      {text} · <a href={href} onClick={e => e.stopPropagation()} style={{ color: GOLD_DARK }}>See what's included</a>
+    </p>
+  );
+}
+
 function Quote({ navy, text, caption }) {
   return (
     <section style={{ background: navy, color: "#fff", padding: "56px clamp(20px,5vw,56px)" }}>
