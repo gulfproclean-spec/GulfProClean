@@ -1,3 +1,5 @@
+import { firstMonthDiscountOf } from './subscription-billing.js';
+
 // Refund math: value of visits not yet delivered, minus the total discount
 // the customer received across the whole booking (matches the site's
 // long-standing "applied discount total is deducted from any refund"
@@ -52,7 +54,9 @@ export function estimateRefund(booking) {
     };
   }
 
-  const totalDiscount = Math.max(0, (referencePrice - perVisitPrice) * visitsCount);
+  // A commercial booking's first-month 10% is a discount received too.
+  const firstMonth = firstMonthDiscountOf(booking) || 0;
+  const totalDiscount = Math.max(0, (referencePrice - perVisitPrice) * visitsCount) + firstMonth;
   const remainingValue = visitsRemaining * perVisitPrice;
   const refundAmount = Math.round(Math.max(0, remainingValue - totalDiscount) * 100) / 100;
 

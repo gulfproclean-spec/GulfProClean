@@ -123,7 +123,8 @@ function requireTier(tier) {
 // Computes the full, authoritative price breakdown for a booking from raw
 // selections only. `isFirstTime` must come from the server's own DB check,
 // never from the client.
-export async function computeBookingPricing(sql, input, isFirstTime) {
+// opts.now fixes the clock for tests only; it is never read from the request.
+export async function computeBookingPricing(sql, input, isFirstTime, opts) {
   const { page, tier, booking, months, frequency, addons, extraAddons } = input;
   requireTier(tier);
   if (booking !== 'One-time' && booking !== 'Monthly') throw new PricingError('Invalid billing type.');
@@ -225,7 +226,7 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   // One engine, shared with the browser. est.price is the One-Time/Standard
   // Service Price — already positioned against the cost floor and the market
   // reference — and every recurring discount comes off it.
-  const est = MODEL.quote(page, modelInput, tier);
+  const est = MODEL.quote(page, modelInput, tier, { now: opts && opts.now });
   const standardPrice = est.price;
 
   // recurringPerVisit applies the ladder AND the cost-floor clamp, so the
@@ -273,10 +274,22 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
   // Standard Service Price exactly once. This must match book.html's
   // computeTotals() exactly — that page shows the customer the price this
   // function then charges.
-  const firstTimeDiscountPct = isFirstTime ? 0.10 : 0;
+  //
+  // Commercial is different: one 10% off the FIRST MONTH only (the intro
+  // offer, or a first-time customer; never both), on top of the plan
+  // discount, on every plan including 6- and 12-month terms. Every later
+  // visit is charged the plan price (see commercialFirstMonth in
+  // pricing-model.js). perVisit is then the plan price, and the first
+  // month's discount is its own dollar amount, firstMonthDiscount.
+  const isCommercial = page === 'commercial';
+  const firstMonth = isCommercial
+    ? MODEL.commercialFirstMonth(est, booking, monthsVal, modelInput.visitsPerWeek, { firstTime: !!isFirstTime, now: opts && opts.now })
+    : null;
+  const firstMonthDiscount = firstMonth ? firstMonth.total : 0;
+  const firstTimeDiscountPct = !isCommercial && isFirstTime ? 0.10 : 0;
   const combinedDiscountPct = monthlyDiscountPct + firstTimeDiscountPct;
   const perVisit = standardPrice * (1 - combinedDiscountPct);
-  const plannedSubtotal = perVisit * billedVisits + addonsTotalAmount;
+  const plannedSubtotal = perVisit * billedVisits + addonsTotalAmount - firstMonthDiscount;
   const subtotal = plannedSubtotal + extraAddonsTotal;
   const grossTotal = standardPrice * billedVisits + addonsTotalAmount;
   const taxRate = taxRateFor(page);
@@ -285,6 +298,10 @@ export async function computeBookingPricing(sql, input, isFirstTime) {
 
   return {
     tier, visitsCount, billedVisits, perVisit, standardPrice, addonsTotalAmount,
+    // Commercial: the first month's 10% (pre-tax dollars), how many visits it
+    // covers and why it applies ('intro' or 'first-time'). Zero otherwise.
+    firstMonthDiscount, firstMonthVisits: firstMonth ? firstMonth.visits : 0,
+    firstMonthPerVisit: firstMonth ? firstMonth.perVisit : 0, firstMonthReason: firstMonth ? firstMonth.reason : null,
     // Per-visit plan price without the first-time 10%, which a no-contract
     // plan gives on its first bill only (see subscription-billing.js).
     planPerVisit: afterBooking,

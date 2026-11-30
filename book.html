@@ -172,7 +172,16 @@ function computeTotals() {
   // planDiscountPct is DERIVED from the dollars, not restated from the
   // ladder, so it stays honest if the engine's cost floor ever clamps the
   // plan price above the nominal percentage.
-  const applyFirstTimeDiscount = state.isFirstTime;
+  // Commercial is different: one 10% off the FIRST MONTH only (the intro
+  // offer, or a first-time customer; never both), on top of the plan
+  // discount, on every plan including 6- and 12-month terms. Later visits
+  // are charged the plan price. The calculator sends what that 10% is worth
+  // (firstMonthPerVisit × firstMonthVisits); the server recomputes it.
+  const isCommercial = draft.page === 'commercial';
+  const firstMonthEligible = isCommercial && (!!draft.introApplied || !!state.isFirstTime);
+  const firstMonthDiscount = firstMonthEligible
+    ? Math.round((Number(draft.firstMonthPerVisit) || 0) * (Number(draft.firstMonthVisits) || 0) * 100) / 100 : 0;
+  const applyFirstTimeDiscount = !isCommercial && state.isFirstTime;
   // Visits the booking's price pays for. Plans are priced on 52 weeks a year:
   // the monthly plan's bill pays for about 4.33 weeks of visits, and a 6- or
   // 12-month plan covers 26 or 52 weeks. Older drafts have no billedVisits.
@@ -197,7 +206,7 @@ function computeTotals() {
   const visitFeeTotal = perVisit * billed;
   const grossTotal = draft.standardPrice * billed;
   const discount = Math.max(0, grossTotal - visitFeeTotal);
-  const subtotal = visitFeeTotal + totalAddons + extraAddonsTotal;
+  const subtotal = visitFeeTotal + totalAddons + extraAddonsTotal - firstMonthDiscount;
   const taxRate = draft.taxRate || 0;
   const tax = subtotal * taxRate;
   const finalTotal = subtotal + tax;
@@ -216,12 +225,18 @@ function computeTotals() {
     const isEvery = (a) => a.everyVisit || (draft.visitsCount > 1 && a.occurrences >= draft.visitsCount);
     const everyVisit = (draft.addons || []).filter(isEvery).reduce((s, a) => s + a.unitPrice * visitsPerCycle, 0);
     const oneTime = (draft.addons || []).filter(a => !isEvery(a)).reduce((s, a) => s + a.total, 0) + extraAddonsTotal;
-    const renewalPerVisit = openPlan ? draft.afterBooking : perVisit;
+    const renewalPerVisit = (openPlan || isCommercial) ? draft.afterBooking : perVisit;
     perCycle = (renewalPerVisit * visitsPerCycle + everyVisit) * (1 + taxRate);
     oneTimeWithTax = oneTime * (1 + taxRate);
   }
+  // The first bill: the booking itself on a no-contract plan; on a 6- or
+  // 12-month term, one month's bill plus one-time add-ons, less a commercial
+  // booking's first-month 10%.
+  const firstBill = perCycle == null ? finalTotal
+    : openPlan ? finalTotal : perCycle + oneTimeWithTax - firstMonthDiscount * (1 + taxRate);
   return { perVisit, totalAddons, extraAddonsTotal, subtotal, grossTotal, discount,
            planDiscount, planDiscountPct, firstTimeDiscount, applyFirstTimeDiscount,
+           firstMonthDiscount, firstMonthEligible, isCommercial, firstBill,
            tax, taxRate, finalTotal, perCycle, oneTimeWithTax, openPlan, billed };
 }
 
@@ -238,6 +253,7 @@ const AGREEMENT_SECTIONS = [
   ["SERVICE PRICING", "Gulf ProClean maintains separate pricing for One-Time services, Monthly (No-Commitment) recurring services, 6-Month Subscriptions, and 12-Month Subscriptions. The applicable price is shown in the pricing summary for this booking. The One-Time/Standard Service Price is Gulf ProClean's regular price for a single visit at the applicable tier, size, and frequency, before any subscription discount. The Subscription Price is the discounted price offered in exchange for Client's selected billing plan."],
   ["BILLING PLANS", "Gulf ProClean offers: One-Time (a single visit, billed at the Standard Service Price plus a one-time service surcharge); Biweekly, No-Commitment (recurring service billed every two weeks with no minimum term, at a 5% discount from the Standard Service Price); Monthly, No-Commitment (recurring service billed monthly with no minimum term, at a 7% discount from the Standard Service Price); a 6-Month Subscription (a 26-week commitment, billed in six monthly payments, at a 10% discount); and a 12-Month Subscription (a 52-week commitment, billed in twelve monthly payments, at a 15% discount). A 6-Month or 12-Month commitment starts on the first service date Client requests at booking. Biweekly and Monthly billing are payment schedules — for a 6-Month or 12-Month Subscription, being billed on a shorter schedule does not shorten or waive the commitment period."],
   ["SUBSCRIPTION DISCOUNT", "The 10% and 15% subscription discounts are conditional on Client completing the applicable 6-month or 12-month commitment. If Client cancels a 6-Month or 12-Month Subscription before completing that commitment, Gulf ProClean reconciles the discount already received against services actually performed, as described below. The 5% Biweekly (No-Commitment) and 7% Monthly (No-Commitment) discounts have no minimum-term condition and are not subject to reconciliation."],
+  ["COMMERCIAL FIRST-MONTH DISCOUNT", "Commercial bookings made by January 31, 2027 under Gulf ProClean's intro offer, and commercial bookings by first-time customers, receive 10% off the Standard Service Price of each visit in the first month of service only: the first bill on Monthly, 6-Month and 12-Month plans, the first two-week bill on Biweekly plans, or the visit itself on a One-Time booking. The two never combine. From the second month on, the billing-plan discount above is the only discount. The first-month discount is never applied below Gulf ProClean's cost floor or the commercial minimum visit price, and it counts as a discount received for any refund or reconciliation."],
   ["DISCOUNT FLOOR", "Recurring discounts are applied to the Standard Service Price but are never applied below Gulf ProClean's cost floor for the property. Where the stated percentage would price a visit below that floor, the discount actually applied is the amount that brings the price down to the floor, and the price shown to Client at the time of booking is the price charged. The percentages above are maximums, not guarantees."],
   ["CANCELLATION", "Client may cancel a subscription or recurring service at any time by notifying Gulf ProClean. There is no minimum notice period. Cancellation takes effect when Gulf ProClean receives the request. Client will not be charged for any future visit that has not yet occurred as of that date."],
   ["ONE-TIME/STANDARD PRICE CONTROLS REFUND CALCULATION", "For any cancellation, refund, or subscription reconciliation, the One-Time/Standard Service Price — not the discounted Subscription Price — is used to determine the value of services already performed. This reverses the subscription discount only for commitments Client did not complete; it does not reduce the amount refundable to Client below what this Agreement provides."],
@@ -315,9 +331,9 @@ function agreementSummaryHtml() {
       ${billingName ? `<div class="row"><span class="muted">Billing name</span><span>${billingName}</span></div>` : ''}
       ${billingAddress ? `<div class="row"><span class="muted">Billing address</span><span>${billingAddress}</span></div>` : ''}
       <div class="row"><span class="muted">Service frequency</span><span>${draft.displayFrequency}</span></div>
-      ${draft.introApplied && draft.regularPrice > standardPrice ? `<div class="row"><span class="muted">Regular price (per visit)</span><span>${money(draft.regularPrice)}</span></div>` : ''}
-      <div class="row"><span class="muted">${draft.introApplied ? 'Intro price, booked by ' + introEndText(draft.introEndsOn) + ' (per visit)' : 'One-Time/Standard price (per visit)'}</span><span>${money(standardPrice)}</span></div>
+      <div class="row"><span class="muted">One-Time/Standard price (per visit)</span><span>${money(standardPrice)}</span></div>
       <div class="row"><span class="muted">Your price (per visit)</span><span>${money(totals.perVisit)}</span></div>
+      ${totals.firstMonthDiscount > 0 ? `<div class="row"><span class="muted">${draft.introApplied ? 'Intro offer, booked by ' + introEndText(draft.introEndsOn) : 'First-time customer'}: 10% off the first month only</span><span>−${money(totals.firstMonthDiscount)}</span></div>` : ''}
       ${state.selectedDate ? `<div class="row"><span class="muted">First visit</span><span>${state.selectedDate.toLocaleDateString()}</span></div>` : ''}
       ${commitmentEnd ? `<div class="row"><span class="muted">Term ends (${draft.months >= 12 ? 52 : 26} weeks)</span><span>${commitmentEnd}</span></div>` : ''}
       <div class="row"><span class="muted">Cancellation</span><span>Anytime</span></div>
@@ -588,8 +604,7 @@ function renderSchedule() {
 
     <div class="card">
       <div class="row muted" style="font-size:12px">${draft.tier} · ${draft.bookingLabel} · ${draft.displayFrequency}</div>
-      <div class="row"><span>${draft.introApplied ? 'Intro price per visit' : 'Price per visit'}</span><span>${draft.introApplied && draft.regularPrice > draft.standardPrice ? `<s class="muted" style="margin-right:8px">${money(draft.regularPrice)}</s>` : ''}${money(draft.standardPrice)}</span></div>
-      ${draft.introApplied && draft.introEndsOn ? `<p class="muted" style="font-size:11.5px;margin:2px 0 0">Intro price for plans booked by ${introEndText(draft.introEndsOn)}. Regular price ${money(draft.regularPrice)} per visit after that.</p>` : ''}
+      <div class="row"><span>Price per visit</span><span>${money(draft.standardPrice)}</span></div>
       <div class="row" style="border-top:1px solid #e3ded2;margin-top:8px;padding-top:8px"><span>Add-ons</span><span>${money(totals.totalAddons)}</span></div>
       ${(draft.addons || []).length === 0
         ? '<p class="muted" style="font-size:12px;margin:2px 0 0">None selected</p>'
@@ -605,6 +620,9 @@ function renderSchedule() {
       ${totals.firstTimeDiscount > 0 ? `
         <div class="row"><span class="muted">First-time customer — 10% off each visit${totals.openPlan ? ' on your first bill' : ''}</span><span style="color:#1a7a3d">−${money(totals.firstTimeDiscount)}</span></div>
       ` : ''}
+      ${totals.firstMonthDiscount > 0 ? `
+        <div class="row"><span class="muted">${draft.introApplied ? 'Intro offer' : 'First-time customer'} — 10% off ${draft.booking === 'One-time' ? 'this visit' : 'the first month only'}</span><span style="color:#1a7a3d">−${money(totals.firstMonthDiscount)}</span></div>
+      ` : ''}
       ${totals.discount > 0 ? `
         <p class="muted" style="font-size:11px;font-style:italic;margin:2px 0 0">Discounts apply to the visit price only — add-ons are never discounted.</p>
         ${totals.planDiscount > 0 && totals.firstTimeDiscount > 0 ? `
@@ -615,9 +633,9 @@ function renderSchedule() {
       <div class="row" style="font-size:20px;font-weight:600;border-top:1px solid #e3ded2;margin-top:8px;padding-top:12px">
         <span>Final price</span><span style="color:#8a6221">${money(totals.finalTotal)}</span>
       </div>
-      ${totals.perCycle != null ? `<p style="font-size:12.5px;margin-top:8px">${totals.openPlan && Math.abs(totals.finalTotal - totals.perCycle) >= 0.01 ? `Your first bill is ${money(totals.finalTotal)}. After that, you're billed` : 'Billed'} ${money(totals.perCycle)} ${draft.months === 0.5 ? 'every 2 weeks' : 'each month'}${totals.taxRate > 0 ? ', tax included' : ''}${!totals.openPlan && totals.oneTimeWithTax > 0 ? `. Your first bill also includes ${money(totals.oneTimeWithTax)} in one-time add-ons` : ''}.</p>` : ''}
+      ${totals.perCycle != null ? `<p style="font-size:12.5px;margin-top:8px">${Math.abs(totals.firstBill - totals.perCycle) >= 0.01 && (totals.openPlan || totals.firstMonthDiscount > 0) ? `Your first bill is ${money(totals.firstBill)}. After that, you're billed` : 'Billed'} ${money(totals.perCycle)} ${draft.months === 0.5 ? 'every 2 weeks' : 'each month'}${totals.taxRate > 0 ? ', tax included' : ''}${!totals.openPlan && totals.oneTimeWithTax > 0 ? `. Your first bill also includes ${money(totals.oneTimeWithTax)} in one-time add-ons` : ''}.</p>` : ''}
       ${totals.discount > 0 ? `<p style="font-size:12.5px;color:#1a7a3d;margin-top:8px">${money(totals.perVisit)} per visit instead of ${money(draft.standardPrice)}.</p>` : ''}
-      ${!totals.applyFirstTimeDiscount ? '<p class="muted" style="font-size:11.5px;margin-top:8px">The first-time-customer discount applies to a first booking only — once per account and once per service address.</p>' : ''}
+      ${!totals.isCommercial && !totals.applyFirstTimeDiscount ? '<p class="muted" style="font-size:11.5px;margin-top:8px">The first-time-customer discount applies to a first booking only — once per account and once per service address.</p>' : ''}
     </div>
 
     <div class="card">

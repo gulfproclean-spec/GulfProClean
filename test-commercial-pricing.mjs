@@ -1,6 +1,7 @@
 // Commercial pricing rules: property type moves the price on every tier,
 // the per-visit rate falls with visits per week, and the limited-time intro
-// price is real (ends on its date) and never sells a visit below cost.
+// offer is real (ends on its date), is 10% off the first month only, never
+// stacks with the first-time 10% and never sells a visit below cost.
 //
 //   node test-commercial-pricing.mjs
 import './pricing-model.js';
@@ -36,27 +37,35 @@ for (const propertyType of TYPES) for (const visitsPerWeek of [1, 2, 3, 5, 7]) {
   const during = M.quote('commercial', input, tier, { now: DURING });
   const after = M.quote('commercial', input, tier, { now: AFTER });
 
-  // The offer ends on its own.
-  ok(!after.introApplied && after.price === after.regularPrice, `${where}: intro still on after end date`);
-  ok(M.quote('commercial', input, tier, { now: LAST_MINUTE }).price === during.price, `${where}: intro ended early`);
-  // The regular price shown during the offer is the price charged after it.
-  ok(during.regularPrice === after.price, `${where}: regular shown $${during.regularPrice} != charged after $${after.price}`);
-  // Never below cost or the minimum; never above regular; at most the advertised percentage.
-  // The intro price never goes under the floor. (The regular price is rounded
-  // to the nearest $5, so it can sit up to $2.50 under; that predates this.)
-  ok(during.introApplied ? during.price >= during.costFloor - 0.5 : during.price >= during.costFloor - 2.5,
-     `${where}: $${during.price} below floor $${during.costFloor}`);
+  // The offer ends on its own, and it no longer changes the per-visit price:
+  // it is 10% off the first month only.
+  ok(during.introApplied && !after.introApplied, `${where}: intro on/off wrong`);
+  ok(M.quote('commercial', input, tier, { now: LAST_MINUTE }).introApplied, `${where}: intro ended early`);
+  ok(during.price === after.price && during.price === during.regularPrice, `${where}: intro moved the per-visit price`);
+  // The regular price is rounded to the nearest $5, so it can sit up to
+  // $2.50 under the floor; that predates this.
+  ok(during.price >= during.costFloor - 2.5, `${where}: $${during.price} below floor $${during.costFloor}`);
   ok(during.price >= M.COST_MODEL.commercialMinimumVisit, `${where}: under minimum`);
-  ok(during.price <= during.regularPrice, `${where}: intro above regular`);
-  ok(during.price >= during.regularPrice * (1 - M.COMMERCIAL_INTRO.pct) - 5, `${where}: intro deeper than advertised`);
 
-  // Worst case a customer can stack: longest plan plus first-time 10%, which
-  // the server adds unclamped. Labor must stay under 60% of what we collect.
   for (const [booking, months] of PLANS) {
     const plan = M.recurringPerVisit(during, booking, months);
-    const charged = during.price * (1 - (M.appliedDiscountPct(during, booking, months) + 0.10));
     ok(plan >= during.recurringCostFloor - 0.5 || plan === during.price, `${where} ${booking}/${months}: plan below recurring floor`);
-    ok(during.laborCost / charged < 0.60, `${where} ${booking}/${months}: labor ${(100 * during.laborCost / charged).toFixed(0)}% of revenue`);
+    const fm = M.commercialFirstMonth(during, booking, months, visitsPerWeek, { now: DURING });
+    const w2 = `${where} ${booking}/${months}`;
+    // One 10% at most, first month only, never below the floor or minimum.
+    ok(fm.perVisit >= 0 && fm.perVisit <= during.price * 0.10 + 0.005, `${w2}: first month ${fm.perVisit} over 10%`);
+    const floor = booking === 'One-time' ? during.costFloor : during.recurringCostFloor;
+    if (fm.perVisit > 0) ok(plan - fm.perVisit >= Math.max(floor, M.COST_MODEL.commercialMinimumVisit) - 0.01, `${w2}: first month below floor`);
+    ok(fm.visits === (fm.perVisit > 0 ? M.commercialFirstMonthVisits(booking, months, visitsPerWeek) : 0), `${w2}: first month covers ${fm.visits} visits`);
+    if (booking === 'Monthly' && months >= 1 && fm.perVisit > 0) ok(Math.abs(fm.visits - visitsPerWeek * 52 / 12) < 1e-9, `${w2}: first month is not one monthly bill`);
+    // The intro and first-time 10% never stack, and first-time keeps it after the offer.
+    const both = M.commercialFirstMonth(during, booking, months, visitsPerWeek, { firstTime: true, now: DURING });
+    ok(both.total === fm.total, `${w2}: intro and first-time stacked`);
+    const ftAfter = M.commercialFirstMonth(after, booking, months, visitsPerWeek, { firstTime: true, now: AFTER });
+    ok(ftAfter.total === fm.total && ftAfter.reason === (fm.total > 0 ? 'first-time' : null), `${w2}: first-time after the offer differs`);
+    ok(M.commercialFirstMonth(after, booking, months, visitsPerWeek, { now: AFTER }).total === 0, `${w2}: intro still on after end date`);
+    // Labor stays under 60% of what we collect, even in the first month.
+    ok(during.laborCost / (plan - fm.perVisit) < 0.60, `${w2}: labor ${(100 * during.laborCost / (plan - fm.perVisit)).toFixed(0)}% of revenue`);
   }
 }
 

@@ -23,6 +23,11 @@
 //   - Sales tax is its own line at the booking's tax rate (6% commercial,
 //     0% residential): one recurring line on the recurring charges and one
 //     one-time line on the one-time charges.
+//   - Commercial bookings priced with the first-month model (they store
+//     pricing_input.first_month_discount): per_visit_price is the plan price,
+//     every bill charges it, and the first month's 10% comes off the first
+//     bill only, as a one-time coupon, on every plan including 6- and
+//     12-month terms.
 // Over a 6- or 12-month plan, which bills monthly until its cancel_at, the
 // cycles add up to the booking's final_total; on a no-contract monthly or
 // every-2-weeks plan the booking covers one cycle, so the first invoice is
@@ -84,6 +89,17 @@ export function subscriptionBilling(booking, description) {
   return current;
 }
 
+// The first month's 10% (pre-tax dollars) of a commercial booking priced with
+// the first-month model, or null for any other booking.
+export function firstMonthDiscountOf(booking) {
+  if (booking.page !== 'commercial') return null;
+  let input = booking.pricing_input;
+  if (typeof input === 'string') { try { input = JSON.parse(input); } catch { input = null; } }
+  if (!input || typeof input !== 'object' || !('first_month_discount' in input)) return null;
+  const d = Number(input.first_month_discount);
+  return Number.isFinite(d) && d > 0 ? d : 0;
+}
+
 function billingFor(booking, description, legacyCycle) {
   const months = Number(booking.months);
   const visitsCount = Number(booking.visits_count);
@@ -100,8 +116,9 @@ function billingFor(booking, description, legacyCycle) {
 
   // per_visit_price has the first-time 10% in it. A no-contract plan bills
   // the plan price every cycle and takes the 10% off the first bill only.
+  const firstMonth = firstMonthDiscountOf(booking);
   const standard = Number(booking.after_frequency_price);
-  const firstTime = !!booking.is_first_time && Number.isFinite(standard) && standard > 0;
+  const firstTime = firstMonth === null && !!booking.is_first_time && Number.isFinite(standard) && standard > 0;
   const perVisit = Number(booking.per_visit_price) + (openPlan && firstTime ? FIRST_TIME_PCT * standard : 0);
   const visitCents = cents(perVisit * visitsPerCycle);
   if (!Number.isFinite(visitCents) || visitCents <= 0) return null;
@@ -139,8 +156,13 @@ function billingFor(booking, description, legacyCycle) {
   const recurringCents = recurringSubtotal + recurringTax;
   const oneTimeCents = oneTimeSubtotal + oneTimeTax;
   // The first bill's first-time discount, with the tax it saves.
-  const firstTimeCreditCents = openPlan && firstTime
-    ? Math.round(cents(FIRST_TIME_PCT * standard * visitsPerCycle) * (1 + taxRate)) : 0;
+  // A first-month-model commercial booking: its stored first-month 10%, on
+  // every plan. Billed on the first bill only, so a term's bills add up to
+  // the quote too.
+  const firstTimeCreditCents = firstMonth !== null
+    ? Math.round(cents(firstMonth) * (1 + taxRate))
+    : openPlan && firstTime
+      ? Math.round(cents(FIRST_TIME_PCT * standard * visitsPerCycle) * (1 + taxRate)) : 0;
   const firstInvoiceCents = recurringCents + oneTimeCents - firstTimeCreditCents;
   // Cycles the booking itself covers: one for a no-contract plan, 6 or 12
   // monthly bills for a committed one. Their bills add up to final_total to a
@@ -149,6 +171,8 @@ function billingFor(booking, description, legacyCycle) {
   return {
     interval, intervalCount, visitsPerCycle, taxRate, lineItems, cycles, legacyCycle,
     recurringCents, oneTimeCents, firstTimeCreditCents, firstInvoiceCents,
-    bookingCents: openPlan ? firstInvoiceCents : Math.round(recurringCents * cycles) + oneTimeCents,
+    firstMonthModel: firstMonth !== null,
+    bookingCents: openPlan ? firstInvoiceCents
+      : Math.round(recurringCents * cycles) + oneTimeCents - (firstMonth !== null ? firstTimeCreditCents : 0),
   };
 }

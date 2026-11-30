@@ -86,7 +86,12 @@ async function check(page, site, factors, tier, plan, frequency) {
   const scheduled = plan.booking === 'One-time' ? 1 : vpw * weeksScheduled;
   if (!near(server.billedVisits, billed)) failures.push(`${where}: billed ${server.billedVisits} visits, expected ${billed}`);
   if (server.visitsCount !== scheduled) failures.push(`${where}: scheduled ${server.visitsCount} visits, expected ${scheduled}`);
-  const expectedSubtotal = server.perVisit * billed;
+  // Commercial takes its first-month 10% (intro or first-time) off once.
+  const expectedSubtotal = server.perVisit * billed - (server.firstMonthDiscount || 0);
+  if (page === 'commercial' && est.introApplied) {
+    const fm = MODEL.commercialFirstMonth(est, plan.booking, plan.months, modelInput.visitsPerWeek, {});
+    if (!near(server.firstMonthDiscount, fm.total)) failures.push(where + ': first month ' + server.firstMonthDiscount + ' vs shown ' + fm.total);
+  }
   if (!near(server.finalTotal, expectedSubtotal * (1 + expectedTax))) {
     failures.push(`${where}: finalTotal $${server.finalTotal.toFixed(2)} != subtotal $${expectedSubtotal.toFixed(2)} + tax`);
   }

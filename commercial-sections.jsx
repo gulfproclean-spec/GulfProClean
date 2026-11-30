@@ -13,7 +13,8 @@
 // reference table; it no longer sets the quote.
 //
 // The per-visit rate also depends on visits per week and property type, and a
-// limited-time intro price runs until GPC_PRICING.COMMERCIAL_INTRO.endsOn. Both
+// limited-time intro offer (10% off the first month only) runs until
+// GPC_PRICING.COMMERCIAL_INTRO.endsOn. Both
 // live in pricing-model.js; RateCard below renders them from there, so the
 // published rate card can't drift from what the calculator charges.
 //
@@ -50,8 +51,8 @@ function introIsOn() {
 }
 
 // The published commercial rate card: per-visit rates per sq ft by how often
-// we clean, regular and (while the offer runs) intro, for the Essential tier
-// at a standard office. Read straight from pricing-model.js.
+// we clean, for the Essential tier at a standard office. Read straight from
+// pricing-model.js. The intro offer is 10% off the first month, not a lower rate.
 function RateCard({ navy, gold }) {
   if (!window.GPC_PRICING) return null;
   const P = GPC_PRICING;
@@ -67,7 +68,7 @@ function RateCard({ navy, gold }) {
       <p style={{ fontSize: 13, fontWeight: 600, color: navy, margin: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>Rate card · per visit, per sq ft</p>
       {intro && (
         <p style={{ fontSize: 14, color: "#8a6221", fontWeight: 600, margin: "8px 0 0" }}>
-          Intro pricing: up to {Math.round(pct * 100)}% off every visit on plans booked by {introEndLabel()}.
+          Intro offer: {Math.round(pct * 100)}% off your first month on plans booked by {introEndLabel()}.
         </p>
       )}
       <div style={{ overflowX: "auto", marginTop: 14 }}>
@@ -75,8 +76,7 @@ function RateCard({ navy, gold }) {
           <thead>
             <tr>
               <th style={th}>How often we clean</th>
-              {intro && <th style={th}>Intro rate</th>}
-              <th style={th}>{intro ? "Regular rate" : "Rate"}</th>
+              <th style={th}>Rate</th>
             </tr>
           </thead>
           <tbody>
@@ -85,8 +85,7 @@ function RateCard({ navy, gold }) {
               return (
                 <tr key={b.label}>
                   <td style={td}>{b.label}</td>
-                  {intro && <td style={{ ...td, color: "#8a6221", fontWeight: 600 }}>{fmt(regular * (1 - pct))}</td>}
-                  <td style={intro ? { ...td, color: "#7a746a" } : td}>{fmt(regular)}</td>
+                  <td style={td}>{fmt(regular)}</td>
                 </tr>
               );
             })}
@@ -96,7 +95,7 @@ function RateCard({ navy, gold }) {
       <p style={{ fontSize: 12.5, color: "#7a746a", margin: "12px 0 0", lineHeight: 1.6 }}>
         Essential tier, standard office. Preferred adds {Math.round((P.TIER_MULTIPLIER.Preferred - 1) * 100)}% and Premium {Math.round((P.TIER_MULTIPLIER.Premium - 1) * 100)}%. By property type: {types}.
         {" "}Every quote is also checked against your facility's real scope, so small or restroom-heavy sites can price higher, and no visit is under ${P.COST_MODEL.commercialMinimumVisit}.
-        {intro && <> After {introEndLabel()}, new bookings are priced at the regular rate; plans booked by then keep their intro price for the plan.</>}
+        {" "}Recurring plans take 5% (every 2 weeks), 7% (monthly), 10% (6 months) or 15% (12 months) off these rates.
       </p>
     </div>
   );
@@ -183,7 +182,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
         <Kicker gold="#8a6221">Booking</Kicker>
         <div style={{ position: "relative", background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, borderRadius: 6, padding: "16px 26px", marginTop: 8, marginBottom: 28, display: "inline-flex", alignItems: "center", gap: 12, fontSize: 15.5, fontWeight: 700, boxShadow: `0 8px 28px ${gold}55`, border: `1px solid ${navy}22`, letterSpacing: "0.01em" }}>
           <span style={{ fontSize: 20, lineHeight: 1 }}>✦</span>
-          First-time customers save 10% on any plan — limited time only
+          10% off your first month on any plan — limited time only
           <span style={{ fontSize: 20, lineHeight: 1 }}>✦</span>
         </div>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 36, color: navy, margin: 0, maxWidth: 640 }}>Book once, or let us handle it on repeat</h1>
@@ -208,9 +207,6 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
                     <p style={{ fontSize: 18, fontWeight: 600, color: "#8a6221", margin: "2px 0 0" }}>
                       {p ? <>Starting at ${Math.round(p)}<span style={{ fontSize: 12, fontWeight: 400, color: "#7a746a" }}> / visit</span></> : "See your price"}
                     </p>
-                    {q && q.introApplied && (
-                      <p style={{ fontSize: 12, color: "#7a746a", margin: "2px 0 0" }}>Intro price · regular <s>${Math.round(q.regularPrice)}</s></p>
-                    )}
                   </div>
                 );
               })}
@@ -222,7 +218,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
           <>
             <p id="recurring-plans" style={{ fontSize: 20, fontWeight: 500, color: navy, marginTop: 56, marginBottom: 0, scrollMarginTop: 90 }}>Recurring plans</p>
             <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, clinics, shops and restaurants, billed as one monthly price. The monthly plan has no contract: cancel anytime, with no minimum term and no fee to end it. A 6- or 12-month term (26 or 52 weeks) lowers the rate further. The more often we come, the lower the rate per visit.</p>
-            {introIsOn() && <p style={{ fontSize: 14, color: "#8a6221", fontWeight: 600, marginTop: 6, maxWidth: "56ch" }}>Intro pricing: up to {Math.round(GPC_PRICING.COMMERCIAL_INTRO.pct * 100)}% off every visit on plans booked by {introEndLabel()}.</p>}
+            {introIsOn() && <p style={{ fontSize: 14, color: "#8a6221", fontWeight: 600, marginTop: 6, maxWidth: "56ch" }}>Intro offer: {Math.round(GPC_PRICING.COMMERCIAL_INTRO.pct * 100)}% off your first month on plans booked by {introEndLabel()}, then the plan rate.</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
               {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
                 <div key={name} style={{ border: `1px solid ${badge ? gold : (booking === "Subscription" ? gold : "#d8d3c8")}`, boxShadow: badge ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "30px 26px", background: "#fff", cursor: "pointer", position: "relative" }}>
@@ -449,7 +445,14 @@ function Calculator({ navy, gold, pricing, preset }) {
   const addonTotal = (name) => addonPrice(name) * (isEveryVisit(name) ? billedVisits : addonOccurrences(name));
   const totalAddons = addons.reduce((sum, name) => sum + addonTotal(name), 0);
   const grossTotal = standardPrice * billedVisits;
-  const finalDiscounted = (perVisit * billedVisits) + totalAddons;
+  // 10% off the first month only, on every plan (pricing-model.js
+  // commercialFirstMonth): the intro offer while it runs. A first-time
+  // customer gets the same 10% after it ends; the booking page confirms
+  // that, and the two never stack. eligibleFirstMonth is what either gives.
+  const eligibleFirstMonth = est && booking ? GPC_PRICING.commercialFirstMonth(est, booking, months, visitsPerWeek, { firstTime: true }) : null;
+  const firstMonth = est && booking && est.introApplied ? eligibleFirstMonth : null;
+  const firstMonthDiscount = firstMonth ? firstMonth.total : 0;
+  const finalDiscounted = (perVisit * billedVisits) + totalAddons - firstMonthDiscount;
   const totalBeforeDiscount = grossTotal + totalAddons;
   const totalDiscountAmount = discount * billedVisits;
   const FL_TAX_RATE = 0.06;
@@ -461,7 +464,8 @@ function Calculator({ navy, gold, pricing, preset }) {
   const everyVisitAddons = addons.reduce((sum, name) => sum + (isEveryVisit(name) ? addonPrice(name) * cycleVisits : 0), 0);
   const oneTimeAddons = addons.reduce((sum, name) => sum + (isEveryVisit(name) ? 0 : addonTotal(name)), 0);
   const recurringWithTax = booking === "One-time" ? totalWithTax : (perVisit * cycleVisits + everyVisitAddons) * (1 + FL_TAX_RATE);
-  const firstBillWithTax = recurringWithTax + (booking === "One-time" ? 0 : oneTimeAddons * (1 + FL_TAX_RATE));
+  const firstBillWithTax = booking === "One-time" ? totalWithTax
+    : recurringWithTax + (oneTimeAddons - firstMonthDiscount) * (1 + FL_TAX_RATE);
 
   const missingRequired = !firstName.trim() || !lastName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim() || !zip.trim();
   const handleBookIt = () => {
@@ -485,6 +489,10 @@ function Calculator({ navy, gold, pricing, preset }) {
       regularPrice: est ? est.regularPrice : standardPrice,
       introApplied: !!(est && est.introApplied),
       introEndsOn: est ? est.introEndsOn : null,
+      // What the first month's 10% is worth if this booking gets it (intro
+      // offer or first-time customer). The server recomputes it.
+      firstMonthPerVisit: eligibleFirstMonth ? eligibleFirstMonth.perVisit : 0,
+      firstMonthVisits: eligibleFirstMonth ? eligibleFirstMonth.visits : 0,
       taxRate: FL_TAX_RATE,
     }));
     window.location.href = "book.html";
@@ -505,7 +513,7 @@ function Calculator({ navy, gold, pricing, preset }) {
       <div style={{ maxWidth: 1000, margin: "0 auto" }}>
         <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, borderRadius: 6, padding: "16px 26px", marginBottom: 24, textAlign: "center", fontWeight: 700, fontSize: 16 }}>
           ✦ {introIsOn()
-            ? `Intro pricing: up to ${Math.round(GPC_PRICING.COMMERCIAL_INTRO.pct * 100)}% off every visit on plans booked by ${introEndLabel()}`
+            ? `Intro offer: ${Math.round(GPC_PRICING.COMMERCIAL_INTRO.pct * 100)}% off your first month on plans booked by ${introEndLabel()}`
             : "Limited-time discounts for first-time customers and subscription plans"} ✦
         </div>
         <Kicker gold="#d9a94a">Pricing</Kicker>
@@ -659,8 +667,7 @@ function Calculator({ navy, gold, pricing, preset }) {
                 <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 2, fontSize: 13.5 }}>
                   <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.45)" }}>{tier} · {bookingLabel} · {displayFrequency}</div>
                   {est && <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.45)" }}>Estimated {est.hours} crew-hours per visit</div>}
-                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}><span style={{ color: "rgba(255,255,255,0.75)" }}>{est && est.introApplied ? "Intro price per visit" : "Price per visit"}</span><span>{est && est.introApplied && <s style={{ color: "rgba(255,255,255,0.45)", marginRight: 8 }}>${money(est.regularPrice)}</s>}${money(standardPrice)}</span></div>
-                  {est && est.introApplied && <div style={{ fontSize: 11.5, color: "#9ee6a8" }}>Intro price for plans booked by {introEndLabel()}. Regular price ${money(est.regularPrice)} per visit after that.</div>}
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}><span style={{ color: "rgba(255,255,255,0.75)" }}>Price per visit</span><span>${money(standardPrice)}</span></div>
                 </div>
 
                 <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.12)", display: "flex", flexDirection: "column", gap: 6, fontSize: 13.5 }}>
@@ -692,19 +699,29 @@ function Calculator({ navy, gold, pricing, preset }) {
                   </>
                 )}
 
+                {firstMonthDiscount > 0 && (
+                  <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between", fontSize: 13.5 }}>
+                    <span style={{ color: "rgba(255,255,255,0.55)" }}>{booking === "One-time" ? "Intro offer (10% off)" : "Intro offer, first month only (10% off)"}</span>
+                    <span style={{ color: "#9ee6a8" }}>−${money(firstMonthDiscount)}</span>
+                  </div>
+                )}
+
                 <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", fontSize: 13.5 }}>
                   <span style={{ color: "rgba(255,255,255,0.75)" }}>FL Sales Tax (6%)</span>
                   <span>${money(tax)}</span>
                 </div>
 
                 <div style={{ borderTop: "1px solid rgba(255,255,255,0.15)", marginTop: 16, paddingTop: 16 }}>
-                  <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0 }}>{booking === "One-time" ? `Final price — one-time visit` : months >= 1 ? `Monthly price — ${displayFrequency}` : `Price every 2 weeks — ${displayFrequency}`}</p>
+                  <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0 }}>{booking === "One-time" ? `Final price — one-time visit` : months >= 1 ? `Monthly price${firstMonthDiscount > 0 ? " from month 2" : ""} — ${displayFrequency}` : `Price every 2 weeks — ${displayFrequency}`}</p>
                   <p style={{ fontSize: 40, fontWeight: 600, color: gold, margin: "6px 0 0" }}>${money(recurringWithTax)}{booking !== "One-time" && <span style={{ fontSize: 16, fontWeight: 400, color: "rgba(255,255,255,0.6)" }}>{months >= 1 ? " / month" : " / 2 weeks"}</span>}</p>
                   {booking !== "One-time" && visitsCount > 0 && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>That's ${money(perVisit)} per visit{months >= 1 ? `, about ${(Math.round(cycleVisits * 100) / 100).toLocaleString("en-US")} visits a month (52 weeks a year)` : ` for ${visitsCount} visits`}{everyVisitAddons > 0 ? ", plus every-visit add-ons" : ""}, plus 6% sales tax.</p>
                   )}
-                  {booking !== "One-time" && oneTimeAddons > 0 && (
-                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>First bill ${money(firstBillWithTax)}, including ${money(oneTimeAddons * (1 + FL_TAX_RATE))} in one-time add-ons with tax.</p>
+                  {booking !== "One-time" && (oneTimeAddons > 0 || firstMonthDiscount > 0) && (
+                    <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>First {months >= 1 ? "month" : "bill"} ${money(firstBillWithTax)}{firstMonthDiscount > 0 ? ` with the intro offer (10% off the first month only)` : ""}{oneTimeAddons > 0 ? `, including ${money(oneTimeAddons * (1 + FL_TAX_RATE))} in one-time add-ons with tax` : ""}.</p>
+                  )}
+                  {booking !== "One-time" && firstMonthDiscount === 0 && eligibleFirstMonth && eligibleFirstMonth.total > 0 && (
+                    <p style={{ fontSize: 12.5, color: "rgba(255,255,255,0.6)", margin: "4px 0 0" }}>First-time customers get 10% off the first month, confirmed at booking.</p>
                   )}
                   {isTerm && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>{months} monthly bills over {months >= 12 ? 52 : 26} weeks ({visitsCount} visits), starting on the date you pick. Term total ${money(totalWithTax)} with tax.</p>
