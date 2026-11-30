@@ -461,6 +461,35 @@
   // a custom quote instead. Up to and including it is priced as usual.
   const COMMERCIAL_SPECIAL_PRICING_SQFT = 5000;
   function commercialNeedsSpecialPricing(sqft) { return Number(sqft) > COMMERCIAL_SPECIAL_PRICING_SQFT; }
+  // STARTING RATES for those sites (custom quotes). Essential tier, per sq ft
+  // per visit, by business type and visits per week: weekly or less, 2-3 a
+  // week, 4+ a week. Over 10,000 sq ft, weekly offices and retail step down.
+  // Owner-approved Nov 30 2026 for quotes and the website. Sources read Nov
+  // 2026: ISSA, Jobber, HomeGuide, Thumbtack Pensacola; the cost floor is about
+  // $0.050-0.070 a sq ft, so the 4+ a week rates go no lower.
+  const COMMERCIAL_LARGE_SITE_TYPES = ["Standard office", "Retail / high traffic", "Medical", "Restaurant"];
+  const COMMERCIAL_LARGE_SITE_RATES = {
+    "Standard office":       { weekly: 0.12, twoToThree: 0.08, fourPlus: 0.06,  weeklyOver10k: 0.11 },
+    "Retail / high traffic": { weekly: 0.13, twoToThree: 0.09, fourPlus: 0.07,  weeklyOver10k: 0.12 },
+    "Medical":               { weekly: 0.17, twoToThree: 0.11, fourPlus: 0.08 },
+    "Restaurant":            { weekly: 0.18, twoToThree: 0.12, fourPlus: 0.085 },
+  };
+  function commercialLargeSiteRate(type, sqft, visitsPerWeek) {
+    const r = COMMERCIAL_LARGE_SITE_RATES[type] || COMMERCIAL_LARGE_SITE_RATES["Standard office"];
+    const v = Number(visitsPerWeek) >= 1 ? Number(visitsPerWeek) : 1;
+    if (v >= 4) return r.fourPlus;
+    if (v >= 2) return r.twoToThree;
+    return (Number(sqft) > 10000 && r.weeklyOver10k) ? r.weeklyOver10k : r.weekly;
+  }
+  // A starting price, not a quote: sq ft x rate x tier, then the monthly
+  // figure on the 52-week basis (visits a week x 52 / 12).
+  function commercialLargeSiteStart({ type, sqft, visitsPerWeek, tier }) {
+    const s = Number(sqft) || 0;
+    const v = Number(visitsPerWeek) >= 1 ? Number(visitsPerWeek) : 1;
+    const rate = commercialLargeSiteRate(type, s, v) * (TIER_MULTIPLIER[tier] || 1);
+    const perVisit = Math.max(s * rate, COST_MODEL.commercialMinimumVisit);
+    return { rate, perVisit, monthly: perVisit * v * 52 / 12 };
+  }
   const COMMERCIAL_FIRST_MONTH_PCT = 0.10;
 
   function commercialFirstMonthVisits(booking, months, visitsPerWeek) {
@@ -663,7 +692,7 @@
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
     COMMERCIAL_RATE_PER_SQFT, commercialRateBand, COMMERCIAL_INTRO, commercialIntroActive,
     COMMERCIAL_FIRST_MONTH_PCT, commercialFirstMonth, commercialFirstMonthVisits,
-    COMMERCIAL_SPECIAL_PRICING_SQFT, commercialNeedsSpecialPricing,
+    COMMERCIAL_SPECIAL_PRICING_SQFT, commercialNeedsSpecialPricing, COMMERCIAL_LARGE_SITE_TYPES, COMMERCIAL_LARGE_SITE_RATES, commercialLargeSiteRate, commercialLargeSiteStart,
     COMMERCIAL_ADDONS, COMMERCIAL_INCLUDED, commercialAddonsFor, commercialAddonUnitPrice,
     COMMERCIAL_VALID_MONTHS, TERM_WEEKS, WEEKS_PER_MONTH, billedVisitsPerCycle, scheduledVisits, billedVisitsForBooking,
   };

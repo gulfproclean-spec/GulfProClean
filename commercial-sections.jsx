@@ -53,6 +53,53 @@ function introIsOn() {
 // The published commercial rate card: per-visit rates per sq ft by how often
 // we clean, for the Essential tier at a standard office. Read straight from
 // pricing-model.js. The intro offer is 10% off the first month, not a lower rate.
+// Starting rates for sites over 5,000 sq ft. They get a custom quote; these
+// show where that quote starts.
+function LargeSiteRates({ navy }) {
+  if (!window.GPC_PRICING || !GPC_PRICING.COMMERCIAL_LARGE_SITE_RATES) return null;
+  const P = GPC_PRICING;
+  const fmt = (n) => "$" + n.toFixed(3).replace(/0$/, "");
+  const th = { textAlign: "left", fontSize: 13, color: "#7a746a", fontWeight: 500, padding: "0 16px 10px 0", borderBottom: `2px solid ${navy}` };
+  const td = { fontSize: 14, color: navy, padding: "10px 16px 10px 0", borderBottom: "1px solid #e3ded2" };
+  const label = { "Standard office": "Office", "Retail / high traffic": "Retail", "Medical": "Medical office", "Restaurant": "Restaurant" };
+  return (
+    <div id="large-sites" style={{ border: "1px solid #e3ded2", borderRadius: 8, background: "#fff", padding: "22px 24px", marginTop: 24 }}>
+      <p style={{ fontSize: 13, fontWeight: 600, color: navy, margin: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>Sites over 5,000 sq ft · starting rates</p>
+      <p style={{ fontSize: 14, color: "#3d4a4d", margin: "8px 0 0", lineHeight: 1.6 }}>Larger sites get a custom quote. These are the starting rates per sq ft, per visit, on the Essential tier. Your final price comes with your quote.</p>
+      <div style={{ overflowX: "auto", marginTop: 14 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 460 }}>
+          <thead>
+            <tr>
+              <th style={th}>Business type</th>
+              <th style={th}>Weekly or less</th>
+              <th style={th}>2–3 visits a week</th>
+              <th style={th}>4+ visits a week</th>
+            </tr>
+          </thead>
+          <tbody>
+            {P.COMMERCIAL_LARGE_SITE_TYPES.map(type => {
+              const r = P.COMMERCIAL_LARGE_SITE_RATES[type];
+              return (
+                <tr key={type}>
+                  <td style={td}>{label[type] || type}</td>
+                  <td style={td}>{fmt(r.weekly)}</td>
+                  <td style={td}>{fmt(r.twoToThree)}</td>
+                  <td style={td}>{fmt(r.fourPlus)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ fontSize: 12.5, color: "#7a746a", margin: "12px 0 0", lineHeight: 1.6 }}>
+        Over 10,000 sq ft, weekly cleaning starts at {fmt(P.COMMERCIAL_LARGE_SITE_RATES["Standard office"].weeklyOver10k)} for offices and {fmt(P.COMMERCIAL_LARGE_SITE_RATES["Retail / high traffic"].weeklyOver10k)} for retail.
+        {" "}Preferred adds {Math.round((P.TIER_MULTIPLIER.Preferred - 1) * 100)}% and Premium {Math.round((P.TIER_MULTIPLIER.Premium - 1) * 100)}%.
+        {" "}<a href="/contact.html" style={{ color: "#8a6221", fontWeight: 600 }}>Request a custom quote</a>
+      </p>
+    </div>
+  );
+}
+
 function RateCard({ navy, gold }) {
   if (!window.GPC_PRICING) return null;
   const P = GPC_PRICING;
@@ -120,6 +167,7 @@ function ServiceTiers({ navy, gold }) {
       <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Each tier includes everything in the tier before it, then adds more. Here is what you get and what each step up adds.</p>
       <PricingRanges navy={navy} gold={gold} side="commercial" />
       <RateCard navy={navy} gold={gold} />
+      <LargeSiteRates navy={navy} />
       <p style={{ fontSize: 13, color: "#7a746a", margin: "-4px 0 0" }}>Ranges span a small office up to a large facility — recurring plans discount further off these numbers. <a href="commercial-quote.html" style={{ color: "#8a6221" }}>Get your exact price</a> in under a minute — no account needed.</p>
       <TierBuildUp navy={navy} gold={gold} groups={groups} />
       <p style={{ fontSize: 15, fontWeight: 600, color: navy, margin: "40px 0 0" }}>Compare all three at a glance</p>
@@ -671,7 +719,19 @@ function Calculator({ navy, gold, pricing, preset }) {
             {specialPricing ? (
               <div style={{ marginTop: 14 }}>
                 <p style={{ fontSize: 17, fontWeight: 600, color: "#fff", margin: "0 0 8px" }}>Special pricing for sites over 5,000 sq ft</p>
-                <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "rgba(255,255,255,0.85)", margin: "0 0 14px" }}>Larger facilities get a custom quote built around your site, schedule and scope. Send us your details and our team will get back to you with your price.</p>
+                {(() => {
+                  const vpw = booking === "One-time" ? 1 : (parseInt(frequency, 10) || 1);
+                  const st = GPC_PRICING.commercialLargeSiteStart({ type: propertyType, sqft: sqftNum, visitsPerWeek: vpw, tier: tier || "Essential" });
+                  const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+                  return (
+                    <p style={{ fontSize: 15, lineHeight: 1.6, color: "#fff", margin: "0 0 10px" }}>
+                      Starting at about <strong>{money(st.perVisit)} a visit</strong>
+                      {booking !== "One-time" && vpw > 0 ? <> (about {money(st.monthly)} a month)</> : null}
+                      <span style={{ display: "block", fontSize: 13, color: "rgba(255,255,255,0.7)" }}>{(propertyType || "Standard office")}, {tier || "Essential"}, {vpw} visit{vpw === 1 ? "" : "s"} a week, at ${st.rate.toFixed(3).replace(/0$/, "")} a sq ft.</span>
+                    </p>
+                  );
+                })()}
+                <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "rgba(255,255,255,0.85)", margin: "0 0 14px" }}>Larger facilities get a custom quote built around your site, schedule and scope. Your final price comes with your quote. Send us your details and our team will get back to you.</p>
                 <a href="/contact.html" style={{ display: "inline-block", background: "#b68235", color: "#fff", padding: "12px 20px", borderRadius: 6, fontWeight: 600, textDecoration: "none" }}>Request a custom quote</a>
               </div>
             ) : !hasAllInputs ? (
