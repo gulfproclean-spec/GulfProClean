@@ -18,3 +18,5 @@
   X-Robots-Tag: noindex, nofollow
 /api/*
   X-Robots-Tag: noindex, nofollow
+/quote-helper*
+  X-Robots-Tag: noindex, nofollow

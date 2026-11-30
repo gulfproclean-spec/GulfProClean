@@ -233,15 +233,7 @@
     </div>
     <div class="page-block" id="large-site-quote">
       <h2>Custom quote helper: sites over 5,000 sq ft</h2>
-      <p style="font-size:13px;color:#7a746a;margin-top:-8px">Starting price for a custom quote, from the same rates the website shows (pricing-model.js, COMMERCIAL_LARGE_SITE_RATES). Monthly uses 52 weeks. Adjust for the site's real scope before you send a quote.</p>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
-        <label style="font-size:13px">Sq ft<br><input id="lsq-sqft" type="number" min="5001" step="100" value="6000" style="width:110px"></label>
-        <label style="font-size:13px">Business type<br><select id="lsq-type"></select></label>
-        <label style="font-size:13px">Visits a week<br><input id="lsq-visits" type="number" min="1" max="7" value="1" style="width:70px"></label>
-        <label style="font-size:13px">Tier<br><select id="lsq-tier"><option>Essential</option><option>Preferred</option><option>Premium</option></select></label>
-      </div>
-      <p id="lsq-result" style="font-size:15px;margin-top:14px"></p>
-      <table id="lsq-table" style="border-collapse:collapse;font-size:13px;margin-top:6px"></table>
+      <p style="font-size:13px;color:#7a746a;margin-top:-8px">The helper has its own page now, so it opens without the admin token: <a href="/quote-helper.html" target="_blank" rel="noopener">open the quote helper</a>.</p>
     </div>
     <div class="page-block">
       <h2>Business hours</h2>
@@ -478,35 +470,6 @@ document.querySelectorAll('button[data-page]').forEach(btn => {
     }
   });
 });
-</script>
-<script src="pricing-model.js"></script>
-<script>
-(function () {
-  var P = window.GPC_PRICING;
-  var el = function (id) { return document.getElementById(id); };
-  if (!P || !P.commercialLargeSiteStart || !el('lsq-type')) return;
-  var money = function (n) { return '$' + Math.round(n).toLocaleString('en-US'); };
-  var rate = function (n) { return '$' + n.toFixed(3).replace(/0$/, ''); };
-  P.COMMERCIAL_LARGE_SITE_TYPES.forEach(function (t) {
-    var o = document.createElement('option'); o.textContent = t; el('lsq-type').appendChild(o);
-  });
-  var rows = '<tr><th style="text-align:left;padding:4px 12px 4px 0">Type (Essential)</th><th style="padding:4px 12px">Weekly</th><th style="padding:4px 12px">2-3 a week</th><th style="padding:4px 12px">4+ a week</th><th style="padding:4px 12px">Weekly over 10,000</th></tr>';
-  P.COMMERCIAL_LARGE_SITE_TYPES.forEach(function (t) {
-    var r = P.COMMERCIAL_LARGE_SITE_RATES[t];
-    rows += '<tr><td style="padding:4px 12px 4px 0">' + t + '</td><td style="padding:4px 12px">' + rate(r.weekly) + '</td><td style="padding:4px 12px">' + rate(r.twoToThree) +
-      '</td><td style="padding:4px 12px">' + rate(r.fourPlus) + '</td><td style="padding:4px 12px">' + (r.weeklyOver10k ? rate(r.weeklyOver10k) : rate(r.weekly)) + '</td></tr>';
-  });
-  el('lsq-table').innerHTML = rows;
-  function update() {
-    var sqft = Number(el('lsq-sqft').value) || 0;
-    var v = Math.max(1, Number(el('lsq-visits').value) || 1);
-    var st = P.commercialLargeSiteStart({ type: el('lsq-type').value, sqft: sqft, visitsPerWeek: v, tier: el('lsq-tier').value });
-    el('lsq-result').textContent = (sqft <= P.COMMERCIAL_SPECIAL_PRICING_SQFT ? 'Up to 5,000 sq ft is priced by the website calculator. ' : '') +
-      'Starting at ' + money(st.perVisit) + ' a visit (' + rate(st.rate) + ' a sq ft), about ' + money(st.monthly) + ' a month before plan discounts.';
-  }
-  ['lsq-sqft', 'lsq-type', 'lsq-visits', 'lsq-tier'].forEach(function (id) { el(id).addEventListener('input', update); el(id).addEventListener('change', update); });
-  update();
-})();
 </script>
 <script src="careers-data.js"></script>
 <script src="admin-hiring.js"></script>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Custom quote helper | Gulf ProClean</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@300;400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: 'Libre Franklin', system-ui, sans-serif; background: #f5f2ec; color: #153238; }
+  a { color: #8a6221; text-decoration: none; font-weight: 600; }
+  header { padding: 16px clamp(20px,5vw,56px); border-bottom: 1px solid #d8d3c8; }
+  .brand { font-weight: 800; font-size: 21px; color: #153238; }
+  .brand span { color: #b68235; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px clamp(16px,5vw,56px) 72px; }
+  h1 { font-weight: 300; font-size: clamp(28px,4vw,38px); margin: 0 0 8px; }
+  p { font-size: 15px; line-height: 1.6; color: #4a4740; }
+  .card { background: #fff; border: 1px solid #e3ded2; border-radius: 8px; padding: 20px 22px; margin-top: 20px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+  label { font-size: 13px; color: #7a746a; display: block; }
+  input, select { width: 100%; margin-top: 4px; padding: 10px; font: inherit; font-size: 15px; color: #153238; border: 1px solid #d8d3c8; border-radius: 4px; background: #fff; }
+  .result { font-size: 22px; font-weight: 600; margin: 18px 0 4px; }
+  .sub { font-size: 14px; color: #4a4740; margin: 0; }
+  .note { font-size: 13px; color: #8a6221; margin: 8px 0 0; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 520px; font-size: 14px; }
+  th { text-align: left; font-weight: 500; color: #7a746a; padding: 0 12px 8px 0; border-bottom: 2px solid #153238; }
+  td { padding: 8px 12px 8px 0; border-bottom: 1px solid #e3ded2; }
+</style>
+</head>
+<body>
+  <header><a class="brand" href="/">Gulf<span>ProClean</span></a></header>
+  <main>
+    <h1>Custom quote helper</h1>
+    <p>Starting price for a site over 5,000 sq ft, from the same rates the commercial tiers page shows. Monthly uses 52 weeks and is before plan discounts. Adjust for the site's real scope before you send a quote.</p>
+
+    <div class="card">
+      <div class="fields">
+        <label>Square feet<input id="lsq-sqft" type="number" min="1" step="100" value="6000" inputmode="numeric"></label>
+        <label>Business type<select id="lsq-type"></select></label>
+        <label>Visits a week<input id="lsq-visits" type="number" min="1" max="7" value="1" inputmode="numeric"></label>
+        <label>Tier<select id="lsq-tier"><option>Essential</option><option>Preferred</option><option>Premium</option></select></label>
+      </div>
+      <p class="result" id="lsq-result" aria-live="polite"></p>
+      <p class="sub" id="lsq-detail"></p>
+      <p class="note" id="lsq-note"></p>
+    </div>
+
+    <div class="card">
+      <p style="margin:0 0 10px;font-weight:600;color:#153238">Starting rates, Essential tier, per sq ft per visit</p>
+      <div class="table-wrap"><table id="lsq-table"></table></div>
+      <p class="sub" style="margin-top:10px" id="lsq-tiers"></p>
+    </div>
+  </main>
+<script src="pricing-model.js"></script>
+<script>
+(function () {
+  var P = window.GPC_PRICING;
+  var el = function (id) { return document.getElementById(id); };
+  if (!P || !P.commercialLargeSiteStart) { el('lsq-result').textContent = 'The pricing engine did not load. Refresh the page.'; return; }
+  var money = function (n) { return '$' + Math.round(n).toLocaleString('en-US'); };
+  var rate = function (n) { return '$' + n.toFixed(3).replace(/0$/, ''); };
+  var cell = function (tag, text) { var c = document.createElement(tag); c.textContent = text; return c; };
+
+  P.COMMERCIAL_LARGE_SITE_TYPES.forEach(function (t) { el('lsq-type').appendChild(cell('option', t)); });
+
+  var table = el('lsq-table');
+  var head = document.createElement('tr');
+  ['Business type', 'Weekly or less', '2-3 a week', '4+ a week', 'Weekly over 10,000 sq ft'].forEach(function (h) { head.appendChild(cell('th', h)); });
+  table.appendChild(head);
+  P.COMMERCIAL_LARGE_SITE_TYPES.forEach(function (t) {
+    var r = P.COMMERCIAL_LARGE_SITE_RATES[t], row = document.createElement('tr');
+    [t, rate(r.weekly), rate(r.twoToThree), rate(r.fourPlus), rate(r.weeklyOver10k || r.weekly)].forEach(function (v) { row.appendChild(cell('td', v)); });
+    table.appendChild(row);
+  });
+  el('lsq-tiers').textContent = 'Preferred adds ' + Math.round((P.TIER_MULTIPLIER.Preferred - 1) * 100) + '% and Premium ' +
+    Math.round((P.TIER_MULTIPLIER.Premium - 1) * 100) + '%. No visit is under $' + P.COST_MODEL.commercialMinimumVisit + '.';
+
+  function update() {
+    var sqft = Math.max(0, Number(el('lsq-sqft').value) || 0);
+    var v = Math.min(7, Math.max(1, Math.round(Number(el('lsq-visits').value) || 1)));
+    var st = P.commercialLargeSiteStart({ type: el('lsq-type').value, sqft: sqft, visitsPerWeek: v, tier: el('lsq-tier').value });
+    el('lsq-result').textContent = 'Starting at ' + money(st.perVisit) + ' a visit';
+    el('lsq-detail').textContent = rate(st.rate) + ' a sq ft x ' + sqft.toLocaleString('en-US') + ' sq ft. About ' + money(st.monthly) +
+      ' a month at ' + v + ' visit' + (v === 1 ? '' : 's') + ' a week, before plan discounts.';
+    el('lsq-note').textContent = sqft <= P.COMMERCIAL_SPECIAL_PRICING_SQFT ? 'Sites up to 5,000 sq ft are priced by the website calculator instead.' : '';
+  }
+  ['lsq-sqft', 'lsq-type', 'lsq-visits', 'lsq-tier'].forEach(function (id) {
+    el(id).addEventListener('input', update); el(id).addEventListener('change', update);
+  });
+  update();
+})();
+</script>
+</body>
+</html>
