@@ -525,7 +525,7 @@ function useLegacyAnchorRedirect(side) {
 
 function PromoBanner({ navy = NAVY, gold = GOLD }) {
   return (
-    <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, textAlign: "center", padding: "13px 20px", fontWeight: 700, fontSize: 14.5, letterSpacing: "0.02em" }}>✦ No-contract monthly plans. Cancel anytime. ✦ <a href="tel:+18506775077" style={{ color: navy, textDecoration: "underline", whiteSpace: "nowrap" }}>Call 850-677-5077</a></div>
+    <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, textAlign: "center", padding: "13px 20px", fontWeight: 700, fontSize: 14.5, letterSpacing: "0.02em" }}>✦ No-contract monthly plans. Cancel anytime. ✦</div>
   );
 }
 
