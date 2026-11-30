@@ -525,9 +525,30 @@ function Calculator({ navy, gold, pricing, preset }) {
     : recurringWithTax + (oneTimeAddons - firstMonthDiscount) * (1 + FL_TAX_RATE);
 
   const missingRequired = !firstName.trim() || !lastName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim() || !zip.trim();
+  // Sites over 5,000 sq ft: carry what they entered into the contact form
+  // (custom-quote.js reads it back there), so the request arrives filled in.
+  // sessionStorage keeps their name and phone out of the address bar.
+  const goCustomQuote = (e) => {
+    if (e) e.preventDefault();
+    const vpw = booking === "One-time" ? 1 : (parseInt(frequency, 10) || 1);
+    const st = GPC_PRICING.commercialLargeSiteStart({ type: propertyType, sqft: sqftNum, visitsPerWeek: vpw, tier: tier || "Essential" });
+    const address = [addressLine1.trim(), unit.trim(), [city.trim(), zip.trim() ? `${stateVal} ${zip.trim()}` : ""].filter(Boolean).join(", ")].filter(Boolean).join(", ");
+    try {
+      sessionStorage.setItem("gpc_custom_quote", JSON.stringify({
+        savedAt: Date.now(), sqft: sqftNum, propertyType: propertyType || "Standard office", visitsPerWeek: vpw,
+        tier: tier || "Essential", plan: bookingLabel,
+        restrooms: restrooms === "" ? null : restroomsNum, breakRooms: breakRooms === "" ? null : Number(breakRooms),
+        offices: offices === "" ? null : Number(offices), entrances: entrances === "" ? null : Number(entrances),
+        areas: areas === "" ? null : Number(areas), occupancy, hardFloorPct, afterHours,
+        firstName: firstName.trim(), lastName: lastName.trim(), phone: phone.trim(), address, notes: notes.trim(),
+        startPerVisit: st.perVisit, startMonthly: booking === "One-time" ? null : st.monthly,
+      }));
+    } catch (err) { /* storage off: the form opens empty */ }
+    window.location.href = "/contact.html?quote=custom";
+  };
   const handleBookIt = () => {
+    if (specialPricing) { goCustomQuote(); return; }
     if (missingRequired) { alert("Please fill in all required fields (name, phone, and full address) to book."); return; }
-    if (specialPricing) { window.location.href = "/contact.html"; return; }
     if (!hasAllInputs) { alert("Please fill in the facility scope, service tier, frequency, and billing plan to see your price before booking."); return; }
     const fullAddress = [addressLine1.trim(), unit.trim(), `${city.trim()}, ${stateVal} ${zip.trim()}`].filter(Boolean).join(", ");
     sessionStorage.setItem("gpc_booking_draft", JSON.stringify({
@@ -732,7 +753,7 @@ function Calculator({ navy, gold, pricing, preset }) {
                   );
                 })()}
                 <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "rgba(255,255,255,0.85)", margin: "0 0 14px" }}>Larger facilities get a custom quote built around your site, schedule and scope. Your final price comes with your quote. Send us your details and our team will get back to you.</p>
-                <a href="/contact.html" style={{ display: "inline-block", background: "#b68235", color: "#fff", padding: "12px 20px", borderRadius: 6, fontWeight: 600, textDecoration: "none" }}>Request a custom quote</a>
+                <a href="/contact.html?quote=custom" onClick={goCustomQuote} style={{ display: "inline-block", background: "#b68235", color: "#fff", padding: "12px 20px", borderRadius: 6, fontWeight: 600, textDecoration: "none" }}>Request a custom quote</a>
               </div>
             ) : !hasAllInputs ? (
               <div style={{ marginTop: 14 }}>

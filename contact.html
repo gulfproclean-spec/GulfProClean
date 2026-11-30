@@ -105,14 +105,15 @@
   <main style="padding:40px clamp(20px,5vw,56px) 80px;max-width:1200px;margin:0 auto;">
     <div style="max-width:640px;margin:0 auto;">
       <span style="display:block;font-size:13px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#8a6221;margin-bottom:14px;">Contact us</span>
-      <h1 style="font-family:inherit;font-weight:300;font-size:clamp(32px,4.5vw,44px);color:#153238;margin:0;">Have a question or a special request?</h1>
-      <p style="font-size:15px;color:#7a746a;margin-top:10px;">Tell us what you need and we'll get back to you.</p>
+      <h1 id="contact-heading" style="font-family:inherit;font-weight:300;font-size:clamp(32px,4.5vw,44px);color:#153238;margin:0;">Have a question or a special request?</h1>
+      <p id="contact-intro" style="font-size:15px;color:#7a746a;margin-top:10px;">Tell us what you need and we'll get back to you.</p>
       <p style="font-size:16px;color:#153238;margin:16px 0 0;">Prefer to talk? Call <a href="tel:+18506775077" style="color:#8a6221;font-weight:600;">850-677-5077</a>. We serve homes and businesses from Pensacola to Panama City Beach.</p>
       <div id="contact-form-wrap" style="margin-top:24px;"></div>
       <div data-gpc-social-mount style="margin-top:36px;"></div>
     </div>
   </main>
 
+  <script src="custom-quote.js"></script>
   <script>
   (function () {
     const wrap = document.getElementById('contact-form-wrap');
@@ -132,6 +133,22 @@
       </form>
     `;
     const form = document.getElementById('contact-form');
+    // A custom quote request from the commercial calculator or the quote
+    // helper (custom-quote.js): fill in what they already entered. Values go
+    // in as plain text (.value / .textContent), never as HTML.
+    const CQ = window.GPC_CUSTOM_QUOTE;
+    const quote = new URLSearchParams(location.search).get('quote') === 'custom' && CQ ? CQ.read() : null;
+    if (quote) {
+      document.getElementById('contact-heading').textContent = 'Request your custom quote';
+      document.getElementById('contact-intro').textContent = "We filled in what you entered. Add your email and anything else about the site, then send it.";
+      const fullName = [quote.firstName, quote.lastName].filter(Boolean).join(' ');
+      if (fullName) document.getElementById('contact-name').value = fullName;
+      if (quote.phone) document.getElementById('contact-phone').value = quote.phone;
+      document.getElementById('contact-message').value = CQ.toMessage(quote);
+      document.getElementById('contact-message').rows = 10;
+      document.getElementById('contact-submit').textContent = 'Send quote request';
+    }
+    const submitLabel = quote ? 'Send quote request' : 'Send message';
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('contact-submit');
@@ -154,7 +171,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            page: 'contact', name, email, message,
+            page: quote ? 'custom-quote' : 'contact', name, email, message,
             phone: document.getElementById('contact-phone').value.trim(),
           }),
         });
@@ -162,12 +179,13 @@
         if (!res.ok) throw new Error(data.error || 'Something went wrong');
         okEl.style.display = 'block';
         form.reset();
+        if (quote) CQ.clear();
       } catch (err) {
         errEl.textContent = err.message;
         errEl.style.display = 'block';
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Send message';
+        btn.textContent = submitLabel;
       }
     });
   })();
