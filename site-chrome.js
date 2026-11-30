@@ -46,8 +46,7 @@
       '<span style="display:block;font-size:9.5px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:' + GOLD_DARK + ';margin-top:2px;">★ Veteran Owned &amp; Family Operated</span>' +
       '</span></a>' + items + '</nav>' +
       '<div style="background:linear-gradient(135deg,' + GOLD + ',#d9a94a);color:' + NAVY +
-      ';text-align:center;padding:13px 20px;font-weight:700;font-size:14.5px;letter-spacing:0.02em;">✦ No-contract monthly plans. Cancel anytime. ✦ ' +
-      '<a href="tel:+18506775077" style="color:' + NAVY + ';text-decoration:underline;white-space:nowrap;">Call 850-677-5077</a></div>';
+      ';text-align:center;padding:13px 20px;font-weight:700;font-size:14.5px;letter-spacing:0.02em;">✦ No-contract monthly plans. Cancel anytime. ✦</div>';
   }
 
   function footerHtml() {
