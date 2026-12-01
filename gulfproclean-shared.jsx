@@ -557,13 +557,14 @@ function SiteFooter({ side = "residential" }) {
         <a href="commercial.html" style={{ color: GOLD_DARK }}>Commercial</a>
         <a href="careers.html" style={{ color: GOLD_DARK }}>Careers</a>
         <a href="vendors.html" style={{ color: GOLD_DARK }}>Vendors &amp; Subcontractors</a>
+        <a href="service-areas.html" style={{ color: GOLD_DARK }}>Service Areas</a>
         <a href="contact.html" style={{ color: GOLD_DARK }}>Contact</a>
         <a href="account.html" style={{ color: GOLD_DARK }}>My Account</a>
       </div>
       {/* Social and review profiles: one list, kept in social-links.js. The HTML is
           built from constants there and every value is escaped. */}
       {window.GPC_SOCIAL && <div dangerouslySetInnerHTML={{ __html: window.GPC_SOCIAL.sectionHtml() }} />}
-      Gulf ProClean — a veteran-owned, family-operated business serving {who} from Pensacola to Panama City Beach.
+      Gulf ProClean — a veteran-owned, family-operated business serving {who} from Pensacola to Panama City Beach, including 30A.
       <div style={{ marginTop: 10 }}>Gulf ProClean is an equal opportunity employer. <a href="careers-process.html" style={{ color: GOLD_DARK }}>Hiring process &amp; applicant notices →</a></div>
     </footer>
   );
