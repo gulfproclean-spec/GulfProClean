@@ -25,7 +25,7 @@ export const PROPERTY_TYPES = ['home', 'business', 'vacation_rental', 'other'];
 export const FREQUENCIES = ['one_time', 'weekly', 'biweekly', 'monthly', 'not_sure'];
 
 // Where a lead summary goes. Every summary is saved in Neon (phone_leads,
-// migrations/040_phone_leads.sql). Setting VOICE_LEAD_DESTINATIONS to
+// migrations/041_phone_leads.sql). Setting VOICE_LEAD_DESTINATIONS to
 // "neon,email" in Cloudflare also emails each one to the business inbox.
 // Unknown names are ignored, and Neon is always kept.
 export const DESTINATIONS = ['neon', 'email'];

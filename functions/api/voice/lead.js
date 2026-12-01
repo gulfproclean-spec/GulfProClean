@@ -95,7 +95,7 @@ export async function onRequestPost({ env, request }) {
     // A repeated save for the same call updates the row but doesn't email twice.
     if (saved && !rows[0].inserted) sendEmail = false;
   } catch {
-    // phone_leads missing (migration 040 not run yet) or a database hiccup:
+    // phone_leads missing (migration 041 not run yet) or a database hiccup:
     // keep the lead where website messages already go, so it isn't lost.
     try {
       await sql`

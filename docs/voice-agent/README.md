@@ -16,7 +16,7 @@ forwarding the business line, and merging this code.
 | `docs/voice-agent/save-lead-tool.json` | The one tool the assistant calls, `save_lead`, as a JSON schema. |
 | `functions/api/voice/lead.js` | The endpoint `save_lead` posts to: `https://gulfproclean.com/api/voice/lead`. |
 | `functions/_lib/voice-lead.js` | Reads Vapi, Retell and ElevenLabs tool calls, cleans the fields, builds the summary. |
-| `migrations/040_phone_leads.sql` | The `phone_leads` table. |
+| `migrations/041_phone_leads.sql` | The `phone_leads` table. |
 | `test-voice-lead.mjs` | `node test-voice-lead.mjs`. |
 
 ## How a call goes
@@ -64,7 +64,7 @@ If `phone_leads` doesn't exist yet, the lead goes into `contact_messages`
 
 ## Going live (each step needs the owner's OK)
 
-1. Run `migrations/040_phone_leads.sql` on the Neon production branch.
+1. Run `migrations/041_phone_leads.sql` on the Neon production branch.
 2. Set `VOICE_AGENT_SECRET` in Cloudflare Pages, then merge this branch.
 3. Create the assistant on the chosen platform (below), paste in the prompt
    and greeting, and add the `save_lead` tool pointing at
