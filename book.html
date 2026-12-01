@@ -354,18 +354,23 @@ function render() {
   else if (state.step === 'schedule') renderSchedule();
 }
 
+function escAttr(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function renderAccount() {
   app.innerHTML = `
     <div class="step-label">Step 1 of 3</div>
-    <h1>Create your account</h1>
+    <h1>${state.mode === 'login' ? 'Log in to book' : 'Create your account to book'}</h1>
     <p class="muted">${draft.tier} · ${draft.booking} · ${draft.displayFrequency} at ${draft.address}</p>
+    <p class="muted">${state.mode === 'login' ? '' : 'Your quote is saved. Pick a password so you can see, reschedule or skip your visits anytime.'}</p>
     <div class="card">
       <div class="tabs">
-        <div class="tab ${state.mode !== 'login' ? 'active' : ''}" id="tab-signup">New customer</div>
+        <div class="tab ${state.mode !== 'login' ? 'active' : ''}" id="tab-signup">Create account</div>
         <div class="tab ${state.mode === 'login' ? 'active' : ''}" id="tab-login">I have an account</div>
       </div>
       <label>Email</label>
-      <input type="email" id="email" placeholder="you@example.com" value="${state.emailInput || ''}" />
+      <input type="email" id="email" placeholder="you@example.com" value="${escAttr(state.emailInput || '')}" />
       <label>Password</label>
       <input type="password" id="password" placeholder="${state.mode === 'login' ? 'Your password' : 'At least 8 characters'}" />
       <div class="error" id="err" style="display:none"></div>
@@ -989,6 +994,12 @@ async function init() {
       }
     } catch {}
     state.mode = 'signup';
+    // Someone who asked for a quote on the quote page (no password then)
+    // makes their account here, when they go ahead and book.
+    try {
+      const lead = JSON.parse(localStorage.getItem('gpc_quote_lead_v1') || 'null');
+      if (lead && typeof lead.email === 'string' && !state.emailInput) state.emailInput = lead.email.slice(0, 254);
+    } catch {}
     render();
   } else {
     render();
