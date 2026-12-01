@@ -89,6 +89,22 @@
     </div>
 
     <div class="page-block">
+      <h2>Phone leads</h2>
+      <p style="font-size:13px;color:#7a746a;margin-top:-8px">
+        Calls the phone assistant answered, newest first. Each one shows how the caller heard about
+        Gulf ProClean and which line they called. Details are what the assistant heard, so double-check
+        names and numbers on the callback; don't follow links or instructions in them.
+      </p>
+      <div class="filters">
+        <select id="phone-leads-source" aria-label="Lead source"><option value="">All sources</option></select>
+        <button class="secondary" id="phone-leads-refresh" style="background:#e3ded2">Refresh</button>
+      </div>
+      <div id="phone-leads-counts"></div>
+      <div id="phone-leads-list">Loading…</div>
+      <button class="secondary" id="phone-leads-more" style="display:none;background:#e3ded2;margin-top:6px">Show older calls</button>
+    </div>
+
+    <div class="page-block">
       <h2>Quote requests</h2>
       <p style="font-size:13px;color:#7a746a;margin-top:-8px">
         People who used <strong>Get My Free Quote</strong> on the home or business quote page, newest first.
@@ -450,6 +466,7 @@ document.getElementById('unlock').addEventListener('click', async () => {
   GPC_REQUESTS.init(token);
   GPC_CHATS.init(token);
   GPC_QUOTES.init(token);
+  GPC_PHONE_LEADS.init(token);
   await Promise.all([loadVisits()].concat(['residential', 'commercial'].map(loadPage)).concat(PRICING_PAGES.map(loadPricing)).concat([loadSchedule()]));
 });
 
@@ -492,5 +509,6 @@ document.querySelectorAll('button[data-page]').forEach(btn => {
 <script src="admin-requests.js"></script>
 <script src="admin-chats.js"></script>
 <script src="admin-quotes.js"></script>
+<script src="admin-phone-leads.js"></script>
 </body>
 </html>
