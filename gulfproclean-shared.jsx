@@ -171,7 +171,16 @@ function AuthGate({ side, children }) {
   const [status, setStatus] = React.useState("checking"); // checking | gated | authed
   const [mode, setMode] = React.useState("quote"); // quote | login
   const [booking, setBooking] = React.useState("Subscription");
-  const [form, setForm] = React.useState({ name: "", phone: "", email: "", address: "", service: "" });
+  // A quote for a home doesn't open the business calculator (or the other
+  // way round), so each side's request reaches the admin. The form is
+  // filled from the earlier one, so it's one tap.
+  const leadForSide = () => { const l = readQuoteLead(); return l && l.side === quoteSide ? l : null; };
+  const [form, setForm] = React.useState(() => {
+    const l = readQuoteLead();
+    const str = (v) => (typeof v === "string" ? v : "");
+    return l ? { name: str(l.firstName) + (str(l.lastName) ? " " + str(l.lastName) : ""), phone: str(l.phone), email: str(l.email), address: str(l.address), service: "" }
+      : { name: "", phone: "", email: "", address: "", service: "" };
+  });
   const [password, setPassword] = React.useState("");
   const [err, setErr] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -179,8 +188,8 @@ function AuthGate({ side, children }) {
   React.useEffect(() => {
     fetch('/api/auth/me')
       .then(r => r.json())
-      .then(data => setStatus((data && data.loggedIn) || readQuoteLead() ? "authed" : "gated"))
-      .catch(() => setStatus(readQuoteLead() ? "authed" : "gated"));
+      .then(data => setStatus((data && data.loggedIn) || leadForSide() ? "authed" : "gated"))
+      .catch(() => setStatus(leadForSide() ? "authed" : "gated"));
   }, []);
 
   if (status === "checking") {
