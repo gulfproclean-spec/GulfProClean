@@ -156,7 +156,11 @@ for (const q of ['any discounts?', 'how much do you charge?', 'monthly vs one-ti
 }
 for (const side of ['commercial', 'residential', null]) {
   const t = flat(C.reply('any discounts?', { side, misses: 0 }).bubbles);
-  if (!/50% off their first visit/.test(t) || !/biweekly or monthly plan/.test(t) || !/one-time cleans/.test(t)) { fail++; console.log(`FAIL ${side} discount answer`, t); }
+  // The offer runs through Dec 7 2026 (11:59 PM Central); after that the
+  // assistant says it ended and no longer quotes 50%.
+  if (Date.now() < Date.parse('2026-12-08T06:00:00Z')) {
+    if (!/50% off their first visit/.test(t) || !/biweekly or monthly plan by December 7/.test(t) || !/one-time cleans/.test(t)) { fail++; console.log(`FAIL ${side} discount answer`, t); }
+  } else if (/50%/.test(t) || !/ended December 7/.test(t)) { fail++; console.log(`FAIL ${side} discount answer after the offer ended`, t); }
 }
 
 // Over 5,000 sq ft gets special pricing, and the chat says so to businesses.

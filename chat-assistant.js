@@ -32,7 +32,11 @@
   // new customers, homes and businesses, get 50% off the first visit on a
   // no-contract Biweekly or Monthly plan. Not on one-time cleans or 6- and
   // 12-month plans. After the first visit, the plan price.
-  var NEW_CUSTOMER_OFFER = 'new customers get 50% off their first visit when they sign up for a biweekly or monthly plan. It isn\u2019t available on one-time cleans or 6- and 12-month plans.';
+  // Limited time: bookings made through Dec 7 2026, 11:59 PM Central
+  // (pricing-model.js NEW_CUSTOMER_OFFER.endsAt). After that the assistant
+  // stops mentioning it.
+  var OFFER_RUNNING = Date.now() < Date.parse('2026-12-08T06:00:00Z');
+  var NEW_CUSTOMER_OFFER = 'new customers get 50% off their first visit when they sign up for a biweekly or monthly plan by December 7. It isn\u2019t available on one-time cleans or 6- and 12-month plans.';
   var COMMERCIAL_FIRST_MONTH = NEW_CUSTOMER_OFFER;
   var HOME_FIRST_TIME = NEW_CUSTOMER_OFFER;
 
@@ -254,13 +258,13 @@
         if (side === 'residential') {
           return [
             ['There\u2019s no one-size price. It\u2019s based on your rooms and home size. Our estimator shows your exact price in under a minute, no account needed: ', L('resQuote'), '.'],
-            ['Recurring plans cost less per visit, and ' + HOME_FIRST_TIME]
+            [OFFER_RUNNING ? 'Recurring plans cost less per visit, and ' + HOME_FIRST_TIME : 'Recurring plans cost less per visit.']
           ];
         }
         return [
           ['Prices depend on the property, so our instant estimators give you an exact number in under a minute, no account needed:'],
           [L('resQuote'), '  \u00b7  ', L('comQuote')],
-          ['Recurring plans cost less per visit, and ' + NEW_CUSTOMER_OFFER]
+          [OFFER_RUNNING ? 'Recurring plans cost less per visit, and ' + NEW_CUSTOMER_OFFER : 'Recurring plans cost less per visit.']
         ];
       },
       chips: ['Plans & discounts', 'Book a cleaning']
@@ -272,12 +276,13 @@
       answer: function (ctx) {
         var side = sideOf(ctx);
         return [
-          [side === 'commercial' ? 'Right now ' + COMMERCIAL_FIRST_MONTH
+          [!OFFER_RUNNING ? 'Our new-customer offer ended December 7, but recurring plans still save you money.'
+            : side === 'commercial' ? 'Right now ' + COMMERCIAL_FIRST_MONTH
             : side === 'residential' ? 'Right now ' + HOME_FIRST_TIME
             : 'Right now ' + NEW_CUSTOMER_OFFER],
           ['Recurring plans also save off the one-time price: about 5% biweekly, 7% monthly, 10% on a 6-month plan and 15% on a 12-month plan. You\u2019ll see the exact price before you book.'],
-          side === 'commercial' ? [L('comQuote', 'Get My Free Quote'), ' to see your price with the offer.']
-            : side === 'residential' ? [L('resQuote', 'Get My Free Quote'), ' to see your price with the offer.']
+          side === 'commercial' ? [L('comQuote', 'Get My Free Quote'), OFFER_RUNNING ? ' to see your price with the offer.' : ' to see your price.']
+            : side === 'residential' ? [L('resQuote', 'Get My Free Quote'), OFFER_RUNNING ? ' to see your price with the offer.' : ' to see your price.']
             : ['Get My Free Quote: ', L('resQuote'), '  \u00b7  ', L('comQuote')],
           ['Asking about another kind of discount? ', L('contact', 'Send us a message'), ' and the team will let you know.']
         ];
@@ -803,7 +808,7 @@
     ];
     var f = freqPick(norm);
     bubbles.push([f || 'If you\u2019d want us back more than once, recurring is the better value. Just one visit? Go one-time.']);
-    bubbles.push(['New customers also get 50% off their first visit on a biweekly or monthly plan.']);
+    if (OFFER_RUNNING) bubbles.push(['New customers also get 50% off their first visit on a biweekly or monthly plan by December 7.']);
     bubbles.push(quoteNudge(side || 'residential', false));
     ctx.compare = { side: side || 'residential' };
     return bubbles;

@@ -7,6 +7,7 @@
 //   node test-commercial-pricing.mjs
 import './pricing-model.js';
 const M = globalThis.GPC_PRICING;
+const OFFER_NOW = Date.parse('2026-12-01T18:00:00Z'); // while the new-customer offer runs (it ends Dec 7 2026)
 
 let checks = 0;
 const failures = [];
@@ -52,13 +53,18 @@ for (const propertyType of TYPES) for (const visitsPerWeek of [1, 2, 3, 5, 7]) {
     ok(plan >= during.recurringCostFloor - 0.5 || plan === during.price, `${where} ${booking}/${months}: plan below recurring floor`);
     const w2 = `${where} ${booking}/${months}`;
     const eligible = booking === 'Monthly' && (months === 0.5 || months === 1);
-    const fv = M.newCustomerFirstVisit(during, booking, months, { firstTime: true });
+    const fv = M.newCustomerFirstVisit(during, booking, months, { firstTime: true, now: OFFER_NOW });
     // Exactly half the first visit's plan price, one visit, eligible plans only.
     ok(Math.abs(fv.total - (eligible ? Math.round(plan * 0.5 * 100) / 100 : 0)) < 1e-9, `${w2}: first visit off ${fv.total}`);
     ok(fv.visits === (eligible ? 1 : 0), `${w2}: offer covers ${fv.visits} visits`);
-    ok(M.newCustomerOfferEligible(booking, months) === eligible, `${w2}: eligibility wrong`);
+    ok(M.newCustomerOfferEligible(booking, months, OFFER_NOW) === eligible, `${w2}: eligibility wrong`);
     // Returning customers get nothing.
-    ok(M.newCustomerFirstVisit(during, booking, months, { firstTime: false }).total === 0, `${w2}: returning customer got the offer`);
+    ok(M.newCustomerFirstVisit(during, booking, months, { firstTime: false, now: OFFER_NOW }).total === 0, `${w2}: returning customer got the offer`);
+    // The offer ends Dec 7 2026 at 11:59 PM Central: nothing after that.
+    const ended = Date.parse('2026-12-08T06:00:00Z');
+    ok(M.newCustomerFirstVisit(during, booking, months, { firstTime: true, now: ended }).total === 0, `${w2}: offer applied after it ended`);
+    ok(!M.newCustomerOfferEligible(booking, months, ended), `${w2}: eligible after the offer ended`);
+    ok(M.newCustomerOfferEligible(booking, months, Date.parse('2026-12-08T05:59:59Z')) === eligible, `${w2}: offer ended early`);
   }
 }
 

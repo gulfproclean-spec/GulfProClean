@@ -597,7 +597,15 @@ function useLegacyAnchorRedirect(side) {
 const PROMO_CSS = ".gpc-offer{background:#153238;color:#fff;border-bottom:3px solid #d9a94a;}.gpc-offer-in{max-width:1200px;margin:0 auto;padding:10px clamp(20px,5vw,56px);display:flex;align-items:center;gap:16px;}.gpc-burst{position:relative;flex:none;width:66px;height:66px;transform:rotate(-8deg);filter:drop-shadow(0 3px 6px rgba(0,0,0,0.35));}.gpc-burst-edge,.gpc-burst-core{position:absolute;clip-path:polygon(50.0% 0.0%,57.3% 8.6%,67.1% 3.0%,71.0% 13.6%,82.1% 11.7%,82.2% 23.0%,93.3% 25.0%,89.5% 35.6%,99.2% 41.3%,92.0% 50.0%,99.2% 58.7%,89.5% 64.4%,93.3% 75.0%,82.2% 77.0%,82.1% 88.3%,71.0% 86.4%,67.1% 97.0%,57.3% 91.4%,50.0% 100.0%,42.7% 91.4%,32.9% 97.0%,29.0% 86.4%,17.9% 88.3%,17.8% 77.0%,6.7% 75.0%,10.5% 64.4%,0.8% 58.7%,8.0% 50.0%,0.8% 41.3%,10.5% 35.6%,6.7% 25.0%,17.8% 23.0%,17.9% 11.7%,29.0% 13.6%,32.9% 3.0%,42.7% 8.6%);}.gpc-burst-edge{inset:0;background:#fde047;}.gpc-burst-core{inset:3px;background:#b91c1c;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:0.95;}.gpc-burst-pct{color:#fde047;font-weight:900;font-size:19px;letter-spacing:-0.02em;}.gpc-burst-off{color:#fff;font-weight:900;font-size:11px;letter-spacing:0.08em;}.gpc-offer-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}.gpc-offer-k{font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#e9c46a;}.gpc-offer-main{font-size:16px;font-weight:700;line-height:1.3;}.gpc-offer-sm{font-weight:500;color:rgba(255,255,255,0.78);}.gpc-offer-btn{flex:none;background:#d9a94a;color:#153238;font-weight:800;font-size:14.5px;padding:11px 22px;border-radius:8px;text-decoration:none;white-space:nowrap;transition:background .15s;}.gpc-offer-btn:hover,.gpc-offer-btn:focus-visible{background:#e9c46a;}@media (max-width:720px){.gpc-offer-in{flex-wrap:wrap;gap:8px 12px;padding:10px 16px;}.gpc-burst{width:54px;height:54px;}.gpc-burst-pct{font-size:16px;}.gpc-burst-off{font-size:9.5px;}.gpc-offer-main{font-size:14px;}.gpc-offer-sm{display:block;font-size:12.5px;}.gpc-offer-btn{width:100%;text-align:center;padding:10px 16px;}}";
 // New customer offer: a slim navy bar under the nav with a small 50% OFF seal
 // and a quote button. It sits in the page flow, so it never covers page text.
+// True while the new-customer offer runs (through Dec 7 2026, 11:59 PM
+// Central). pricing-model.js owns the date; the fallback is for a page that
+// doesn't load it.
+function gpcOfferRunning() {
+  const P = typeof window !== "undefined" ? window.GPC_PRICING : null;
+  return P && P.newCustomerOfferActive ? P.newCustomerOfferActive() : Date.now() < Date.parse("2026-12-08T06:00:00Z");
+}
 function PromoBanner({ side }) {
+  if (!gpcOfferRunning()) return null;
   const priceHref = side === "commercial" ? "commercial-quote.html" : side === "residential" ? "residential-quote.html" : "index.html#get-started";
   return (
     <>
@@ -609,7 +617,7 @@ function PromoBanner({ side }) {
             <div className="gpc-burst-core"><span className="gpc-burst-pct">50%</span><span className="gpc-burst-off">OFF</span></div>
           </div>
           <div className="gpc-offer-txt">
-            <span className="gpc-offer-k">New customer offer</span>
+            <span className="gpc-offer-k">New customer offer · Ends Dec 7</span>
             <span className="gpc-offer-main">Your first service on any biweekly or monthly plan. <span className="gpc-offer-sm">No contract, cancel anytime.</span></span>
           </div>
           <a className="gpc-offer-btn" href={priceHref}>Get My Free Quote →</a>

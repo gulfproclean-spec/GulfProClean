@@ -178,7 +178,19 @@
   // one-time cleans and not on 6- or 12-month terms. It replaces the old
   // first-time 10% (homes) and the commercial 10% first month / intro offer.
   // See newCustomerFirstVisit below.
-  const NEW_CUSTOMER_OFFER = { pct: 0.50, months: [0.5, 1] };
+  // Limited time, owner's decision Dec 1 2026: valid for bookings made through
+  // December 7, 2026, end of day Central time (CST is UTC-6), so it stops at
+  // 2026-12-08 06:00 UTC. After that no page shows it and the server stops
+  // applying it. To extend it, move endsAt and endsLabel together.
+  const NEW_CUSTOMER_OFFER = { pct: 0.50, months: [0.5, 1], endsAt: Date.parse("2026-12-08T06:00:00Z"), endsLabel: "Dec 7", endsLong: "December 7" };
+  function offerNow(now) {
+    const t = now instanceof Date ? now.getTime() : Number(now);
+    return Number.isFinite(t) && now != null ? t : Date.now();
+  }
+  // Is the new-customer offer still running? now: Date or ms, for tests.
+  function newCustomerOfferActive(now) {
+    return offerNow(now) < NEW_CUSTOMER_OFFER.endsAt;
+  }
 
   // VACATION RENTAL TURNOVER — what Panama City Beach cleaners charge for a
   // guest turnover (check-out to check-in). Changing dirty linens is a
@@ -470,17 +482,18 @@
   }
   // Is this booking the kind the new-customer offer covers? Whether the
   // customer is new is decided server-side (functions/_lib/first-time.js).
-  function newCustomerOfferEligible(booking, months) {
-    return booking === "Monthly" && NEW_CUSTOMER_OFFER.months.includes(Number(months));
+  // now: Date or ms, for tests; defaults to the current time.
+  function newCustomerOfferEligible(booking, months, now) {
+    return newCustomerOfferActive(now) && booking === "Monthly" && NEW_CUSTOMER_OFFER.months.includes(Number(months));
   }
 
-  // opts: { firstTime }. The dollars off the first visit (pre-tax): half of
+  // opts: { firstTime, now }. The dollars off the first visit (pre-tax): half of
   // that visit's plan price, cleaning only (add-ons are never discounted).
   // Every later visit is the plan price. It is a promotion, so it is a true
   // 50% and is not clamped to the cost floor.
   function newCustomerFirstVisit(est, booking, months, opts) {
     const none = { pct: 0, perVisit: 0, visits: 0, total: 0 };
-    if (!est || !est.price || !(opts && opts.firstTime) || !newCustomerOfferEligible(booking, months)) return none;
+    if (!est || !est.price || !(opts && opts.firstTime) || !newCustomerOfferEligible(booking, months, opts.now)) return none;
     const planPrice = recurringPerVisit(est, booking, months);
     const perVisit = Math.round(planPrice * NEW_CUSTOMER_OFFER.pct * 100) / 100;
     if (perVisit <= 0) return none;
@@ -653,7 +666,7 @@
     TURNOVER_INCLUDED_ADDONS, isTurnover,
     TURNOVER_LINEN_ADDON, TURNOVER_LINEN_PRICE, MAX_LINENS, turnoverLinenUnitPrice,
     COMMERCIAL_RATE_PER_SQFT, commercialRateBand,
-    NEW_CUSTOMER_OFFER, newCustomerOfferEligible, newCustomerFirstVisit,
+    NEW_CUSTOMER_OFFER, newCustomerOfferActive, newCustomerOfferEligible, newCustomerFirstVisit,
     // Retired Nov 30 2026. Kept as harmless no-ops so a page whose older JSX
     // is still in a visitor's cache keeps rendering instead of going blank.
     COMMERCIAL_INTRO: { pct: 0, endsOn: null, label: '' },

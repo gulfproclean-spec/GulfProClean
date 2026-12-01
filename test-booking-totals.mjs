@@ -45,7 +45,7 @@ for (const visits of [1, 2, 4, 8, 24])
 for (const isFirstTime of [true, false])
 for (const addons of [0, 150])
 for (const taxRate of [0, 0.06]) {
-  state = { isFirstTime, extraAddons: [] };
+  state = { isFirstTime, extraAddons: [], now: Date.parse('2026-12-01T18:00:00Z') }; // while the offer runs
   draft = {
     booking: plan.booking, months: plan.months,
     standardPrice: plan.standard, afterBooking: plan.after,
@@ -98,6 +98,15 @@ for (const taxRate of [0, 0.06]) {
 }
 
 console.log(`${checks} checks`);
+// The new-customer offer ends Dec 7 2026, 11:59 PM Central: none after that.
+for (const now of [Date.parse('2026-12-08T06:00:00Z'), Date.parse('2027-01-15T12:00:00Z')]) {
+  state = { isFirstTime: true, extraAddons: [], now };
+  draft = { booking: 'Monthly', months: 1, standardPrice: 200, afterBooking: 186, visitsCount: 4,
+    addonsTotalAmount: 0, allAddonPricing: {}, taxRate: 0.06, bookingLabel: 'Monthly' };
+  const t = computeTotals(state, draft);
+  if (t.firstVisitDiscount !== 0 || t.firstVisitEligible || t.offerOpen) failures.push(`offer still applied at ${new Date(now).toISOString()}`);
+}
+
 if (failures.length) {
   console.error(`\nFAILED (${failures.length}):`);
   failures.slice(0, 20).forEach(f => console.error('  ' + f));
