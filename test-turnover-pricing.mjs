@@ -5,6 +5,7 @@
 //
 //   node test-turnover-pricing.mjs
 import { computeBookingPricing, resolveSingleAddonPrice, PricingError } from './functions/_lib/pricing.js';
+const OFFER_NOW = Date.parse('2026-12-01T18:00:00Z'); // while the new-customer offer runs (it ends Dec 7 2026)
 const MODEL = globalThis.GPC_PRICING;
 
 const sql = async () => [{ max_sqft: 5000, essential: 0, preferred: 0, premium: 0 }];
@@ -64,7 +65,7 @@ for (const [label, [p]] of Object.entries(EXPECT)) for (const tier of TIERS) for
   const input = { page: 'residential', tier, booking: plan.booking, months: plan.months,
     frequency: '1 visit weekly', ...BASE, ...p, propertyUse: TURN,
     condition: '', lastCleaned: '', occupancy: '', addons: [{ name: 'Laundry wash/dry/fold', occurrences: 1 }], extraAddons: [] };
-  const r = await computeBookingPricing(sql, input, first);
+  const r = await computeBookingPricing(sql, input, first, { now: OFFER_NOW });
   const est = MODEL.quote('residential', { ...BASE, ...p, propertyUse: TURN }, tier);
   // Every visit is the plan price; a new customer on a Biweekly or Monthly
   // plan gets half the first visit off as its own amount.

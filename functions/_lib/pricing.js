@@ -270,7 +270,7 @@ export async function computeBookingPricing(sql, input, isFirstTime, opts) {
   // visit is charged the plan price; the first visit's 50% is its own dollar
   // amount, firstVisitDiscount, taken off this booking (the first bill) once.
   // This must match book.html's computeTotals() exactly.
-  const firstVisit = MODEL.newCustomerFirstVisit(est, booking, monthsVal, { firstTime: !!isFirstTime });
+  const firstVisit = MODEL.newCustomerFirstVisit(est, booking, monthsVal, { firstTime: !!isFirstTime, now: opts && opts.now });
   const firstVisitDiscount = firstVisit.total;
   const perVisit = standardPrice * (1 - monthlyDiscountPct);
   const plannedSubtotal = perVisit * billedVisits + addonsTotalAmount - firstVisitDiscount;

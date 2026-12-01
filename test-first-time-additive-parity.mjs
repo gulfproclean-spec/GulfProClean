@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { computeBookingPricing } from './functions/_lib/pricing.js';
 
 const MODEL = globalThis.GPC_PRICING;
+const OFFER_NOW = Date.parse('2026-12-01T18:00:00Z'); // while the new-customer offer runs (it ends Dec 7 2026)
 
 const html = readFileSync(new URL('./book.html', import.meta.url), 'utf8');
 const m = html.match(/function computeTotals\(\) \{[\s\S]*?\n\}/);
@@ -72,10 +73,10 @@ async function check(page, site, factors, tier, plan, frequency) {
     const server = await computeBookingPricing(sql, {
       page, tier, booking: plan.booking, months: plan.months, frequency,
       ...modelInput, addons: [], extraAddons: [],
-    }, isFirstTime);
+    }, isFirstTime, { now: OFFER_NOW });
 
     const client = computeTotals(
-      { isFirstTime, extraAddons: [] },
+      { isFirstTime, extraAddons: [], now: OFFER_NOW },
       {
         page, booking: plan.booking, months: plan.months, frequency,
         standardPrice: est.price, afterBooking: shownPerVisit,
