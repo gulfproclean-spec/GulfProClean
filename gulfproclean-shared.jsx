@@ -523,26 +523,28 @@ function useLegacyAnchorRedirect(side) {
 
 // -- Chrome -----------------------------------------------------------------
 
-// New customer offer: a big red bar (white text, 5:1+ contrast) above the
+// New customer offer: one big star with the discount, on a light band above the
 // gold plans bar. The button goes to the page's own quote form.
-const PROMO_BTN = { background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, padding: "10px 18px", borderRadius: 999, textDecoration: "none", whiteSpace: "nowrap" };
+const PROMO_STAR = "polygon(50% 0%,61.2% 34.5%,97.6% 34.5%,68.2% 55.9%,79.4% 90.5%,50% 69.1%,20.6% 90.5%,31.8% 55.9%,2.4% 34.5%,38.8% 34.5%)";
+const PROMO_BTN = { background: "#b91c1c", color: "#fff", fontWeight: 800, fontSize: 15, padding: "10px 18px", borderRadius: 999, textDecoration: "none", whiteSpace: "nowrap" };
 function PromoBanner({ navy = NAVY, gold = GOLD, side }) {
   const buttons = side === "commercial" ? [["commercial-quote.html", "Get my business price →"]]
     : side === "residential" ? [["residential-quote.html", "Get my home price →"]]
     : [["residential-quote.html", "Home price →"], ["commercial-quote.html", "Business price →"]];
   return (
     <>
-      <div role="region" aria-label="New customer offer" style={{ background: "linear-gradient(135deg, #b91c1c, #c2410c)", color: "#fff", padding: "14px 20px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "10px 18px", textAlign: "center" }}>
-        <span style={{ background: "#fff", color: "#b91c1c", fontWeight: 800, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", padding: "4px 10px", borderRadius: 999 }}>New customers</span>
-        <span style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-            <span style={{ flex: "none", width: 112, height: 107, background: "#fde047", clipPath: "polygon(50% 0%,61.2% 34.5%,97.6% 34.5%,68.2% 55.9%,79.4% 90.5%,50% 69.1%,20.6% 90.5%,31.8% 55.9%,2.4% 34.5%,38.8% 34.5%)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", paddingTop: 16, color: "#b91c1c", fontWeight: 900, lineHeight: 0.95 }}>
-              <span style={{ fontSize: 19, letterSpacing: "-0.02em" }}>50%</span>
-              <span style={{ fontSize: 12, letterSpacing: "0.06em" }}>OFF</span>
-            </span>
-            <span style={{ fontWeight: 800, fontSize: "clamp(21px, 3.4vw, 28px)", lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>your first service</span>
+      <div role="region" aria-label="New customer offer" style={{ background: "#fffbeb", borderBottom: "1px solid #f1dfae", padding: "14px 20px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "10px 22px", textAlign: "center" }}>
+        <span style={{ position: "relative", flex: "none", width: 150, height: 143 }}>
+          <span aria-hidden="true" style={{ position: "absolute", inset: 0, background: "#b91c1c", clipPath: PROMO_STAR }} />
+          <span style={{ position: "absolute", inset: 10, background: "#fde047", clipPath: PROMO_STAR, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", paddingTop: 14, color: "#b91c1c", fontWeight: 900, lineHeight: 0.95 }}>
+            <span style={{ fontSize: 27, letterSpacing: "-0.02em" }}>50%</span>
+            <span style={{ fontSize: 14, letterSpacing: "0.06em" }}>OFF</span>
           </span>
-          <span style={{ fontWeight: 700, fontSize: 14.5, marginTop: 3 }}>Biweekly &amp; monthly plans only</span>
+        </span>
+        <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+          <span style={{ color: "#b91c1c", fontWeight: 800, fontSize: 12.5, letterSpacing: "0.08em", textTransform: "uppercase" }}>New customers</span>
+          <span style={{ color: "#b91c1c", fontWeight: 800, fontSize: "clamp(22px, 3.4vw, 30px)", lineHeight: 1.15, letterSpacing: "-0.01em" }}>your first service</span>
+          <span style={{ color: NAVY, fontWeight: 700, fontSize: 14.5 }}>Biweekly &amp; monthly plans only</span>
         </span>
         <span style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
           {buttons.map(([href, label]) => <a key={href} href={href} style={PROMO_BTN}>{label}</a>)}
