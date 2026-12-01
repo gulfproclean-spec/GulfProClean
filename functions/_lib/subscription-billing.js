@@ -23,11 +23,16 @@
 //   - Sales tax is its own line at the booking's tax rate (6% commercial,
 //     0% residential): one recurring line on the recurring charges and one
 //     one-time line on the one-time charges.
-//   - Commercial bookings priced with the first-month model (they store
-//     pricing_input.first_month_discount): per_visit_price is the plan price,
-//     every bill charges it, and the first month's 10% comes off the first
-//     bill only, as a one-time coupon, on every plan including 6- and
-//     12-month terms.
+//   - Bookings priced with the new-customer model (from Nov 30 2026, homes
+//     and businesses; they store pricing_input.first_visit_discount):
+//     per_visit_price is the plan price, every bill charges it, and the
+//     first visit's 50% comes off the first bill only, as a one-time coupon.
+//     The offer is only given on no-contract Biweekly and Monthly plans.
+//   - Older commercial bookings priced with the first-month model (they
+//     store pricing_input.first_month_discount) work the same way with their
+//     stored first-month 10%, on every plan including 6- and 12-month terms.
+//   - The first-time 10% above applies only to older bookings that store
+//     neither key.
 // Over a 6- or 12-month plan, which bills monthly until its cancel_at, the
 // cycles add up to the booking's final_total; on a no-contract monthly or
 // every-2-weeks plan the booking covers one cycle, so the first invoice is
@@ -89,16 +94,34 @@ export function subscriptionBilling(booking, description) {
   return current;
 }
 
-// The first month's 10% (pre-tax dollars) of a commercial booking priced with
-// the first-month model, or null for any other booking.
-export function firstMonthDiscountOf(booking) {
-  if (booking.page !== 'commercial') return null;
+// A booking's stored one-time discount, in pre-tax dollars, taken off the
+// first bill only: the new-customer 50% off the first visit (any booking
+// from Nov 30 2026) or an older commercial booking's first-month 10%.
+// null for an older booking priced with neither model.
+export function storedDiscountOf(booking) {
   let input = booking.pricing_input;
   if (typeof input === 'string') { try { input = JSON.parse(input); } catch { input = null; } }
-  if (!input || typeof input !== 'object' || !('first_month_discount' in input)) return null;
-  const d = Number(input.first_month_discount);
+  if (!input || typeof input !== 'object') return null;
+  const key = 'first_visit_discount' in input ? 'first_visit_discount'
+    : (booking.page === 'commercial' && 'first_month_discount' in input) ? 'first_month_discount' : null;
+  if (!key) return null;
+  const d = Number(input[key]);
   return Number.isFinite(d) && d > 0 ? d : 0;
 }
+
+// Which stored discount a booking carries: 'first-visit', 'first-month' or
+// null (see storedDiscountOf).
+export function storedDiscountKind(booking) {
+  let input = booking.pricing_input;
+  if (typeof input === 'string') { try { input = JSON.parse(input); } catch { input = null; } }
+  if (!input || typeof input !== 'object') return null;
+  if ('first_visit_discount' in input) return 'first-visit';
+  if (booking.page === 'commercial' && 'first_month_discount' in input) return 'first-month';
+  return null;
+}
+
+// Kept for older callers: same as storedDiscountOf.
+export const firstMonthDiscountOf = storedDiscountOf;
 
 function billingFor(booking, description, legacyCycle) {
   const months = Number(booking.months);
@@ -114,9 +137,11 @@ function billingFor(booking, description, legacyCycle) {
   const recurringItems = [];
   const oneTimeItems = [];
 
-  // per_visit_price has the first-time 10% in it. A no-contract plan bills
-  // the plan price every cycle and takes the 10% off the first bill only.
-  const firstMonth = firstMonthDiscountOf(booking);
+  // On an older booking, per_visit_price has the first-time 10% in it. A
+  // no-contract plan bills the plan price every cycle and takes the 10% off
+  // the first bill only. A booking with a stored discount (storedDiscountOf)
+  // has the plan price as its per_visit_price.
+  const firstMonth = storedDiscountOf(booking);
   const standard = Number(booking.after_frequency_price);
   const firstTime = firstMonth === null && !!booking.is_first_time && Number.isFinite(standard) && standard > 0;
   const perVisit = Number(booking.per_visit_price) + (openPlan && firstTime ? FIRST_TIME_PCT * standard : 0);
@@ -155,10 +180,11 @@ function billingFor(booking, description, legacyCycle) {
   ];
   const recurringCents = recurringSubtotal + recurringTax;
   const oneTimeCents = oneTimeSubtotal + oneTimeTax;
-  // The first bill's first-time discount, with the tax it saves.
-  // A first-month-model commercial booking: its stored first-month 10%, on
-  // every plan. Billed on the first bill only, so a term's bills add up to
-  // the quote too.
+  // The first bill's discount, with the tax it saves. A booking with a
+  // stored discount (the new-customer 50% off the first visit, or an older
+  // commercial first-month 10%): that amount, on the first bill only, so a
+  // term's bills add up to the quote too. An older booking: its first-time
+  // 10% on a no-contract plan.
   const firstTimeCreditCents = firstMonth !== null
     ? Math.round(cents(firstMonth) * (1 + taxRate))
     : openPlan && firstTime
@@ -172,6 +198,7 @@ function billingFor(booking, description, legacyCycle) {
     interval, intervalCount, visitsPerCycle, taxRate, lineItems, cycles, legacyCycle,
     recurringCents, oneTimeCents, firstTimeCreditCents, firstInvoiceCents,
     firstMonthModel: firstMonth !== null,
+    discountKind: firstMonth !== null ? storedDiscountKind(booking) : (openPlan && firstTime ? 'first-time' : null),
     bookingCents: openPlan ? firstInvoiceCents
       : Math.round(recurringCents * cycles) + oneTimeCents - (firstMonth !== null ? firstTimeCreditCents : 0),
   };

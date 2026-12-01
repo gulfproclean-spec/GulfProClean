@@ -114,7 +114,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
         <Kicker gold="#8a6221">Booking</Kicker>
         <div style={{ position: "relative", background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, borderRadius: 6, padding: "16px 26px", marginTop: 8, marginBottom: 28, display: "inline-flex", alignItems: "center", gap: 12, fontSize: 15.5, fontWeight: 700, boxShadow: `0 8px 28px ${gold}55`, border: `1px solid ${navy}22`, letterSpacing: "0.01em" }}>
           <span style={{ fontSize: 20, lineHeight: 1 }}>✦</span>
-          First-time customers save 10% on any plan — limited time only
+          New customers: 50% off your first visit on Biweekly &amp; Monthly plans
           <span style={{ fontSize: 20, lineHeight: 1 }}>✦</span>
         </div>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 36, color: navy, margin: 0, maxWidth: 640 }}>Book once, or let us handle it on repeat</h1>
@@ -407,7 +407,7 @@ function Calculator({ navy, gold, pricing, preset }) {
     <section id="calculator" style={{ background: navy, padding: "48px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1000, margin: "0 auto" }}>
         <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, borderRadius: 6, padding: "16px 26px", marginBottom: 24, textAlign: "center", fontWeight: 700, fontSize: 16 }}>
-          ✦ Limited-time discounts for first-time customers and subscription plans ✦
+          ✦ New customers: 50% off your first visit on Biweekly &amp; Monthly plans ✦
         </div>
         <Kicker gold="#d9a94a">Pricing</Kicker>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 28, color: "#fff", margin: 0, maxWidth: 640 }}>Estimate your residential price</h1>
@@ -633,6 +633,12 @@ function Calculator({ navy, gold, pricing, preset }) {
                   {booking === "Monthly" && months === 1 && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed monthly: about {Math.round(billedVisits * 100) / 100} visits a month (52 weeks a year).</p>
                   )}
+                  {booking && est && GPC_PRICING.newCustomerOfferEligible(booking, months) && (
+                    <p style={{ fontSize: 13.5, color: "#9ee6a8", fontWeight: 600, margin: "6px 0 0" }}>New customer? Your first visit is half price: ${money(GPC_PRICING.newCustomerFirstVisit(est, booking, months, { firstTime: true }).total)} off your first bill, confirmed at booking.</p>
+                  )}
+                  {booking === "One-time" && (
+                    <p style={{ fontSize: 12.5, color: "rgba(255,255,255,0.6)", margin: "4px 0 0" }}>New customers get 50% off the first visit on a Biweekly or Monthly plan.</p>
+                  )}
                   {booking === "Monthly" && months >= 6 && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed ${money(termMonthlyBill)} a month for {months} months ({visitsCount} visits over {months === 12 ? 52 : 26} weeks, starting on the date you pick){addons.some(n => !isEveryVisit(n)) ? ", plus one-time add-ons on the first bill" : ""}.</p>
                   )}
@@ -646,7 +652,7 @@ function Calculator({ navy, gold, pricing, preset }) {
               </>
             )}
             <button type="button" onClick={handleBookIt} style={{ display: "inline-block", marginTop: 18, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, border: "none", cursor: "pointer" }}>Book It</button>
-            <p style={{ fontSize: 11.5, color: "rgba(255,255,255,0.5)", marginTop: 10 }}>Next, you'll pick a visit time. First-time discounts are confirmed there.</p>
+            <p style={{ fontSize: 11.5, color: "rgba(255,255,255,0.5)", marginTop: 10 }}>Next, you'll pick a visit time. The new-customer offer is confirmed there.</p>
           </div>
         </div>
       </div>

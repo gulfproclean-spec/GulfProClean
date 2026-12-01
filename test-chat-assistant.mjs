@@ -143,16 +143,20 @@ for (const side of ['residential', 'commercial']) {
   const t = flat(r.bubbles);
   for (const d of ['5% biweekly', '7% monthly', '10% on a 6-month plan', '15% on a 12-month plan']) if (!t.includes(d)) { fail++; console.log('FAIL discount ladder', d); } }
 
-// Discount wording matches the pricing: commercial gets 10% off the first
-// month only, then the plan discount; nothing promises 10% "on any plan".
+// Discount wording matches the pricing: new customers get 50% off the first
+// visit on Biweekly or Monthly plans only; no 10% first-time or first-month
+// offer is left anywhere; nothing promises a discount "on any plan".
 for (const side of ['commercial', 'residential', null])
-for (const q of ['any discounts?', 'how much do you charge?', 'monthly vs one-time?']) {
+for (const q of ['any discounts?', 'how much do you charge?', 'monthly vs one-time?', 'first time customer deal', 'promo code']) {
   const t = flat(C.reply(q, { side, misses: 0 }).bubbles);
-  if (/on any plan/i.test(t)) { fail++; console.log(`FAIL ${side} "${q}" still says 10% on any plan`); }
-  if (side === 'commercial' && /10%/.test(t) && !/first month/.test(t) && !/10% on a 6-month/.test(t)) { fail++; console.log(`FAIL ${side} "${q}" commercial 10% without "first month"`); }
+  if (/on any plan/i.test(t)) { fail++; console.log(`FAIL ${side} "${q}" still says a discount on any plan`); }
+  if (/10% off (the|your) first/i.test(t) || /first month/i.test(t)) { fail++; console.log(`FAIL ${side} "${q}" still offers the old 10%`); }
+  if (/50%/.test(t) && !/first visit/.test(t)) { fail++; console.log(`FAIL ${side} "${q}" 50% without "first visit"`); }
 }
-{ const t = flat(C.reply('any discounts?', { side: 'commercial', misses: 0 }).bubbles);
-  if (!/10% off the first month/.test(t) || !/plan discount is the only discount/.test(t)) { fail++; console.log('FAIL commercial discount answer', t); } }
+for (const side of ['commercial', 'residential', null]) {
+  const t = flat(C.reply('any discounts?', { side, misses: 0 }).bubbles);
+  if (!/50% off their first visit/.test(t) || !/biweekly or monthly plan/.test(t) || !/one-time cleans/.test(t)) { fail++; console.log(`FAIL ${side} discount answer`, t); }
+}
 
 // Over 5,000 sq ft gets special pricing, and the chat says so to businesses.
 { const t = flat(C.reply('how much do you charge?', { side: 'commercial', misses: 0 }).bubbles);

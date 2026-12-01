@@ -1,15 +1,12 @@
-// Additive-stacking parity: book.html's computeTotals() (what the customer
+// Shown-vs-charged parity: book.html's computeTotals() (what the customer
 // sees before paying) and functions/_lib/pricing.js's computeBookingPricing
-// (what Stripe actually charges) must land on the exact same per-visit price
-// and final total for a first-time customer on every billing plan.
+// (what Stripe actually charges) must land on the exact same per-visit price,
+// new-customer offer and final total, for homes and businesses, on every
+// billing plan, first-time or returning.
 //
-// This is the specific invariant the "add all eligible percentages, then
-// apply once" change depends on: the client only knows the plan discount at
-// quote time (afterBooking, from the calculator) and the first-time flag at
-// booking time; the server derives both independently from raw inputs. If
-// their formulas ever disagree, the price shown and the price charged part
-// ways again — which is the exact bug class pricing-model.js was written to
-// prevent for the plan discount alone.
+// The new-customer offer (Nov 30 2026): 50% off the FIRST VISIT's plan price
+// only, for a first-time customer on a no-contract Biweekly (months 0.5) or
+// Monthly (months 1) plan. Never on One-time, 6- or 12-month plans, or add-ons.
 //
 //   node test-first-time-additive-parity.mjs
 import { readFileSync } from 'node:fs';
@@ -51,13 +48,15 @@ const HARSH_RES_FACTORS = { pets: '2+ pets', condition: 'Needs attention', lastC
                              levels: 'Three+ stories', occupancy: '5+ people' };
 
 const COM_SITES = [
-  { label: 'office 4k',  sqft: 4000,  restrooms: 4, breakRooms: 1, offices: 8, entrances: 2, areas: 6 },
+  { label: 'small 800', sqft: 800,  restrooms: 1, breakRooms: 0, offices: 2, entrances: 1, areas: 2 },
+  { label: 'office 4k', sqft: 4000, restrooms: 4, breakRooms: 1, offices: 8, entrances: 2, areas: 6 },
 ];
 const COM_FACTORS = { propertyType: 'Retail / high traffic', occupancy: 'Moderate',
                       hardFloorPct: '51–75%', afterHours: 'After close' };
 
 let checks = 0, failures = [];
 const near = (a, b) => Math.abs(a - b) < 0.005;
+const round2 = n => Math.round(n * 100) / 100;
 
 async function check(page, site, factors, tier, plan, frequency) {
   const modelInput = { ...site, ...factors };
@@ -67,9 +66,9 @@ async function check(page, site, factors, tier, plan, frequency) {
 
   const est = MODEL.quote(page, modelInput, tier);
   const shownPerVisit = MODEL.recurringPerVisit(est, plan.booking, plan.months);
+  const eligiblePlan = plan.booking === 'Monthly' && (plan.months === 0.5 || plan.months === 1);
 
-  for (const isFirstTime of [true, false])
-  for (const visitsCount of [1, 4]) {
+  for (const isFirstTime of [true, false]) {
     const server = await computeBookingPricing(sql, {
       page, tier, booking: plan.booking, months: plan.months, frequency,
       ...modelInput, addons: [], extraAddons: [],
@@ -78,71 +77,38 @@ async function check(page, site, factors, tier, plan, frequency) {
     const client = computeTotals(
       { isFirstTime, extraAddons: [] },
       {
+        page, booking: plan.booking, months: plan.months, frequency,
         standardPrice: est.price, afterBooking: shownPerVisit,
-        // computeTotals doesn't derive visitsCount — feed it the server's
-        // own count so the two are compared on equal footing, and also
-        // sweep an independent count to prove perVisit doesn't depend on it.
-        visitsCount, addonsTotalAmount: 0, allAddonPricing: {},
+        visitsCount: server.visitsCount, billedVisits: server.billedVisits,
+        addonsTotalAmount: 0, allAddonPricing: {},
         taxRate: server.taxRate, bookingLabel: plan.label,
       }
     );
 
-    checks++;
-    const where = `${page} ${tier} ${site.label} ${plan.label} ft=${isFirstTime} visits=${visitsCount}`;
-    if (!near(server.perVisit, client.perVisit)) {
-      failures.push(`${where}: server perVisit $${server.perVisit.toFixed(3)} vs client perVisit $${client.perVisit.toFixed(3)}`);
-    }
+    const where = `${page} ${tier} ${site.label} ${plan.label} ${frequency} ft=${isFirstTime}`;
 
     checks++;
-    const expectedFinal = server.perVisit * visitsCount * (1 + server.taxRate);
-    if (!near(client.finalTotal, expectedFinal)) {
-      failures.push(`${where}: client finalTotal $${client.finalTotal.toFixed(2)} vs expected $${expectedFinal.toFixed(2)}`);
-    }
-  }
-}
+    if (!near(server.perVisit, client.perVisit))
+      failures.push(`${where}: server perVisit $${server.perVisit.toFixed(3)} vs client $${client.perVisit.toFixed(3)}`);
 
-// Commercial: one 10% off the first month only (intro offer or first-time,
-// never both), then the plan price. book.html gets what that 10% is worth
-// from the calculator's draft; the server recomputes it. Both must charge the
-// same, during the intro offer and after it ends.
-const DURING = new Date('2026-12-15T18:00:00Z');
-const AFTER = new Date('2027-02-01T06:00:00Z');
-async function checkCommercial(site, factors, tier, plan, frequency) {
-  const modelInput = { ...site, ...factors };
-  delete modelInput.label;
-  const vpw = plan.booking === 'One-time' ? 1 : (parseInt(frequency, 10) || 1);
-  modelInput.visitsPerWeek = vpw;
-  for (const now of [DURING, AFTER]) {
-    const est = MODEL.quote('commercial', modelInput, tier, { now });
-    const eligible = MODEL.commercialFirstMonth(est, plan.booking, plan.months, vpw, { firstTime: true, now });
-    for (const isFirstTime of [true, false]) {
-      const server = await computeBookingPricing(sql, {
-        page: 'commercial', tier, booking: plan.booking, months: plan.months, frequency,
-        ...modelInput, addons: [], extraAddons: [],
-      }, isFirstTime, { now });
-      const client = computeTotals(
-        { isFirstTime, extraAddons: [] },
-        {
-          page: 'commercial', booking: plan.booking, months: plan.months, frequency,
-          standardPrice: est.price, afterBooking: MODEL.recurringPerVisit(est, plan.booking, plan.months),
-          visitsCount: server.visitsCount, billedVisits: server.billedVisits, addonsTotalAmount: 0, allAddonPricing: {},
-          taxRate: server.taxRate, bookingLabel: plan.label, introApplied: est.introApplied,
-          firstMonthPerVisit: eligible.perVisit, firstMonthVisits: eligible.visits,
-        }
-      );
-      const where = `commercial ${tier} ${site.label} ${plan.label} ${frequency} ${now === DURING ? 'during' : 'after'} ft=${isFirstTime}`;
-      checks++;
-      if (!near(server.perVisit, client.perVisit)) failures.push(`${where}: server perVisit $${server.perVisit.toFixed(3)} vs client $${client.perVisit.toFixed(3)}`);
-      checks++;
-      if (!near(server.finalTotal, client.finalTotal)) failures.push(`${where}: server total $${server.finalTotal.toFixed(2)} vs client $${client.finalTotal.toFixed(2)}`);
-      // The first month's 10% applies once: intro or first-time, never both,
-      // and nothing without either.
-      checks++;
-      const expected = (now === DURING || isFirstTime) ? eligible.total : 0;
-      if (!near(server.firstMonthDiscount, expected)) failures.push(`${where}: first month $${server.firstMonthDiscount} vs $${expected}`);
-      checks++;
-      if (!near(server.perVisit, MODEL.recurringPerVisit(est, plan.booking, plan.months))) failures.push(`${where}: per visit carries more than the plan discount`);
-    }
+    checks++;
+    if (!near(server.finalTotal, client.finalTotal))
+      failures.push(`${where}: server total $${server.finalTotal.toFixed(2)} vs client $${client.finalTotal.toFixed(2)}`);
+
+    // The offer is exactly half the first visit, on eligible plans, for new
+    // customers only; shown and charged agree.
+    checks++;
+    const expectedOff = isFirstTime && eligiblePlan ? round2(shownPerVisit * 0.5) : 0;
+    if (!near(server.firstVisitDiscount, expectedOff))
+      failures.push(`${where}: server first visit off $${server.firstVisitDiscount} vs expected $${expectedOff}`);
+    checks++;
+    if (!near(client.firstVisitDiscount, expectedOff))
+      failures.push(`${where}: client first visit off $${client.firstVisitDiscount} vs expected $${expectedOff}`);
+
+    // Every visit is charged at the plan price; the offer is not spread out.
+    checks++;
+    if (!near(server.perVisit, shownPerVisit))
+      failures.push(`${where}: per visit $${server.perVisit} carries more than the plan discount ($${shownPerVisit})`);
   }
 }
 
@@ -151,10 +117,9 @@ for (const tier of TIERS) {
     await check('residential', site, RES_FACTORS, tier, plan, '1 visit weekly');
     await check('residential', site, HARSH_RES_FACTORS, tier, plan, '1 visit weekly');
   }
-  // Commercial offers every plan: biweekly, monthly, and 6- or 12-month terms.
   for (const site of COM_SITES) for (const plan of PLANS.filter(p => p.booking === 'One-time' || MODEL.COMMERCIAL_VALID_MONTHS.includes(p.months))) {
     for (const f of ['1 visit weekly', '3 visits weekly', '5 visits weekly']) {
-      await checkCommercial(site, COM_FACTORS, tier, plan, f);
+      await check('commercial', site, COM_FACTORS, tier, plan, f);
     }
   }
 }
@@ -165,4 +130,4 @@ if (failures.length) {
   failures.slice(0, 20).forEach(f => console.error('  ' + f));
   process.exit(1);
 }
-console.log('PASS — shown price and charged price agree for first-time customers too, additively');
+console.log('PASS — shown price and charged price agree, including the 50% first-visit offer');

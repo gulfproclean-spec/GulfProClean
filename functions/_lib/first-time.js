@@ -14,7 +14,7 @@
 //      gpc_address_key() (migrations/024_address_key.sql) rather than
 //      lower(address), so "123 Main St, Destin, FL 32541" and
 //      "123 main street, destin, fl 32541-1198" are recognised as the same
-//      house instead of each earning their own 10%.
+//      house instead of each earning their own new-customer offer.
 //
 //   2. Only PAID bookings consume the offer. A booking row is written before
 //      the customer is redirected to Stripe, so an abandoned checkout left an
@@ -22,7 +22,8 @@
 //      discount when they came back to finish. A booking they actually paid
 //      for still counts even if it was later canceled.
 //
-// The 10% itself is applied server-side in functions/_lib/pricing.js; this
+// The offer itself (50% off the first visit on a Biweekly or Monthly plan)
+// is applied server-side in functions/_lib/pricing.js; this
 // module only decides eligibility.
 
 export async function isFirstTimeCustomer(sql, customerId, address) {

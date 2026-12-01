@@ -71,9 +71,9 @@ async function startCheckout({ env, request, params }) {
       return json({ error: e.message || 'Could not set up billing' }, 502);
     }
 
-    // First-time 10% on a no-contract plan, or a commercial booking's
-    // first-month 10% on any plan: off the first bill only, as a single-use
-    // coupon, so later bills charge the plan price.
+    // The new-customer 50% off the first visit (or, on older bookings, the
+    // first-time 10% or a commercial first-month 10%): off the first bill
+    // only, as a single-use coupon, so later bills charge the plan price.
     let discounts;
     if (billing.firstTimeCreditCents > 0) {
       try {
@@ -82,7 +82,8 @@ async function startCheckout({ env, request, params }) {
           currency: 'usd',
           duration: 'once',
           max_redemptions: 1,
-          name: billing.firstMonthModel ? '10% off your first month' : 'First-time customer, 10% off first bill',
+          name: billing.discountKind === 'first-visit' ? 'New customer, 50% off your first visit'
+            : billing.firstMonthModel ? '10% off your first month' : 'First-time customer, 10% off first bill',
           metadata: { booking_id: booking.id },
         });
         discounts = [{ coupon: coupon.id }];

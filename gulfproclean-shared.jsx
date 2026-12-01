@@ -523,9 +523,27 @@ function useLegacyAnchorRedirect(side) {
 
 // -- Chrome -----------------------------------------------------------------
 
-function PromoBanner({ navy = NAVY, gold = GOLD }) {
+// New customer offer: a big red bar (white text, 5:1+ contrast) above the
+// gold plans bar. The button goes to the page's own quote form.
+const PROMO_BTN = { background: "#fff", color: NAVY, fontWeight: 800, fontSize: 15, padding: "10px 18px", borderRadius: 999, textDecoration: "none", whiteSpace: "nowrap" };
+function PromoBanner({ navy = NAVY, gold = GOLD, side }) {
+  const buttons = side === "commercial" ? [["commercial-quote.html", "Get my business price →"]]
+    : side === "residential" ? [["residential-quote.html", "Get my home price →"]]
+    : [["residential-quote.html", "Home price →"], ["commercial-quote.html", "Business price →"]];
   return (
-    <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, textAlign: "center", padding: "13px 20px", fontWeight: 700, fontSize: 14.5, letterSpacing: "0.02em" }}>✦ No-contract monthly plans. Cancel anytime. ✦</div>
+    <>
+      <div role="region" aria-label="New customer offer" style={{ background: "linear-gradient(135deg, #b91c1c, #c2410c)", color: "#fff", padding: "14px 20px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "10px 18px", textAlign: "center" }}>
+        <span style={{ background: "#fff", color: "#b91c1c", fontWeight: 800, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", padding: "4px 10px", borderRadius: 999 }}>New customers</span>
+        <span style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <span style={{ fontWeight: 800, fontSize: "clamp(21px, 3.4vw, 28px)", lineHeight: 1.15, letterSpacing: "-0.01em" }}>50% OFF your first service</span>
+          <span style={{ fontWeight: 700, fontSize: 14.5, marginTop: 3 }}>Biweekly &amp; monthly plans only</span>
+        </span>
+        <span style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+          {buttons.map(([href, label]) => <a key={href} href={href} style={PROMO_BTN}>{label}</a>)}
+        </span>
+      </div>
+      <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, textAlign: "center", padding: "13px 20px", fontWeight: 700, fontSize: 14.5, letterSpacing: "0.02em" }}>✦ No-contract monthly plans. Cancel anytime. ✦</div>
+    </>
   );
 }
 
@@ -610,7 +628,7 @@ function SectionPage({ side, current, children }) {
   return (
     <div style={{ background: CREAM, minHeight: "100vh" }}>
       <Nav side={side} active={current} />
-      <PromoBanner />
+      <PromoBanner side={side} />
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "22px clamp(20px,5vw,56px) 0", fontSize: 13, color: "#7a746a" }}>
         <a href="index.html" style={{ color: GOLD_DARK }}>Home</a>
         <span style={{ margin: "0 8px" }}>/</span>

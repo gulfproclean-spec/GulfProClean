@@ -263,34 +263,17 @@ export async function computeBookingPricing(sql, input, isFirstTime, opts) {
   });
   const extraAddonsTotal = resolvedExtraAddons.reduce((s, a) => s + a.total, 0);
 
-  // The first-time-customer discount applies to every booking type,
-  // including One-time — eligibility is based on the service address never
-  // having been serviced before (see isFirstTime's caller), not on which
-  // plan was picked. Never applies to add-ons.
-  //
-  // It ADDS to the plan discount rather than compounding on top of it: the
-  // plan's percentage (monthlyDiscountPct, floor-aware — see
-  // recurringPerVisit/appliedDiscountPct above) and the flat 10% first-time
-  // percentage are summed into one combined percentage, which comes off the
-  // Standard Service Price exactly once. This must match book.html's
-  // computeTotals() exactly — that page shows the customer the price this
-  // function then charges.
-  //
-  // Commercial is different: one 10% off the FIRST MONTH only (the intro
-  // offer, or a first-time customer; never both), on top of the plan
-  // discount, on every plan including 6- and 12-month terms. Every later
-  // visit is charged the plan price (see commercialFirstMonth in
-  // pricing-model.js). perVisit is then the plan price, and the first
-  // month's discount is its own dollar amount, firstMonthDiscount.
-  const isCommercial = page === 'commercial';
-  const firstMonth = isCommercial
-    ? MODEL.commercialFirstMonth(est, booking, monthsVal, modelInput.visitsPerWeek, { firstTime: !!isFirstTime, now: opts && opts.now })
-    : null;
-  const firstMonthDiscount = firstMonth ? firstMonth.total : 0;
-  const firstTimeDiscountPct = !isCommercial && isFirstTime ? 0.10 : 0;
-  const combinedDiscountPct = monthlyDiscountPct + firstTimeDiscountPct;
-  const perVisit = standardPrice * (1 - combinedDiscountPct);
-  const plannedSubtotal = perVisit * billedVisits + addonsTotalAmount - firstMonthDiscount;
+  // NEW-CUSTOMER OFFER (homes and businesses): a first-time customer who
+  // books a no-contract Biweekly or Monthly plan gets 50% off the FIRST
+  // VISIT only (see newCustomerFirstVisit in pricing-model.js). Nothing on
+  // one-time cleans or 6- and 12-month terms, and never on add-ons. Every
+  // visit is charged the plan price; the first visit's 50% is its own dollar
+  // amount, firstVisitDiscount, taken off this booking (the first bill) once.
+  // This must match book.html's computeTotals() exactly.
+  const firstVisit = MODEL.newCustomerFirstVisit(est, booking, monthsVal, { firstTime: !!isFirstTime });
+  const firstVisitDiscount = firstVisit.total;
+  const perVisit = standardPrice * (1 - monthlyDiscountPct);
+  const plannedSubtotal = perVisit * billedVisits + addonsTotalAmount - firstVisitDiscount;
   const subtotal = plannedSubtotal + extraAddonsTotal;
   const grossTotal = standardPrice * billedVisits + addonsTotalAmount;
   const taxRate = taxRateFor(page);
@@ -299,12 +282,9 @@ export async function computeBookingPricing(sql, input, isFirstTime, opts) {
 
   return {
     tier, visitsCount, billedVisits, perVisit, standardPrice, addonsTotalAmount,
-    // Commercial: the first month's 10% (pre-tax dollars), how many visits it
-    // covers and why it applies ('intro' or 'first-time'). Zero otherwise.
-    firstMonthDiscount, firstMonthVisits: firstMonth ? firstMonth.visits : 0,
-    firstMonthPerVisit: firstMonth ? firstMonth.perVisit : 0, firstMonthReason: firstMonth ? firstMonth.reason : null,
-    // Per-visit plan price without the first-time 10%, which a no-contract
-    // plan gives on its first bill only (see subscription-billing.js).
+    // The new-customer 50% off the first visit (pre-tax dollars; 0 when it
+    // doesn't apply) and the per-visit plan price it is half of.
+    firstVisitDiscount, firstVisitPerVisit: firstVisit.perVisit,
     planPerVisit: afterBooking,
     // Commercial intro offer: the regular price it is measured against.
     regularPrice: est.regularPrice, introApplied: est.introApplied, introEndsOn: est.introEndsOn,

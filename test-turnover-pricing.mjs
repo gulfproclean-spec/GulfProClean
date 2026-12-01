@@ -66,8 +66,13 @@ for (const [label, [p]] of Object.entries(EXPECT)) for (const tier of TIERS) for
     condition: '', lastCleaned: '', occupancy: '', addons: [{ name: 'Laundry wash/dry/fold', occurrences: 1 }], extraAddons: [] };
   const r = await computeBookingPricing(sql, input, first);
   const est = MODEL.quote('residential', { ...BASE, ...p, propertyUse: TURN }, tier);
-  const expectPer = est.price * (1 - (MODEL.appliedDiscountPct(est, plan.booking, plan.months) + (first ? 0.10 : 0)));
+  // Every visit is the plan price; a new customer on a Biweekly or Monthly
+  // plan gets half the first visit off as its own amount.
+  const expectPer = est.price * (1 - MODEL.appliedDiscountPct(est, plan.booking, plan.months));
   ok(Math.abs(r.perVisit - expectPer) < 1e-9, `${label} ${tier} ${plan.months} perVisit ${r.perVisit} != ${expectPer}`);
+  const offer = first && plan.booking === 'Monthly' && (plan.months === 0.5 || plan.months === 1);
+  const expectOff = offer ? Math.round(MODEL.recurringPerVisit(est, plan.booking, plan.months) * 0.5 * 100) / 100 : 0;
+  ok(Math.abs(r.firstVisitDiscount - expectOff) < 1e-9, `${label} ${tier} ${plan.months} first visit off ${r.firstVisitDiscount} != ${expectOff}`);
   ok(r.standardPrice === est.price, `${label} ${tier} standard price`);
   ok(r.propertyUse === TURN, `${label} propertyUse not returned`);
 }
