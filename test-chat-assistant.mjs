@@ -17,6 +17,7 @@ const CASES = [
   ['do you clean offices', 'commercial'], ['restaurant cleaning', 'commercial'], ['I manage an HOA', 'commercial'],
   ['what areas do you serve', 'area'], ['do you come to Destin?', 'area'], ['Do you service Crestview', 'area'], ['Pensacola', 'area'],
   ['how do I book', 'book'], ['can i schedule a cleaning for next week', 'book'],
+  ['I\'m a new customer', 'discount'],
   ['I need to reschedule', 'reschedule'], ['what is your cancellation policy', 'cancel'], ['can I get a refund', 'cancel'],
   ['are you open on saturday', 'hours'], ['business hours', 'hours'],
   ['can you come today', 'sameday'], ['same day cleaning', 'sameday'],
@@ -152,10 +153,15 @@ for (const q of ['any discounts?', 'how much do you charge?', 'monthly vs one-ti
   if (/on any plan/i.test(t)) { fail++; console.log(`FAIL ${side} "${q}" still says a discount on any plan`); }
   if (/10% off (the|your) first/i.test(t) || /first month/i.test(t)) { fail++; console.log(`FAIL ${side} "${q}" still offers the old 10%`); }
   if (/50%/.test(t) && !/first visit/.test(t)) { fail++; console.log(`FAIL ${side} "${q}" 50% without "first visit"`); }
+  if (Date.now() >= Date.parse('2026-12-08T06:00:00Z') && /50%/.test(t)) { fail++; console.log(`FAIL ${side} "${q}" mentions 50% after the offer ended`); }
 }
 for (const side of ['commercial', 'residential', null]) {
   const t = flat(C.reply('any discounts?', { side, misses: 0 }).bubbles);
-  if (!/50% off their first visit/.test(t) || !/biweekly or monthly plan/.test(t) || !/one-time cleans/.test(t)) { fail++; console.log(`FAIL ${side} discount answer`, t); }
+  // The offer runs through Dec 7 2026 (11:59 PM Central); after that the
+  // assistant says it ended and no longer quotes 50%.
+  if (Date.now() < Date.parse('2026-12-08T06:00:00Z')) {
+    if (!/50% off their first visit/.test(t) || !/biweekly or monthly plan by December 7/.test(t) || !/one-time cleans/.test(t)) { fail++; console.log(`FAIL ${side} discount answer`, t); }
+  } else if (/50%/.test(t) || !/ended December 7/.test(t)) { fail++; console.log(`FAIL ${side} discount answer after the offer ended`, t); }
 }
 
 // Over 5,000 sq ft gets special pricing, and the chat says so to businesses.

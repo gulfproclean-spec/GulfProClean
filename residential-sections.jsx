@@ -226,9 +226,9 @@ function Calculator({ navy, gold, pricing, preset }) {
     "Heavy sand removal": 55, "Patio / balcony": 47, "Garage sweep": 62
   };
 
-  const [firstName, setFirstName] = React.useState("");
-  const [lastName, setLastName] = React.useState("");
-  const [phone, setPhone] = React.useState("");
+  const [firstName, setFirstName] = React.useState(() => quoteLeadField("firstName"));
+  const [lastName, setLastName] = React.useState(() => quoteLeadField("lastName"));
+  const [phone, setPhone] = React.useState(() => quoteLeadField("phone"));
   const [addressLine1, setAddressLine1] = React.useState("");
   const [unit, setUnit] = React.useState("");
   const [city, setCity] = React.useState("");
@@ -629,10 +629,10 @@ function Calculator({ navy, gold, pricing, preset }) {
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed monthly: about {Math.round(billedVisits * 100) / 100} visits a month (52 weeks a year).</p>
                   )}
                   {booking && est && GPC_PRICING.newCustomerOfferEligible(booking, months) && (
-                    <p style={{ fontSize: 13.5, color: "#fca5a5", fontWeight: 700, margin: "6px 0 0" }}>⭐ New customer? Your first visit is half price: ${money(GPC_PRICING.newCustomerFirstVisit(est, booking, months, { firstTime: true }).total)} off your first bill, confirmed at booking.</p>
+                    <p style={{ fontSize: 13.5, color: "#fca5a5", fontWeight: 700, margin: "6px 0 0" }}>⭐ New customer? Your first visit is half price: ${money(GPC_PRICING.newCustomerFirstVisit(est, booking, months, { firstTime: true }).total)} off your first bill, confirmed at booking. Book by Dec 7.</p>
                   )}
-                  {booking === "One-time" && (
-                    <p style={{ fontSize: 12.5, color: "#fca5a5", fontWeight: 700, margin: "4px 0 0" }}>⭐ New customers get 50% off the first visit on a Biweekly or Monthly plan.</p>
+                  {booking === "One-time" && GPC_PRICING.newCustomerOfferActive() && (
+                    <p style={{ fontSize: 12.5, color: "#fca5a5", fontWeight: 700, margin: "4px 0 0" }}>⭐ New customers get 50% off the first visit on a Biweekly or Monthly plan booked by Dec 7.</p>
                   )}
                   {booking === "Monthly" && months >= 6 && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed ${money(termMonthlyBill)} a month for {months} months ({visitsCount} visits over {months === 12 ? 52 : 26} weeks, starting on the date you pick){addons.some(n => !isEveryVisit(n)) ? ", plus one-time add-ons on the first bill" : ""}.</p>

@@ -365,6 +365,28 @@ export async function sendPhoneLeadNotificationEmail(env, { name, rows }) {
   return sendGmail(env, { to: CONTACT_INBOX, subject: `New phone lead from ${who}`, html });
 }
 
+// Heads-up to the business when someone asks for a quote on the quote
+// pages (functions/api/quote-requests.js). Every field is visitor-typed:
+// escaped in the body, and the subject carries no visitor text.
+export async function sendQuoteRequestNotificationEmail(env, { side, name, email, phone, address, service, page }) {
+  const row = (k, v) => `<tr><td style="padding:6px 0;color:#7a746a">${k}</td><td style="padding:6px 0;text-align:right">${esc(v)}</td></tr>`;
+  const html = `
+    <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#153238">
+      <h2 style="margin:0 0 8px">New quote request (${side === 'commercial' ? 'business' : 'home'})</h2>
+      <p style="color:#3d4a4d;margin:0 0 8px">They saw their price on the website. It's also listed in the admin page under Quote requests.</p>
+      <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px">
+        ${row('Name', name)}${row('Email', email)}${row('Phone', phone)}${row('Address', address)}${row('Service', service)}${page ? row('Page', page) : ''}
+      </table>
+    </div>
+  `;
+  await sendGmail(env, {
+    to: CONTACT_INBOX,
+    subject: side === 'commercial' ? 'New business quote request' : 'New home quote request',
+    html,
+    replyTo: email,
+  });
+}
+
 // Thank-you auto-reply to the person who filled in the Contact Us form,
 // sent through Resend, with Brevo as the backup (sendOutboundEmail below),
 // rather than Gmail. Returns { status, messageId?, error? } so the caller

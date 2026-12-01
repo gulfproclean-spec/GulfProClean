@@ -6,6 +6,7 @@ import './pricing-model.js';
 import { computeBookingPricing, taxRateFor } from './functions/_lib/pricing.js';
 import { subscriptionBilling } from './functions/_lib/subscription-billing.js';
 const M = globalThis.GPC_PRICING;
+const OFFER_NOW = Date.parse('2026-12-01T18:00:00Z'); // while the new-customer offer runs (it ends Dec 7 2026)
 
 let checks = 0;
 const failures = [];
@@ -41,7 +42,7 @@ for (const addonMode of ['none', 'every', 'once', 'mixed']) {
     : [{ name: offered[0], occurrences: visits }, { name: offered[1], occurrences: 1 }];
   const extraAddons = addonMode === 'mixed' ? [{ name: offered[2] }] : [];
   const req = { page: 'commercial', tier, booking: 'Monthly', months, frequency, ...input, addons, extraAddons };
-  const p = await computeBookingPricing(null, req, isFirstTime);
+  const p = await computeBookingPricing(null, req, isFirstTime, { now: OFFER_NOW });
   p.isFirstTimeForTest = isFirstTime;
   const b = subscriptionBilling(bookingRow('commercial', req, p), 'test');
   const where = `${propertyType} ${tier} ${months}mo ${vpw}x ${addonMode} first=${isFirstTime}`;
@@ -100,7 +101,7 @@ for (const addonMode of ['none', 'every', 'once', 'mixed']) {
     : [{ name: 'Inside oven', occurrences: visits }, { name: 'Inside refrigerator', occurrences: 1 }];
   const req = { page: 'residential', tier: 'Essential', booking: 'Monthly', months, frequency: freq, ...home, addons, extraAddons: [] };
   for (const isFirstTime of [false, true]) {
-  const p = await computeBookingPricing(fakeSql, req, isFirstTime);
+  const p = await computeBookingPricing(fakeSql, req, isFirstTime, { now: OFFER_NOW });
   p.isFirstTimeForTest = isFirstTime;
   const b = subscriptionBilling(bookingRow('residential', req, p), 'test');
   const where = `residential ${months}mo ${freq} ${addonMode} ft=${isFirstTime}`;

@@ -43,7 +43,8 @@ const DEFAULT_PRICING_COMMERCIAL = [
 const COM_STARTER_PROPERTY = { sqft: 1500, restrooms: 2, breakRooms: 1, offices: 4, entrances: 1 };
 
 // The new-customer offer, in one line, wherever a page mentions it.
-const NEW_CUSTOMER_LINE = "New customers: 50% off your first visit on Biweekly & Monthly plans";
+// Limited time: bookings made through Dec 7 2026 (pricing-model.js NEW_CUSTOMER_OFFER).
+const NEW_CUSTOMER_LINE = "New customers: 50% off your first visit on Biweekly & Monthly plans booked by Dec 7";
 
 // The published commercial rate card: per-visit rates per sq ft by how often
 // we clean, for the Essential tier at a standard office. Read straight from
@@ -106,9 +107,11 @@ function RateCard({ navy, gold }) {
   return (
     <div id="rate-card" style={{ border: "1px solid #e3ded2", borderRadius: 8, background: "#fff", padding: "22px 24px", marginTop: 24 }}>
       <p style={{ fontSize: 13, fontWeight: 600, color: navy, margin: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>Rate card · per visit, per sq ft</p>
-      <p style={{ fontSize: 14, color: OFFER_RED, fontWeight: 700, margin: "8px 0 0" }}>
-        ⭐ {NEW_CUSTOMER_LINE}.
-      </p>
+      {GPC_PRICING.newCustomerOfferActive() && (
+        <p style={{ fontSize: 14, color: OFFER_RED, fontWeight: 700, margin: "8px 0 0" }}>
+          ⭐ {NEW_CUSTOMER_LINE}.
+        </p>
+      )}
       <div style={{ overflowX: "auto", marginTop: 14 }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 380 }}>
           <thead>
@@ -258,7 +261,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
           <>
             <p id="recurring-plans" style={{ fontSize: 20, fontWeight: 500, color: navy, marginTop: 56, marginBottom: 0, scrollMarginTop: 90 }}>Recurring plans</p>
             <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, clinics, shops and restaurants, billed as one monthly price. The monthly plan has no contract: cancel anytime, with no minimum term and no fee to end it. A 6- or 12-month term (26 or 52 weeks) lowers the rate further. The more often we come, the lower the rate per visit.</p>
-            <p style={{ fontSize: 14, color: OFFER_RED, fontWeight: 700, marginTop: 6, maxWidth: "56ch" }}>⭐ {NEW_CUSTOMER_LINE}, then the plan rate.</p>
+            {GPC_PRICING.newCustomerOfferActive() && <p style={{ fontSize: 14, color: OFFER_RED, fontWeight: 700, marginTop: 6, maxWidth: "56ch" }}>⭐ {NEW_CUSTOMER_LINE}, then the plan rate.</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
               {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
                 <div key={name} style={{ border: `1px solid ${badge ? gold : (booking === "Subscription" ? gold : "#d8d3c8")}`, boxShadow: badge ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "30px 26px", background: "#fff", cursor: "pointer", position: "relative" }}>
@@ -399,9 +402,9 @@ function Calculator({ navy, gold, pricing, preset }) {
     setBooking("Monthly");
     setPresetNotice(true);
   }, [preset]);
-  const [firstName, setFirstName] = React.useState("");
-  const [lastName, setLastName] = React.useState("");
-  const [phone, setPhone] = React.useState("");
+  const [firstName, setFirstName] = React.useState(() => quoteLeadField("firstName"));
+  const [lastName, setLastName] = React.useState(() => quoteLeadField("lastName"));
+  const [phone, setPhone] = React.useState(() => quoteLeadField("phone"));
   const [addressLine1, setAddressLine1] = React.useState("");
   const [unit, setUnit] = React.useState("");
   const [city, setCity] = React.useState("");
@@ -784,10 +787,10 @@ function Calculator({ navy, gold, pricing, preset }) {
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>First {months >= 1 ? "month" : "bill"} ${money(firstBillWithTax)}, including ${money(oneTimeAddons * (1 + FL_TAX_RATE))} in one-time add-ons with tax.</p>
                   )}
                   {newCustomerOffer && newCustomerOffer.total > 0 && (
-                    <p style={{ fontSize: 13.5, color: "#fca5a5", fontWeight: 700, margin: "6px 0 0" }}>⭐ New customer? Your first visit is half price: ${money(newCustomerOffer.total * (1 + FL_TAX_RATE))} off your first bill with tax, confirmed at booking.</p>
+                    <p style={{ fontSize: 13.5, color: "#fca5a5", fontWeight: 700, margin: "6px 0 0" }}>⭐ New customer? Your first visit is half price: ${money(newCustomerOffer.total * (1 + FL_TAX_RATE))} off your first bill with tax, confirmed at booking. Book by Dec 7.</p>
                   )}
-                  {booking === "One-time" && (
-                    <p style={{ fontSize: 12.5, color: "#fca5a5", fontWeight: 700, margin: "4px 0 0" }}>⭐ New customers get 50% off the first visit on a Biweekly or Monthly plan.</p>
+                  {booking === "One-time" && GPC_PRICING.newCustomerOfferActive() && (
+                    <p style={{ fontSize: 12.5, color: "#fca5a5", fontWeight: 700, margin: "4px 0 0" }}>⭐ New customers get 50% off the first visit on a Biweekly or Monthly plan booked by Dec 7.</p>
                   )}
                   {isTerm && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>{months} monthly bills over {months >= 12 ? 52 : 26} weeks ({visitsCount} visits), starting on the date you pick. Term total ${money(totalWithTax)} with tax.</p>
