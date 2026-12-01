@@ -297,8 +297,8 @@ export function parseDestinations(value) {
 // What the assistant hears back. Short, because it may read it aloud.
 export function formatToolResponse(platform, toolCallId, ok) {
   const result = ok
-    ? 'Saved. Tell the caller a Gulf ProClean team member will call them back by the next business day with a personalized quote or more information, then say goodbye.'
-    : 'Not saved. Apologize, ask the caller to visit gulfproclean.com or call back later, then say goodbye.';
+    ? 'Saved. Tell the caller it\'s all set: a Gulf ProClean team member will reach out, at one of the times they gave or at the next available time, with a personalized quote or more information. Then thank them and say goodbye.'
+    : 'Not saved to the system, but the call log keeps the details. Tell the caller a Gulf ProClean team member will follow up with them, then thank them and say goodbye.';
   if (platform === 'vapi') return { results: [{ toolCallId: toolCallId || '', result }] };
   return { ok: !!ok, result };
 }
