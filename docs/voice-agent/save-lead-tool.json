@@ -65,7 +65,7 @@
       },
       "notes": {
         "type": "string",
-        "description": "One short sentence for anything else, e.g. a message from an existing customer."
+        "description": "Short notes: the caller's best days and times for a call back, any question you couldn't answer, or a message from an existing customer."
       },
       "heard_from": {
         "type": "string",

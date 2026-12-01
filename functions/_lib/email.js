@@ -357,7 +357,7 @@ export async function sendPhoneLeadNotificationEmail(env, { name, rows }) {
   const html = `
     <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#153238">
       <h2 style="margin:0 0 8px">New phone lead</h2>
-      <p style="color:#3d4a4d;margin:0">Taken by the AI phone assistant. Call them back by the next business day.</p>
+      <p style="color:#3d4a4d;margin:0">Taken by the AI phone assistant. Call them back at a time they gave (see Notes), or by the next business day.</p>
       <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px">${body}</table>
     </div>
   `;
