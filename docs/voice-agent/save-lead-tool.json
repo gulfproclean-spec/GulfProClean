@@ -20,6 +20,14 @@
         "type": "string",
         "description": "Street address, only if the caller offered it."
       },
+      "service_type": {
+        "type": "string",
+        "enum": [
+          "residential",
+          "commercial"
+        ],
+        "description": "Residential for homes, condos, Airbnbs and other vacation rentals; commercial for offices, stores and other businesses."
+      },
       "property_type": {
         "type": "string",
         "enum": [

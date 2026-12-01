@@ -115,6 +115,18 @@ await t('lead source', () => {
   assert.match(s, /Heard about us: Referral \(friend, neighbor, family\) \(my neighbor Jane\)/);
   assert.match(L.buildSummary(src('', '')), /Heard about us: Not given/);
 });
+await t('residential or commercial', () => {
+  const st = (v, pt) => L.normalizeLead({ name: 'A', service_type: v, property_type: pt }).lead.service_type;
+  assert.equal(st('residential', 'home'), 'residential');
+  assert.equal(st('commercial', 'business'), 'commercial');
+  assert.equal(st('', 'vacation_rental'), 'residential');
+  assert.equal(st('Airbnb', ''), 'residential');
+  assert.equal(st('rentals', ''), 'residential');
+  assert.equal(st('', 'business'), 'commercial');
+  assert.equal(st('office', ''), 'commercial');
+  assert.equal(st('', 'other'), '');
+  assert.match(L.buildSummary(L.normalizeLead({ name: 'A', property_type: 'vacation_rental' }).lead), /Type: Residential\nProperty: Vacation rental/);
+});
 await t('which line', () => {
   assert.equal(L.detectLine({ phoneNumber: { number: '+19045260357' }, customer: { number: '+18506775077' } }), 'assistant_line');
   assert.equal(L.detectLine({ phoneCallProviderDetails: { sipHeaders: { Diversion: '<sip:+18506775077@carrier>' } } }), 'business_line');

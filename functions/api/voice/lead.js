@@ -79,14 +79,15 @@ export async function onRequestPost({ env, request }) {
   try {
     const rows = await sql`
       insert into phone_leads (platform, call_id, name, callback_number, caller_id, city, address,
-        property_type, service, size, frequency, timing, email, notes, lead_source, source_detail, line, summary)
+        property_type, service_type, service, size, frequency, timing, email, notes, lead_source, source_detail, line, summary)
       values (${n(lead.platform)}, ${n(lead.call_id)}, ${n(lead.name)}, ${n(lead.callback_number)}, ${n(lead.caller_id)},
-        ${n(lead.city)}, ${n(lead.address)}, ${n(lead.property_type)}, ${n(lead.service)}, ${n(lead.size)},
+        ${n(lead.city)}, ${n(lead.address)}, ${n(lead.property_type)}, ${n(lead.service_type)}, ${n(lead.service)}, ${n(lead.size)},
         ${n(lead.frequency)}, ${n(lead.timing)}, ${n(lead.email)}, ${n(lead.notes)},
         ${n(lead.lead_source)}, ${n(lead.source_detail)}, ${n(lead.line)}, ${summary})
       on conflict (platform, call_id) where call_id is not null and call_id <> '' do update set
         name = excluded.name, callback_number = excluded.callback_number, caller_id = excluded.caller_id,
         city = excluded.city, address = excluded.address, property_type = excluded.property_type,
+        service_type = excluded.service_type,
         service = excluded.service, size = excluded.size, frequency = excluded.frequency,
         timing = excluded.timing, email = excluded.email, notes = excluded.notes,
         lead_source = excluded.lead_source, source_detail = excluded.source_detail, line = excluded.line,
@@ -98,7 +99,7 @@ export async function onRequestPost({ env, request }) {
     // A repeated save for the same call updates the row but doesn't email twice.
     if (saved && !rows[0].inserted) sendEmail = false;
   } catch {
-    // phone_leads missing (migration 041 not run yet) or a database hiccup:
+    // phone_leads missing (migrations 041/042 not run yet) or a database hiccup:
     // keep the lead where website messages already go, so it isn't lost.
     try {
       await sql`

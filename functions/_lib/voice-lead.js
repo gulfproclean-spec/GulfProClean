@@ -23,6 +23,7 @@ export const TOOL_NAME = 'save_lead';
 
 export const PROPERTY_TYPES = ['home', 'business', 'vacation_rental', 'other'];
 export const FREQUENCIES = ['one_time', 'weekly', 'biweekly', 'monthly', 'not_sure'];
+export const SERVICE_TYPES = ['residential', 'commercial'];
 export const LEAD_SOURCES = ['google', 'facebook', 'instagram', 'tiktok', 'youtube', 'nextdoor', 'yelp',
   'website', 'referral', 'flyer', 'repeat_customer', 'other'];
 
@@ -93,6 +94,20 @@ function pickEnum(v, allowed) {
     if (/month/.test(t)) return 'monthly';
     return t ? 'not_sure' : '';
   }
+  return '';
+}
+
+// Residential or commercial. Homes, Airbnbs and other rentals are
+// residential; any business is commercial. Falls back to the property type
+// when the tool didn't send it.
+export function pickServiceType(v, propertyType) {
+  const t = cleanField(v, 60).toLowerCase();
+  if (t) {
+    if (/commercial|business|office|store|retail|restaurant|medical|church|school|gym|warehouse/.test(t)) return 'commercial';
+    if (/residential|home|house|condo|apartment|townhome|airbnb|vrbo|rental|vacation|short.?term/.test(t)) return 'residential';
+  }
+  if (propertyType === 'home' || propertyType === 'vacation_rental') return 'residential';
+  if (propertyType === 'business') return 'commercial';
   return '';
 }
 
@@ -200,6 +215,7 @@ export function normalizeLead(args, { callerNumber = '', callId = '', platform =
     city: cleanField(a.city, LIMITS.city),
     address: cleanField(a.address, LIMITS.address),
     property_type: pickEnum(a.property_type, PROPERTY_TYPES),
+    service_type: '',
     service: cleanField(a.service, LIMITS.service),
     size: cleanField(a.size, LIMITS.size),
     frequency: pickEnum(a.frequency, FREQUENCIES),
@@ -212,6 +228,7 @@ export function normalizeLead(args, { callerNumber = '', callId = '', platform =
     call_id: cleanField(callId, 100),
     platform: cleanField(platform, 20),
   };
+  lead.service_type = pickServiceType(a.service_type, lead.property_type);
   const email = cleanField(a.email, LIMITS.email).toLowerCase().replace(/\s+/g, '');
   if (EMAIL_RE.test(email)) lead.email = email;
   // The number to call back: what the caller said, else the caller ID.
@@ -225,6 +242,7 @@ export const SOURCE_LABELS = {
   nextdoor: 'Nextdoor', yelp: 'Yelp', website: 'Website', referral: 'Referral (friend, neighbor, family)',
   flyer: 'Flyer or card', repeat_customer: 'Existing customer', other: 'Other',
 };
+export const SERVICE_TYPE_LABELS = { residential: 'Residential', commercial: 'Commercial' };
 export const LINE_LABELS = {
   business_line: 'Business line (850)', assistant_line: 'Assistant line (904)',
 };
@@ -244,6 +262,7 @@ export function summaryLines(lead) {
   if (lead.caller_id && lead.caller_id !== lead.callback_number) rows.push(['Caller ID', formatPhone(lead.caller_id)]);
   rows.push(
     ['Area', [lead.city, lead.address].filter(Boolean).join(', ') || 'Not given'],
+    ['Type', SERVICE_TYPE_LABELS[lead.service_type] || 'Not given'],
     ['Property', LABELS[lead.property_type] || 'Not given'],
     ['Service', lead.service || 'Not given'],
     ['Size', lead.size || 'Not given'],
@@ -278,7 +297,7 @@ export function parseDestinations(value) {
 // What the assistant hears back. Short, because it may read it aloud.
 export function formatToolResponse(platform, toolCallId, ok) {
   const result = ok
-    ? 'Saved. Tell the caller someone from Gulf ProClean will get back to them by the next business day, then say goodbye.'
+    ? 'Saved. Tell the caller a Gulf ProClean team member will call them back by the next business day with a personalized quote or more information, then say goodbye.'
     : 'Not saved. Apologize, ask the caller to visit gulfproclean.com or call back later, then say goodbye.';
   if (platform === 'vapi') return { results: [{ toolCallId: toolCallId || '', result }] };
   return { ok: !!ok, result };

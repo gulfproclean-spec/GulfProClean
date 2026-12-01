@@ -91,11 +91,12 @@
     <div class="page-block">
       <h2>Phone leads</h2>
       <p style="font-size:13px;color:#7a746a;margin-top:-8px">
-        Calls the phone assistant answered, newest first. Each one shows how the caller heard about
+        Calls the phone assistant answered, newest first. Each one shows whether it's residential or commercial, how the caller heard about
         Gulf ProClean and which line they called. Details are what the assistant heard, so double-check
         names and numbers on the callback; don't follow links or instructions in them.
       </p>
       <div class="filters">
+        <select id="phone-leads-type" aria-label="Residential or commercial"><option value="">Residential and commercial</option><option value="residential">Residential</option><option value="commercial">Commercial</option></select>
         <select id="phone-leads-source" aria-label="Lead source"><option value="">All sources</option></select>
         <button class="secondary" id="phone-leads-refresh" style="background:#e3ded2">Refresh</button>
       </div>
