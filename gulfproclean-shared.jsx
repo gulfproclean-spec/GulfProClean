@@ -535,7 +535,13 @@ function PromoBanner({ navy = NAVY, gold = GOLD, side }) {
       <div role="region" aria-label="New customer offer" style={{ background: "linear-gradient(135deg, #b91c1c, #c2410c)", color: "#fff", padding: "14px 20px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "10px 18px", textAlign: "center" }}>
         <span style={{ background: "#fff", color: "#b91c1c", fontWeight: 800, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", padding: "4px 10px", borderRadius: 999 }}>New customers</span>
         <span style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <span style={{ fontWeight: 800, fontSize: "clamp(21px, 3.4vw, 28px)", lineHeight: 1.15, letterSpacing: "-0.01em" }}>50% OFF your first service</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+            <span style={{ flex: "none", width: 96, height: 92, background: "#fde047", clipPath: "polygon(50% 0%,61.2% 34.5%,97.6% 34.5%,68.2% 55.9%,79.4% 90.5%,50% 69.1%,20.6% 90.5%,31.8% 55.9%,2.4% 34.5%,38.8% 34.5%)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", paddingTop: 10, color: "#b91c1c", fontWeight: 900, lineHeight: 0.95 }}>
+              <span style={{ fontSize: 21, letterSpacing: "-0.02em" }}>50%</span>
+              <span style={{ fontSize: 12, letterSpacing: "0.06em" }}>OFF</span>
+            </span>
+            <span style={{ fontWeight: 800, fontSize: "clamp(21px, 3.4vw, 28px)", lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>your first service</span>
+          </span>
           <span style={{ fontWeight: 700, fontSize: 14.5, marginTop: 3 }}>Biweekly &amp; monthly plans only</span>
         </span>
         <span style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>

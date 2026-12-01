@@ -27,6 +27,10 @@
 // clamp and monthlyDiscountFor for the current ladder.
 // ---------------------------------------------------------------------------
 
+// Every other mention of the new-customer 50% uses the banner's red with a star.
+const OFFER_RED = "#b91c1c";
+const OFFER_BOX = { background: "linear-gradient(135deg, #b91c1c, #c2410c)", color: "#fff", borderRadius: 6, fontWeight: 800, boxShadow: "0 8px 28px rgba(185,28,28,0.28)", letterSpacing: "0.01em" };
+
 const DEFAULT_PRICING_COMMERCIAL = [
   { band_order: 1, band_label: "1× Weekly", max_sqft: null, essential: 175, preferred: 225, premium: 325, unavailable: false },
   { band_order: 2, band_label: "2× Weekly", max_sqft: null, essential: 161, preferred: 207, premium: 299, unavailable: false },
@@ -103,8 +107,8 @@ function RateCard({ navy, gold }) {
   return (
     <div id="rate-card" style={{ border: "1px solid #e3ded2", borderRadius: 8, background: "#fff", padding: "22px 24px", marginTop: 24 }}>
       <p style={{ fontSize: 13, fontWeight: 600, color: navy, margin: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>Rate card · per visit, per sq ft</p>
-      <p style={{ fontSize: 14, color: "#8a6221", fontWeight: 600, margin: "8px 0 0" }}>
-        {NEW_CUSTOMER_LINE}.
+      <p style={{ fontSize: 14, color: OFFER_RED, fontWeight: 700, margin: "8px 0 0" }}>
+        ⭐ {NEW_CUSTOMER_LINE}.
       </p>
       <div style={{ overflowX: "auto", marginTop: 14 }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 380 }}>
@@ -222,10 +226,10 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
     <section id="plans" style={{ background: CREAM, padding: "56px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         <Kicker gold="#8a6221">Booking</Kicker>
-        <div style={{ position: "relative", background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, borderRadius: 6, padding: "16px 26px", marginTop: 8, marginBottom: 28, display: "inline-flex", alignItems: "center", gap: 12, fontSize: 15.5, fontWeight: 700, boxShadow: `0 8px 28px ${gold}55`, border: `1px solid ${navy}22`, letterSpacing: "0.01em" }}>
-          <span style={{ fontSize: 20, lineHeight: 1 }}>✦</span>
+        <div style={{ ...OFFER_BOX, position: "relative", padding: "16px 26px", marginTop: 8, marginBottom: 28, display: "inline-flex", alignItems: "center", gap: 12, fontSize: 15.5 }}>
+          <span style={{ fontSize: 20, lineHeight: 1 }}>⭐</span>
           {NEW_CUSTOMER_LINE}
-          <span style={{ fontSize: 20, lineHeight: 1 }}>✦</span>
+          <span style={{ fontSize: 20, lineHeight: 1 }}>⭐</span>
         </div>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 36, color: navy, margin: 0, maxWidth: 640 }}>Book once, or let us handle it on repeat</h1>
         <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Pricing scales with your facility's scope — <a href="commercial-quote.html" style={{ color: "#8a6221" }}>see your exact price</a> on the pricing page. Plan discounts are a limited-time offer.</p>
@@ -260,7 +264,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
           <>
             <p id="recurring-plans" style={{ fontSize: 20, fontWeight: 500, color: navy, marginTop: 56, marginBottom: 0, scrollMarginTop: 90 }}>Recurring plans</p>
             <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, clinics, shops and restaurants, billed as one monthly price. The monthly plan has no contract: cancel anytime, with no minimum term and no fee to end it. A 6- or 12-month term (26 or 52 weeks) lowers the rate further. The more often we come, the lower the rate per visit.</p>
-            <p style={{ fontSize: 14, color: "#8a6221", fontWeight: 600, marginTop: 6, maxWidth: "56ch" }}>{NEW_CUSTOMER_LINE}, then the plan rate.</p>
+            <p style={{ fontSize: 14, color: OFFER_RED, fontWeight: 700, marginTop: 6, maxWidth: "56ch" }}>⭐ {NEW_CUSTOMER_LINE}, then the plan rate.</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
               {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
                 <div key={name} style={{ border: `1px solid ${badge ? gold : (booking === "Subscription" ? gold : "#d8d3c8")}`, boxShadow: badge ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "30px 26px", background: "#fff", cursor: "pointer", position: "relative" }}>
@@ -570,8 +574,8 @@ function Calculator({ navy, gold, pricing, preset }) {
   return (
     <section id="calculator" style={{ background: navy, padding: "48px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1000, margin: "0 auto" }}>
-        <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, borderRadius: 6, padding: "16px 26px", marginBottom: 24, textAlign: "center", fontWeight: 700, fontSize: 16 }}>
-          ✦ {NEW_CUSTOMER_LINE} ✦
+        <div style={{ ...OFFER_BOX, padding: "16px 26px", marginBottom: 24, textAlign: "center", fontSize: 16 }}>
+          ⭐ {NEW_CUSTOMER_LINE} ⭐
         </div>
         <Kicker gold="#d9a94a">Pricing</Kicker>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 28, color: "#fff", margin: 0, maxWidth: 640 }}>Estimate your commercial price</h1>
@@ -789,10 +793,10 @@ function Calculator({ navy, gold, pricing, preset }) {
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>First {months >= 1 ? "month" : "bill"} ${money(firstBillWithTax)}, including ${money(oneTimeAddons * (1 + FL_TAX_RATE))} in one-time add-ons with tax.</p>
                   )}
                   {newCustomerOffer && newCustomerOffer.total > 0 && (
-                    <p style={{ fontSize: 13.5, color: "#9ee6a8", fontWeight: 600, margin: "6px 0 0" }}>New customer? Your first visit is half price: ${money(newCustomerOffer.total * (1 + FL_TAX_RATE))} off your first bill with tax, confirmed at booking.</p>
+                    <p style={{ fontSize: 13.5, color: "#fca5a5", fontWeight: 700, margin: "6px 0 0" }}>⭐ New customer? Your first visit is half price: ${money(newCustomerOffer.total * (1 + FL_TAX_RATE))} off your first bill with tax, confirmed at booking.</p>
                   )}
                   {booking === "One-time" && (
-                    <p style={{ fontSize: 12.5, color: "rgba(255,255,255,0.6)", margin: "4px 0 0" }}>New customers get 50% off the first visit on a Biweekly or Monthly plan.</p>
+                    <p style={{ fontSize: 12.5, color: "#fca5a5", fontWeight: 700, margin: "4px 0 0" }}>⭐ New customers get 50% off the first visit on a Biweekly or Monthly plan.</p>
                   )}
                   {isTerm && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>{months} monthly bills over {months >= 12 ? 52 : 26} weeks ({visitsCount} visits), starting on the date you pick. Term total ${money(totalWithTax)} with tax.</p>
