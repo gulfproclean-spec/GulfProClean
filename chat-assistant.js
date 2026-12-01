@@ -39,6 +39,7 @@
   // Every link the assistant can show. Answers refer to these by key.
   var PAGES = {
     contact:     { href: '/contact.html', text: 'Send us a message' },
+    areas:       { href: '/service-areas.html', text: 'See every area we serve' },
     resQuote:    { href: '/residential-quote.html', text: 'Get my home price' },
     comQuote:    { href: '/commercial-quote.html', text: 'Get my business price' },
     resPlans:    { href: '/residential-plans.html', text: 'Home plans' },
@@ -55,15 +56,12 @@
   };
   function L(key, text) { return { link: key, text: text }; }
 
-  var SERVED = ['pensacola', 'gulf breeze', 'navarre', 'fort walton beach', 'fort walton', 'fwb', 'destin',
-    'niceville', 'miramar beach', 'miramar', 'santa rosa beach', 'panama city beach', 'pcb'];
-  var SERVED_LABEL = 'Pensacola, Gulf Breeze, Navarre, Fort Walton Beach, Destin, Niceville, Miramar Beach, Santa Rosa Beach and Panama City Beach';
+  // Longest names first so 'panama city beach' wins over 'panama city'.
+  var SERVED = ['blue mountain beach', 'fort walton beach', 'panama city beach', 'santa rosa beach', 'dune allen beach', 'watersound beach', 'pensacola beach', 'okaloosa island', 'seagrove beach', 'rosemary beach', 'miramar beach', 'navarre beach', 'emerald coast', 'grayton beach', 'blue mountain', 'south walton', 'perdido key', 'mary esther', 'water color', 'water sound', 'inlet beach', 'fort walton', 'gulf breeze', 'panama city', 'watersound', 'valparaiso', 'dune allen', 'alys beach', 'watercolor', 'pensacola', 'niceville', 'shalimar', 'seagrove', 'thirty a', 'perdido', 'miramar', 'navarre', 'grayton', 'seaside', 'destin', 'fwb', '30a', 'pcb'];
+  var SERVED_LABEL = 'Pensacola area (Pensacola, Pensacola Beach, Perdido Key, Gulf Breeze, Navarre, Navarre Beach); Fort Walton Beach and Destin (Mary Esther, Fort Walton Beach, Okaloosa Island, Shalimar, Niceville, Valparaiso, Destin); Miramar Beach and 30A (Miramar Beach, Santa Rosa Beach, Dune Allen Beach, Blue Mountain Beach, Grayton Beach, WaterColor, Seaside, Seagrove Beach, WaterSound, Alys Beach, Rosemary Beach, Inlet Beach); Panama City Beach (Panama City Beach, Panama City)';
   // Nearby places the site doesn't list. The assistant never says yes or no
   // for these; it asks the visitor to check with the team.
-  var NEARBY = ['crestview', 'milton', 'pace', 'mary esther', 'shalimar', 'valparaiso', 'freeport', 'defuniak',
-    'perdido', 'perdido key', 'seaside', 'rosemary beach', 'inlet beach', '30a', 'watercolor', 'alys beach',
-    'panama city', 'lynn haven', 'mexico beach', 'okaloosa island', 'eglin', 'hurlburt', 'cantonment',
-    'gulf shores', 'orange beach', 'mobile', 'tallahassee', 'callaway', 'baker', 'holt', 'bluewater bay'];
+  var NEARBY = ['crestview', 'milton', 'pace', 'freeport', 'defuniak', 'lynn haven', 'mexico beach', 'eglin', 'hurlburt', 'cantonment', 'gulf shores', 'orange beach', 'mobile', 'tallahassee', 'callaway', 'baker', 'holt', 'bluewater bay'];
 
   // -- Text matching ---------------------------------------------------------
 
@@ -338,8 +336,8 @@
       phrases: { 'service area': 5, 'do you come to': 4, 'do you serve': 5, 'where are you': 4, 'come out to': 3, 'emerald coast': 3, 'my area': 4 },
       answer: function () {
         return [
-          ['We serve homes and businesses from Pensacola to Panama City Beach, including ' + SERVED_LABEL + '.'],
-          ['Not sure if your address is covered? ', L('contact', 'Send us a message'), ' and we\u2019ll check.']
+          ['We serve homes and businesses from Pensacola to Panama City Beach, including 30A: ' + SERVED_LABEL + '.'],
+          [L('areas'), '. Not sure if your address is covered? ', L('contact', 'Send us a message'), ' and we\u2019ll check.']
         ];
       },
       chips: ['Get a price', 'Book a cleaning']
@@ -914,7 +912,7 @@
         var kind = topic && SERVICE_IN_PLACE[topic.id];
         out.bubbles = [[kind
             ? 'Yes, we do ' + kind + ' in ' + titleCase(served) + '. Our service area runs from Pensacola to Panama City Beach.'
-            : 'Yes, ' + titleCase(served) + ' is in our service area. We cover ' + SERVED_LABEL + '.'],
+            : 'Yes, ' + titleCase(served) + ' is in our service area, which runs from Pensacola to Panama City Beach, including 30A.'],
           ['Want to see your price? ', L('resQuote'), '  \u00b7  ', L('comQuote')]];
       } else {
         out.bubbles = [[titleCase(nearby) + ' isn\u2019t on the list of areas our site names, which runs from Pensacola to Panama City Beach. ',

@@ -181,5 +181,18 @@ if (C.compareData.rangeProperties.commercial.large.sqft > 5000) { fail++; consol
   for (const c of offered) if (/compar/i.test(c)) { fail++; console.log('FAIL a chip offers comparisons:', c); }
   if (Object.keys(C.chips).some(k => /compar/i.test(k))) { fail++; console.log('FAIL compare chip still mapped'); } }
 
+// Service area: every coastal town from Pensacola to Panama City Beach, plus 30A.
+for (const [q, place] of [['do you clean in Seaside?', 'Seaside'], ['do you service 30A', '30A'], ['Pensacola Beach', 'Pensacola Beach'],
+    ['rosemary beach house cleaning', 'Rosemary Beach'], ['panama city beach', 'Panama City Beach'], ['Panama City', 'Panama City'],
+    ['do you clean in Watercolor', 'Watercolor'], ['Navarre Beach condo', 'Navarre Beach']]) {
+  const r = C.reply(q, { side: null, misses: 0 }); const t = flat(r.bubbles);
+  if (r.topic !== 'area' || !t.includes(place) || !/Yes, /.test(t)) { fail++; console.log('FAIL served place', q, '->', r.topic, t); } }
+{ const t = flat(C.reply('Do you service Crestview', { side: null, misses: 0 }).bubbles);
+  if (!/isn\u2019t on the list|isn’t on the list/.test(t)) { fail++; console.log('FAIL Crestview should be ask-the-team', t); } }
+{ const t = flat(C.reply('what areas do you serve', { side: null, misses: 0 }).bubbles);
+  for (const w of ['30A', 'Seaside', 'Pensacola Beach', 'Perdido Key', 'Okaloosa Island', 'Inlet Beach', 'See every area we serve'])
+    if (!t.includes(w)) { fail++; console.log('FAIL area answer missing', w); } }
+if (C.pages.areas?.href !== '/service-areas.html') { fail++; console.log('FAIL areas link'); }
+
 console.log(fail ? `${fail} failure(s)` : `all ${CASES.length} questions routed correctly, plan comparisons match the site`);
 process.exit(fail ? 1 : 0);

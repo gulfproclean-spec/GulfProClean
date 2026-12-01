@@ -56,13 +56,13 @@
       '<footer style="padding:48px clamp(20px,5vw,56px) 48px;max-width:1100px;margin:60px auto 0;font-size:13px;color:#7a746a;border-top:1px solid ' + RULE + ';">' +
       '<div style="display:flex;gap:22px;flex-wrap:wrap;margin-bottom:14px;">' +
       ['index.html|Home', 'residential.html|Residential', 'commercial.html|Commercial', 'careers.html|Careers',
-       'vendors.html|Vendors &amp; Subcontractors', 'contact.html|Contact', 'account.html|My Account']
+       'vendors.html|Vendors &amp; Subcontractors', 'service-areas.html|Service Areas', 'contact.html|Contact', 'account.html|My Account']
         .map(function (p) { var x = p.split('|'); return '<a href="' + x[0] + '" style="color:' + GOLD_DARK + ';">' + x[1] + '</a>'; })
         .join('') +
       '</div>' +
       // Social and review profiles: one list, kept in social-links.js.
       (window.GPC_SOCIAL ? window.GPC_SOCIAL.sectionHtml() : '') +
-      'Gulf ProClean — a veteran-owned, family-operated business serving homes and businesses from Pensacola to Panama City Beach.' +
+      'Gulf ProClean — a veteran-owned, family-operated business serving homes and businesses from Pensacola to Panama City Beach, including 30A.' +
       '<div style="margin-top:10px;">Gulf ProClean is an equal opportunity employer. ' +
       '<a href="careers-process.html" style="color:' + GOLD_DARK + ';">Hiring process &amp; applicant notices →</a></div>' +
       '</footer>';
