@@ -201,7 +201,8 @@ await t('offer matches the chat', () => {
 });
 await t('prompt has no dollar prices and says it is an AI', () => {
   assert.ok(!/\$\d/.test(prompt));
-  assert.match(prompt, /I'm the company's AI assistant/);
+  assert.match(prompt, /this is the assistant/);
+  assert.match(prompt, /say you're an automated assistant/);
   assert.match(prompt, /Never claim to be human/);
   assert.match(prompt, /5,000 square feet get a custom quote/);
 });

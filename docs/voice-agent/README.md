@@ -22,7 +22,8 @@ forwarding the business line, and merging this code.
 ## How a call goes
 
 1. Caller rings the AI number (or the business line forwards to it).
-2. The assistant says it's Gulf ProClean's AI assistant and asks a few short
+2. The assistant greets the caller as Gulf ProClean's assistant (if asked, it
+   says it's an automated assistant, never a person) and asks a few short
    questions: home or business, service, city, size, how often, when, name,
    callback number.
 3. It reads the details back and calls `save_lead`.
