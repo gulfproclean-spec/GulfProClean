@@ -153,6 +153,7 @@ for (const q of ['any discounts?', 'how much do you charge?', 'monthly vs one-ti
   if (/on any plan/i.test(t)) { fail++; console.log(`FAIL ${side} "${q}" still says a discount on any plan`); }
   if (/10% off (the|your) first/i.test(t) || /first month/i.test(t)) { fail++; console.log(`FAIL ${side} "${q}" still offers the old 10%`); }
   if (/50%/.test(t) && !/first visit/.test(t)) { fail++; console.log(`FAIL ${side} "${q}" 50% without "first visit"`); }
+  if (Date.now() >= Date.parse('2026-12-08T06:00:00Z') && /50%/.test(t)) { fail++; console.log(`FAIL ${side} "${q}" mentions 50% after the offer ended`); }
 }
 for (const side of ['commercial', 'residential', null]) {
   const t = flat(C.reply('any discounts?', { side, misses: 0 }).bubbles);

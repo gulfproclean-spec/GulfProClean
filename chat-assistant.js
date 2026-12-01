@@ -252,7 +252,7 @@
         if (side === 'commercial') {
           return [
             ['There\u2019s no one-size price. It\u2019s based on your facility\u2019s size, restrooms and service areas. Our estimator shows your price in under a minute, no account needed: ', L('comQuote'), '.'],
-            ['Recurring plans cost less per visit, and ' + COMMERCIAL_FIRST_MONTH + ' Sites over 5,000 sq ft get special pricing with a custom quote' + largeSiteStart() + ': ', L('contact', 'send us a message'), '.']
+            [(OFFER_RUNNING ? 'Recurring plans cost less per visit, and ' + COMMERCIAL_FIRST_MONTH : 'Recurring plans cost less per visit.') + ' Sites over 5,000 sq ft get special pricing with a custom quote' + largeSiteStart() + ': ', L('contact', 'send us a message'), '.']
           ];
         }
         if (side === 'residential') {
