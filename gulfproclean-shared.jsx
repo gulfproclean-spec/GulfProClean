@@ -523,27 +523,26 @@ function useLegacyAnchorRedirect(side) {
 
 // -- Chrome -----------------------------------------------------------------
 
-// New customer offer: a callout bubble with the discount, fixed to the side of the
-// page (bottom-left and smaller on phones), above nothing else; the gold plans
-// bar stays under the nav. The button goes to the page's own quote form.
-const PROMO_BTN = { marginTop: 7, background: "#b91c1c", color: "#fff", fontWeight: 800, fontSize: 15, padding: "9px 24px", borderRadius: 999, textDecoration: "none", whiteSpace: "nowrap" };
-const PROMO_CSS = ".gpc-offer-star{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:900;}.gpc-offer-tail{position:absolute;left:-10px;top:50%;width:18px;height:18px;background:#fde047;border-left:3px solid #b91c1c;border-bottom:3px solid #b91c1c;transform:translateY(-50%) rotate(45deg);}@media (max-width:1639px){.gpc-offer-star{top:auto;bottom:84px;right:12px;transform:scale(0.8);transform-origin:bottom right;}}@media (max-width:720px){.gpc-offer-star{top:auto;bottom:12px;right:auto;left:8px;transform:scale(0.72);transform-origin:bottom left;}.gpc-offer-tail{left:28px;top:auto;bottom:-10px;transform:rotate(-45deg);}.gpc-offer-sub{display:none !important;}}@media print{.gpc-offer-star{display:none;}}";
-function PromoBanner({ navy = NAVY, gold = GOLD, side }) {
+const PROMO_CSS = ".gpc-offer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 22px;padding:10px 20px;background:linear-gradient(135deg,#b68235,#d9a94a);color:#153238;}.gpc-burst{position:relative;flex:none;width:116px;height:116px;transform:rotate(-10deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,0.28));}.gpc-burst-edge,.gpc-burst-core{position:absolute;clip-path:polygon(50.0% 0.0%,56.4% 9.5%,65.5% 2.4%,68.6% 13.5%,79.4% 9.5%,79.0% 21.0%,90.5% 20.6%,86.5% 31.4%,97.6% 34.5%,90.5% 43.6%,100.0% 50.0%,90.5% 56.4%,97.6% 65.5%,86.5% 68.6%,90.5% 79.4%,79.0% 79.0%,79.4% 90.5%,68.6% 86.5%,65.5% 97.6%,56.4% 90.5%,50.0% 100.0%,43.6% 90.5%,34.5% 97.6%,31.4% 86.5%,20.6% 90.5%,21.0% 79.0%,9.5% 79.4%,13.5% 68.6%,2.4% 65.5%,9.5% 56.4%,0.0% 50.0%,9.5% 43.6%,2.4% 34.5%,13.5% 31.4%,9.5% 20.6%,21.0% 21.0%,20.6% 9.5%,31.4% 13.5%,34.5% 2.4%,43.6% 9.5%);}.gpc-burst-edge{inset:0;background:#fde047;}.gpc-burst-core{inset:5px;background:#b91c1c;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:0.95;}.gpc-burst-pct{color:#fde047;font-weight:900;font-size:34px;letter-spacing:-0.03em;}.gpc-burst-off{color:#fff;font-weight:900;font-size:19px;letter-spacing:0.04em;}.gpc-offer-txt{display:flex;flex-direction:column;gap:2px;text-align:left;}.gpc-offer-k{font-size:11.5px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#7f1d1d;}.gpc-offer-big{font-size:21px;font-weight:800;line-height:1.2;}.gpc-offer-sm{font-size:13.5px;font-weight:700;}.gpc-offer-btn{background:#b91c1c;color:#fff;font-weight:800;font-size:15px;padding:10px 26px;border-radius:999px;text-decoration:none;white-space:nowrap;box-shadow:0 4px 12px rgba(127,29,29,0.3);}@media (max-width:720px){.gpc-offer{gap:8px 14px;padding:8px 14px;}.gpc-burst{width:90px;height:90px;}.gpc-burst-pct{font-size:27px;}.gpc-burst-off{font-size:15px;}.gpc-offer-big{font-size:17px;}.gpc-offer-sm{font-size:12px;}.gpc-offer-txt{max-width:230px;}}";
+// New customer offer: a sale starburst in the gold plans bar. It sits in the
+// page flow, so it never covers page text.
+function PromoBanner({ side }) {
   const priceHref = side === "commercial" ? "commercial-quote.html" : side === "residential" ? "residential-quote.html" : "index.html#get-started";
   return (
     <>
       <style>{PROMO_CSS}</style>
-      <div role="region" aria-label="New customer offer" className="gpc-offer-star" style={{ width: 178, textAlign: "center" }}>
-        <div style={{ position: "relative", background: "#fde047", border: "3px solid #b91c1c", borderRadius: 16, padding: "12px 12px 14px", boxShadow: "0 10px 26px rgba(0,0,0,0.22)", display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
-          <span className="gpc-offer-tail" aria-hidden="true" />
-          <span style={{ color: "#b91c1c", fontWeight: 800, fontSize: 11.5, letterSpacing: "0.08em", textTransform: "uppercase" }}>New customers</span>
-          <span style={{ color: "#b91c1c", fontWeight: 900, fontSize: 38, lineHeight: 1, letterSpacing: "-0.03em" }}>50% OFF</span>
-          <span style={{ color: "#b91c1c", fontWeight: 800, fontSize: 15, lineHeight: 1.15 }}>your first service</span>
-          <span className="gpc-offer-sub" style={{ color: NAVY, fontWeight: 700, fontSize: 11.5, lineHeight: 1.3 }}>Biweekly &amp; monthly plans only</span>
-          <a href={priceHref} style={PROMO_BTN}>Price →</a>
+      <div role="region" aria-label="New customer offer" className="gpc-offer">
+        <div className="gpc-burst">
+          <div className="gpc-burst-edge" />
+          <div className="gpc-burst-core"><span className="gpc-burst-pct">50%</span><span className="gpc-burst-off">OFF</span></div>
         </div>
+        <div className="gpc-offer-txt">
+          <span className="gpc-offer-k">New customers</span>
+          <span className="gpc-offer-big">50% off your first service</span>
+          <span className="gpc-offer-sm">Biweekly &amp; monthly plans only. No contract, cancel anytime.</span>
+        </div>
+        <a className="gpc-offer-btn" href={priceHref}>Price →</a>
       </div>
-      <div style={{ background: `linear-gradient(135deg, ${gold}, #d9a94a)`, color: navy, textAlign: "center", padding: "13px 20px", fontWeight: 700, fontSize: 14.5, letterSpacing: "0.02em" }}>✦ No-contract monthly plans. Cancel anytime. ✦</div>
     </>
   );
 }
