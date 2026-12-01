@@ -345,6 +345,26 @@ export async function sendContactNotificationEmail(env, { name, email, phone, me
   });
 }
 
+// New phone lead from the AI phone assistant (functions/api/voice/lead.js),
+// sent to the business inbox only when VOICE_LEAD_DESTINATIONS includes
+// "email". rows are [label, value] pairs from voice-lead.js summaryLines();
+// every value came from a speech transcript, so all of it is escaped.
+// Returns 'sent', 'failed' or 'not_configured'.
+export async function sendPhoneLeadNotificationEmail(env, { name, rows }) {
+  const body = (rows || []).map(([k, v]) =>
+    `<tr><td style="padding:6px 0;color:#7a746a;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;text-align:right">${esc(v)}</td></tr>`
+  ).join('');
+  const html = `
+    <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#153238">
+      <h2 style="margin:0 0 8px">New phone lead</h2>
+      <p style="color:#3d4a4d;margin:0">Taken by the AI phone assistant. Call them back by the next business day.</p>
+      <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px">${body}</table>
+    </div>
+  `;
+  const who = String(name || '').replace(/[\r\n]+/g, ' ').slice(0, 80) || 'a caller';
+  return sendGmail(env, { to: CONTACT_INBOX, subject: `New phone lead from ${who}`, html });
+}
+
 // Thank-you auto-reply to the person who filled in the Contact Us form,
 // sent through Resend, with Brevo as the backup (sendOutboundEmail below),
 // rather than Gmail. Returns { status, messageId?, error? } so the caller

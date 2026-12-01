@@ -1,0 +1,21 @@
+{
+  "name": "save_lead",
+  "description": "Save the caller's details for a callback. Call once, near the end of the call, after reading the details back to the caller.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "name": { "type": "string", "description": "Caller's name." },
+      "callback_number": { "type": "string", "description": "Best number to call back, digits only. Leave empty if it's the number they're calling from." },
+      "city": { "type": "string", "description": "City or area, e.g. Destin or Santa Rosa Beach." },
+      "address": { "type": "string", "description": "Street address, only if the caller offered it." },
+      "property_type": { "type": "string", "enum": ["home", "business", "vacation_rental", "other"] },
+      "service": { "type": "string", "description": "What they need, e.g. regular cleaning, deep clean, move-out, rental turnover, office cleaning." },
+      "size": { "type": "string", "description": "Bedrooms and bathrooms, or approximate square feet." },
+      "frequency": { "type": "string", "enum": ["one_time", "weekly", "biweekly", "monthly", "not_sure"] },
+      "timing": { "type": "string", "description": "When they'd like to start." },
+      "email": { "type": "string", "description": "Only if the caller wanted to give one." },
+      "notes": { "type": "string", "description": "One short sentence for anything else, e.g. a message from an existing customer." }
+    },
+    "required": ["name", "property_type", "service"]
+  }
+}
