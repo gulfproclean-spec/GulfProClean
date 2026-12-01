@@ -139,19 +139,48 @@ function Kicker({ children, gold }) {
   return <span style={{ display: "block", fontSize: 13, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: gold, marginBottom: 14 }}>{children}</span>;
 }
 
-// Gates a page's exact-price calculator behind a customer account. General
-// pricing (the Plans breakdown — starting prices from the same pricing
-// engine the calculator uses) is shown to every visitor with no account
-// needed; the calculator itself (children) only renders once
-// GET /api/auth/me confirms a logged-in session. Signing up or logging in
-// here does not navigate away — it just flips this component into its
-// authed state so the calculator appears in place, same page.
+// Gates a page's exact-price calculator behind a short quote form. General
+// pricing (the Plans breakdown) is shown to every visitor; the calculator
+// itself (children) renders once the visitor sends Get My Free Quote (name,
+// phone, email, address, service; saved by /api/quote-requests, no password)
+// or is already logged in (GET /api/auth/me). Neither navigates away: the
+// calculator appears in place. An account is made only on book.html, when
+// they go ahead and book.
+// Saved in the browser after a visitor asks for a quote, so the quote page
+// opens straight to their price next time. Not a login: it holds only their
+// name, phone, email, address and side, and grants nothing on the server.
+const QUOTE_LEAD_KEY = "gpc_quote_lead_v1";
+const QUOTE_SERVICE_OPTIONS = {
+  residential: ["Standard cleaning", "Deep cleaning", "Move-in / move-out", "Vacation rental turnover", "Not sure yet"],
+  commercial: ["Office", "Retail", "Medical office", "Restaurant", "Other / not sure"],
+};
+function readQuoteLead() {
+  try { const v = JSON.parse(localStorage.getItem(QUOTE_LEAD_KEY) || "null"); return v && v.email ? v : null; } catch (e) { return null; }
+}
+// Fills the calculator's name and phone from the quote form, so nobody
+// types them twice. Plain strings only; the fields stay editable.
+function quoteLeadField(key) {
+  const lead = readQuoteLead();
+  const v = lead && lead[key];
+  return typeof v === "string" ? v.slice(0, 120) : "";
+}
+
 function AuthGate({ side, children }) {
   const navy = NAVY, gold = GOLD;
+  const quoteSide = side === "commercial" ? "commercial" : "residential";
   const [status, setStatus] = React.useState("checking"); // checking | gated | authed
-  const [mode, setMode] = React.useState("signup");
+  const [mode, setMode] = React.useState("quote"); // quote | login
   const [booking, setBooking] = React.useState("Subscription");
-  const [email, setEmail] = React.useState("");
+  // A quote for a home doesn't open the business calculator (or the other
+  // way round), so each side's request reaches the admin. The form is
+  // filled from the earlier one, so it's one tap.
+  const leadForSide = () => { const l = readQuoteLead(); return l && l.side === quoteSide ? l : null; };
+  const [form, setForm] = React.useState(() => {
+    const l = readQuoteLead();
+    const str = (v) => (typeof v === "string" ? v : "");
+    return l ? { name: str(l.firstName) + (str(l.lastName) ? " " + str(l.lastName) : ""), phone: str(l.phone), email: str(l.email), address: str(l.address), service: "" }
+      : { name: "", phone: "", email: "", address: "", service: "" };
+  });
   const [password, setPassword] = React.useState("");
   const [err, setErr] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -159,8 +188,8 @@ function AuthGate({ side, children }) {
   React.useEffect(() => {
     fetch('/api/auth/me')
       .then(r => r.json())
-      .then(data => setStatus(data && data.loggedIn ? "authed" : "gated"))
-      .catch(() => setStatus("gated"));
+      .then(data => setStatus((data && data.loggedIn) || leadForSide() ? "authed" : "gated"))
+      .catch(() => setStatus(leadForSide() ? "authed" : "gated"));
   }, []);
 
   if (status === "checking") {
@@ -170,26 +199,46 @@ function AuthGate({ side, children }) {
     return children;
   }
 
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const quoteReady = form.name.trim() && form.phone.trim() && form.email.trim() && form.address.trim() && form.service;
   const submit = async () => {
     setErr("");
     setBusy(true);
     try {
-      const url = mode === "login" ? "/api/auth/login" : "/api/auth/signup";
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Something went wrong");
+      if (mode === "login") {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: form.email.trim(), password }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Something went wrong");
+      } else {
+        const res = await fetch("/api/quote-requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...form, side: quoteSide, page: location.pathname }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Something went wrong");
+        try {
+          const parts = form.name.trim().split(/\s+/);
+          localStorage.setItem(QUOTE_LEAD_KEY, JSON.stringify({
+            name: parts[0], firstName: parts[0], lastName: parts.slice(1).join(" "), phone: form.phone.trim(),
+            email: form.email.trim(), address: form.address.trim(), side: quoteSide, at: Date.now(),
+          }));
+        } catch (e) {}
+      }
       setStatus("authed");
     } catch (e) {
       setErr(e.message);
       setBusy(false);
     }
   };
-  const selStyle = { width: "100%", minHeight: 40, padding: "8px 12px", fontSize: 14, border: "1px solid #d8d3c8", borderRadius: 4, fontFamily: "inherit", marginBottom: 16, boxSizing: "border-box" };
+  const selStyle = { width: "100%", minHeight: 40, padding: "8px 12px", fontSize: 14, border: "1px solid #d8d3c8", borderRadius: 4, fontFamily: "inherit", marginBottom: 16, boxSizing: "border-box", background: "#fff" };
+  const labelStyle = { display: "block", fontSize: 13, color: "#7a746a", marginBottom: 6 };
   const tabStyle = (active) => ({ flex: 1, padding: 10, textAlign: "center", border: `1px solid ${active ? navy : "#d8d3c8"}`, cursor: "pointer", fontSize: 13.5, fontWeight: 500, background: active ? navy : "#fff", color: active ? "#fff" : navy });
+  const isQuote = mode !== "login";
 
   return (
     <div>
@@ -197,27 +246,49 @@ function AuthGate({ side, children }) {
         <Kicker gold="#8a6221">Pricing</Kicker>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 32, color: navy, margin: 0, maxWidth: 640 }}>General pricing &amp; plans</h1>
         <p style={{ fontSize: 15, color: "#3d4a4d", marginTop: 10, maxWidth: "62ch" }}>
-          For your exact price based on your property's size and details, create a free account below. It takes a minute and there's no obligation to book.
+          For your exact price based on your property's size and details, fill in the short form below. No password and no obligation to book.
         </p>
       </section>
       <Plans navy={navy} gold={gold} booking={booking} setBooking={setBooking} pricing={null} showCards={false} />
       <section style={{ padding: "0 clamp(20px,5vw,56px) 64px", maxWidth: 560, margin: "0 auto" }}>
         <div style={{ background: "#fff", border: "1px solid #d8d3c8", borderRadius: 8, padding: 28 }}>
           <p style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 20, color: navy, margin: "0 0 6px" }}>Get your exact price</p>
-          <p style={{ fontSize: 13.5, color: "#7a746a", margin: "0 0 20px" }}>Create a free account to get an exact price for your property — no obligation to book anything.</p>
+          <p style={{ fontSize: 13.5, color: "#7a746a", margin: "0 0 20px" }}>
+            {isQuote ? "Tell us about your property and see your exact price right away. No password needed." : "Log in to see your price and your bookings."}
+          </p>
           <div style={{ display: "flex", gap: 4, marginBottom: 20 }}>
-            <div onClick={() => setMode("signup")} style={tabStyle(mode !== "login")}>Get My Free Quote</div>
-            <div onClick={() => setMode("login")} style={tabStyle(mode === "login")}>I have an account</div>
+            <div role="button" tabIndex={0} onClick={() => { setMode("quote"); setErr(""); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMode("quote"); setErr(""); } }} style={tabStyle(isQuote)}>Get My Free Quote</div>
+            <div role="button" tabIndex={0} onClick={() => { setMode("login"); setErr(""); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMode("login"); setErr(""); } }} style={tabStyle(!isQuote)}>I have an account</div>
           </div>
-          <label style={{ display: "block", fontSize: 13, color: "#7a746a", marginBottom: 6 }}>Email</label>
-          <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" style={selStyle} />
-          <label style={{ display: "block", fontSize: 13, color: "#7a746a", marginBottom: 6 }}>Password</label>
-          <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === "login" ? "Your password" : "At least 8 characters"} style={selStyle} />
-          {err && <p style={{ color: "#b3261e", fontSize: 13, marginTop: -8, marginBottom: 14 }}>{err}</p>}
-          <button type="button" onClick={submit} disabled={busy || !email.trim() || !password} style={{ background: gold, color: navy, fontWeight: 600, border: "none", borderRadius: 4, padding: "11px 20px", cursor: busy ? "not-allowed" : "pointer", fontSize: 14, opacity: busy ? 0.6 : 1 }}>
-            {busy ? "Please wait…" : (mode === "login" ? "Log in" : "Get My Free Quote →")}
-          </button>
-          <p style={{ fontSize: 12, color: "#7a746a", marginTop: 14 }}>No commitment — you'll see your exact price and can walk away before booking or paying anything.</p>
+          <form onSubmit={(e) => { e.preventDefault(); if (!busy) submit(); }}>
+            {isQuote && <>
+              <label style={labelStyle} htmlFor="gq-name">Name</label>
+              <input id="gq-name" autoComplete="name" maxLength={120} value={form.name} onChange={set("name")} style={selStyle} />
+              <label style={labelStyle} htmlFor="gq-phone">Phone</label>
+              <input id="gq-phone" type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set("phone")} placeholder="(850) 555-0123" style={selStyle} />
+            </>}
+            <label style={labelStyle} htmlFor="gq-email">Email</label>
+            <input id="gq-email" type="email" autoComplete="email" maxLength={254} value={form.email} onChange={set("email")} placeholder="you@example.com" style={selStyle} />
+            {isQuote ? <>
+              <label style={labelStyle} htmlFor="gq-address">{quoteSide === "commercial" ? "Business address" : "Property address"}</label>
+              <input id="gq-address" autoComplete="street-address" maxLength={300} value={form.address} onChange={set("address")} placeholder="Street, city" style={selStyle} />
+              <label style={labelStyle} htmlFor="gq-service">Service</label>
+              <select id="gq-service" value={form.service} onChange={set("service")} style={selStyle}>
+                <option value="">Choose a service</option>
+                {QUOTE_SERVICE_OPTIONS[quoteSide].map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </> : <>
+              <label style={labelStyle} htmlFor="gq-password">Password</label>
+              <input id="gq-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" style={selStyle} />
+            </>}
+            {err && <p role="alert" style={{ color: "#b3261e", fontSize: 13, marginTop: -8, marginBottom: 14 }}>{err}</p>}
+            <button type="submit" disabled={busy || (isQuote ? !quoteReady : (!form.email.trim() || !password))} style={{ background: gold, color: navy, fontWeight: 600, border: "none", borderRadius: 4, padding: "11px 20px", cursor: busy ? "not-allowed" : "pointer", fontSize: 14, fontFamily: "inherit", opacity: busy ? 0.6 : 1 }}>
+              {busy ? "Please wait…" : (isQuote ? "Get My Free Quote →" : "Log in")}
+            </button>
+          </form>
+          <p style={{ fontSize: 12, color: "#7a746a", marginTop: 14 }}>
+            {isQuote ? "No commitment. You'll see your exact price and can walk away before booking or paying anything. You'll only create an account if you decide to book." : "Trouble logging in? Send us a message from the Contact page."}
+          </p>
         </div>
       </section>
     </div>

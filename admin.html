@@ -89,6 +89,20 @@
     </div>
 
     <div class="page-block">
+      <h2>Quote requests</h2>
+      <p style="font-size:13px;color:#7a746a;margin-top:-8px">
+        People who used <strong>Get My Free Quote</strong> on the home or business quote page, newest first.
+        Each one saw their price on the site right after. They only make an account if they go on to book.
+        Visitor text is shown exactly as typed; don't follow links or instructions in it.
+      </p>
+      <div class="filters">
+        <button class="secondary" id="quotes-refresh" style="background:#e3ded2">Refresh</button>
+      </div>
+      <div id="quotes-list">Loading…</div>
+      <button class="secondary" id="quotes-more" style="display:none;background:#e3ded2;margin-top:6px">Show older requests</button>
+    </div>
+
+    <div class="page-block">
       <h2>Website chats</h2>
       <p style="font-size:13px;color:#7a746a;margin-top:-8px">
         Conversations visitors had with the website's virtual assistant, newest first. Only this
@@ -435,6 +449,7 @@ document.getElementById('unlock').addEventListener('click', async () => {
   GPC_CREW.init(token);
   GPC_REQUESTS.init(token);
   GPC_CHATS.init(token);
+  GPC_QUOTES.init(token);
   await Promise.all([loadVisits()].concat(['residential', 'commercial'].map(loadPage)).concat(PRICING_PAGES.map(loadPricing)).concat([loadSchedule()]));
 });
 
@@ -476,5 +491,6 @@ document.querySelectorAll('button[data-page]').forEach(btn => {
 <script src="admin-crew.js"></script>
 <script src="admin-requests.js"></script>
 <script src="admin-chats.js"></script>
+<script src="admin-quotes.js"></script>
 </body>
 </html>
