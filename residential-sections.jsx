@@ -226,9 +226,9 @@ function Calculator({ navy, gold, pricing, preset }) {
     "Heavy sand removal": 55, "Patio / balcony": 47, "Garage sweep": 62
   };
 
-  const [firstName, setFirstName] = React.useState("");
-  const [lastName, setLastName] = React.useState("");
-  const [phone, setPhone] = React.useState("");
+  const [firstName, setFirstName] = React.useState(() => quoteLeadField("firstName"));
+  const [lastName, setLastName] = React.useState(() => quoteLeadField("lastName"));
+  const [phone, setPhone] = React.useState(() => quoteLeadField("phone"));
   const [addressLine1, setAddressLine1] = React.useState("");
   const [unit, setUnit] = React.useState("");
   const [city, setCity] = React.useState("");

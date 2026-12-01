@@ -148,7 +148,7 @@ function Kicker({ children, gold }) {
 // they go ahead and book.
 // Saved in the browser after a visitor asks for a quote, so the quote page
 // opens straight to their price next time. Not a login: it holds only their
-// first name, email and side, and grants nothing on the server.
+// name, phone, email, address and side, and grants nothing on the server.
 const QUOTE_LEAD_KEY = "gpc_quote_lead_v1";
 const QUOTE_SERVICE_OPTIONS = {
   residential: ["Standard cleaning", "Deep cleaning", "Move-in / move-out", "Vacation rental turnover", "Not sure yet"],
@@ -156,6 +156,13 @@ const QUOTE_SERVICE_OPTIONS = {
 };
 function readQuoteLead() {
   try { const v = JSON.parse(localStorage.getItem(QUOTE_LEAD_KEY) || "null"); return v && v.email ? v : null; } catch (e) { return null; }
+}
+// Fills the calculator's name and phone from the quote form, so nobody
+// types them twice. Plain strings only; the fields stay editable.
+function quoteLeadField(key) {
+  const lead = readQuoteLead();
+  const v = lead && lead[key];
+  return typeof v === "string" ? v.slice(0, 120) : "";
 }
 
 function AuthGate({ side, children }) {
@@ -206,8 +213,10 @@ function AuthGate({ side, children }) {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Something went wrong");
         try {
+          const parts = form.name.trim().split(/\s+/);
           localStorage.setItem(QUOTE_LEAD_KEY, JSON.stringify({
-            name: form.name.trim().split(" ")[0], email: form.email.trim(), address: form.address.trim(), side: quoteSide, at: Date.now(),
+            name: parts[0], firstName: parts[0], lastName: parts.slice(1).join(" "), phone: form.phone.trim(),
+            email: form.email.trim(), address: form.address.trim(), side: quoteSide, at: Date.now(),
           }));
         } catch (e) {}
       }
