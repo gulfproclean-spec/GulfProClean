@@ -276,6 +276,9 @@
             : side === 'residential' ? 'Right now ' + HOME_FIRST_TIME
             : 'Right now ' + NEW_CUSTOMER_OFFER],
           ['Recurring plans also save off the one-time price: about 5% biweekly, 7% monthly, 10% on a 6-month plan and 15% on a 12-month plan. You\u2019ll see the exact price before you book.'],
+          side === 'commercial' ? [L('comQuote', 'Get My Free Quote'), ' to see your price with the offer.']
+            : side === 'residential' ? [L('resQuote', 'Get My Free Quote'), ' to see your price with the offer.']
+            : ['Get My Free Quote: ', L('resQuote'), '  \u00b7  ', L('comQuote')],
           ['Asking about another kind of discount? ', L('contact', 'Send us a message'), ' and the team will let you know.']
         ];
       },

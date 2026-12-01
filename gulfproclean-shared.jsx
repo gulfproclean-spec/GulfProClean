@@ -206,7 +206,7 @@ function AuthGate({ side, children }) {
           <p style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 20, color: navy, margin: "0 0 6px" }}>Get your exact price</p>
           <p style={{ fontSize: 13.5, color: "#7a746a", margin: "0 0 20px" }}>Create a free account to get an exact price for your property — no obligation to book anything.</p>
           <div style={{ display: "flex", gap: 4, marginBottom: 20 }}>
-            <div onClick={() => setMode("signup")} style={tabStyle(mode !== "login")}>New customer</div>
+            <div onClick={() => setMode("signup")} style={tabStyle(mode !== "login")}>Get My Free Quote</div>
             <div onClick={() => setMode("login")} style={tabStyle(mode === "login")}>I have an account</div>
           </div>
           <label style={{ display: "block", fontSize: 13, color: "#7a746a", marginBottom: 6 }}>Email</label>
@@ -215,7 +215,7 @@ function AuthGate({ side, children }) {
           <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === "login" ? "Your password" : "At least 8 characters"} style={selStyle} />
           {err && <p style={{ color: "#b3261e", fontSize: 13, marginTop: -8, marginBottom: 14 }}>{err}</p>}
           <button type="button" onClick={submit} disabled={busy || !email.trim() || !password} style={{ background: gold, color: navy, fontWeight: 600, border: "none", borderRadius: 4, padding: "11px 20px", cursor: busy ? "not-allowed" : "pointer", fontSize: 14, opacity: busy ? 0.6 : 1 }}>
-            {busy ? "Please wait…" : (mode === "login" ? "Log in" : "Create account & continue")}
+            {busy ? "Please wait…" : (mode === "login" ? "Log in" : "Get My Free Quote →")}
           </button>
           <p style={{ fontSize: 12, color: "#7a746a", marginTop: 14 }}>No commitment — you'll see your exact price and can walk away before booking or paying anything.</p>
         </div>
