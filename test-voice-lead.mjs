@@ -100,6 +100,36 @@ await t('summary', () => {
   assert.match(s, /How often: Every two weeks/); assert.match(s, /Call ID: call_1$/);
   assert.ok(s.length < 2000);
 });
+await t('lead source', () => {
+  const src = (h, d) => L.normalizeLead({ name: 'A', heard_from: h, heard_from_detail: d }).lead;
+  assert.equal(src('google').lead_source, 'google');
+  assert.equal(src('', 'my neighbor told me').lead_source, 'referral');
+  assert.equal(src('', 'saw a video on TikTok').lead_source, 'tiktok');
+  assert.equal(src('', 'a door hanger').lead_source, 'flyer');
+  assert.equal(src('', 'Nextdoor app').lead_source, 'nextdoor');
+  assert.equal(src('', 'not sure').lead_source, '');
+  assert.equal(src('', 'drove past the van').lead_source, 'other');
+  assert.equal(src('bogus', '').lead_source, 'other');
+  assert.equal(src('Facebook', 'Facebook').source_detail, 'Facebook');
+  const s = L.buildSummary(src('referral', 'my neighbor Jane'));
+  assert.match(s, /Heard about us: Referral \(friend, neighbor, family\) \(my neighbor Jane\)/);
+  assert.match(L.buildSummary(src('', '')), /Heard about us: Not given/);
+});
+await t('which line', () => {
+  assert.equal(L.detectLine({ phoneNumber: { number: '+19045260357' }, customer: { number: '+18506775077' } }), 'assistant_line');
+  assert.equal(L.detectLine({ phoneCallProviderDetails: { sipHeaders: { Diversion: '<sip:+18506775077@carrier>' } } }), 'business_line');
+  assert.equal(L.detectLine({ forwardedFrom: '+1 850 677 5077' }), 'business_line');
+  assert.equal(L.detectLine({ note: '185067750770' }), 'assistant_line');
+  assert.equal(L.detectLine({ id: 1, x: 2, transport: { headers: 'Diversion: <sip:+18506775077@c>;reason=unconditional' }, n: 3 }), 'business_line');
+  assert.equal(L.detectLine({ a: '850', b: '677', c: '5077' }), 'assistant_line');
+  assert.equal(L.detectLine(null), '');
+  const p = L.parseToolRequest({ message: { type: 'tool-calls', call: { id: 'c', forwardedFrom: '+18506775077', customer: { number: '+18505550199' } },
+    toolCallList: [{ id: 't', function: { name: 'save_lead', arguments: ARGS } }] } });
+  assert.equal(p.line, 'business_line');
+  const { lead } = L.normalizeLead(ARGS, p);
+  assert.equal(lead.line, 'business_line'); assert.match(L.buildSummary(lead), /Line: Business line \(850\)/);
+  assert.equal(L.normalizeLead(ARGS, { line: 'evil' }).lead.line, '');
+});
 await t('destinations', () => {
   assert.deepEqual(L.parseDestinations(undefined), ['neon']);
   assert.deepEqual(L.parseDestinations(''), ['neon']);

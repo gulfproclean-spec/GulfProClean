@@ -4,18 +4,88 @@
   "parameters": {
     "type": "object",
     "properties": {
-      "name": { "type": "string", "description": "Caller's name." },
-      "callback_number": { "type": "string", "description": "Best number to call back, digits only. Leave empty if it's the number they're calling from." },
-      "city": { "type": "string", "description": "City or area, e.g. Destin or Santa Rosa Beach." },
-      "address": { "type": "string", "description": "Street address, only if the caller offered it." },
-      "property_type": { "type": "string", "enum": ["home", "business", "vacation_rental", "other"] },
-      "service": { "type": "string", "description": "What they need, e.g. regular cleaning, deep clean, move-out, rental turnover, office cleaning." },
-      "size": { "type": "string", "description": "Bedrooms and bathrooms, or approximate square feet." },
-      "frequency": { "type": "string", "enum": ["one_time", "weekly", "biweekly", "monthly", "not_sure"] },
-      "timing": { "type": "string", "description": "When they'd like to start." },
-      "email": { "type": "string", "description": "Only if the caller wanted to give one." },
-      "notes": { "type": "string", "description": "One short sentence for anything else, e.g. a message from an existing customer." }
+      "name": {
+        "type": "string",
+        "description": "Caller's name."
+      },
+      "callback_number": {
+        "type": "string",
+        "description": "Best number to call back, digits only. Leave empty if it's the number they're calling from."
+      },
+      "city": {
+        "type": "string",
+        "description": "City or area, e.g. Destin or Santa Rosa Beach."
+      },
+      "address": {
+        "type": "string",
+        "description": "Street address, only if the caller offered it."
+      },
+      "property_type": {
+        "type": "string",
+        "enum": [
+          "home",
+          "business",
+          "vacation_rental",
+          "other"
+        ]
+      },
+      "service": {
+        "type": "string",
+        "description": "What they need, e.g. regular cleaning, deep clean, move-out, rental turnover, office cleaning."
+      },
+      "size": {
+        "type": "string",
+        "description": "Bedrooms and bathrooms, or approximate square feet."
+      },
+      "frequency": {
+        "type": "string",
+        "enum": [
+          "one_time",
+          "weekly",
+          "biweekly",
+          "monthly",
+          "not_sure"
+        ]
+      },
+      "timing": {
+        "type": "string",
+        "description": "When they'd like to start."
+      },
+      "email": {
+        "type": "string",
+        "description": "Only if the caller wanted to give one."
+      },
+      "notes": {
+        "type": "string",
+        "description": "One short sentence for anything else, e.g. a message from an existing customer."
+      },
+      "heard_from": {
+        "type": "string",
+        "enum": [
+          "google",
+          "facebook",
+          "instagram",
+          "tiktok",
+          "youtube",
+          "nextdoor",
+          "yelp",
+          "website",
+          "referral",
+          "flyer",
+          "repeat_customer",
+          "other"
+        ],
+        "description": "How the caller heard about Gulf ProClean. Leave empty if they didn't say."
+      },
+      "heard_from_detail": {
+        "type": "string",
+        "description": "The caller's own short words for how they heard about us, e.g. 'my neighbor' or 'saw a video on Facebook'."
+      }
     },
-    "required": ["name", "property_type", "service"]
+    "required": [
+      "name",
+      "property_type",
+      "service"
+    ]
   }
 }

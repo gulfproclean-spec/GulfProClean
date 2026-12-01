@@ -23,6 +23,17 @@ export const TOOL_NAME = 'save_lead';
 
 export const PROPERTY_TYPES = ['home', 'business', 'vacation_rental', 'other'];
 export const FREQUENCIES = ['one_time', 'weekly', 'biweekly', 'monthly', 'not_sure'];
+export const LEAD_SOURCES = ['google', 'facebook', 'instagram', 'tiktok', 'youtube', 'nextdoor', 'yelp',
+  'website', 'referral', 'flyer', 'repeat_customer', 'other'];
+
+// The published business number. Google Voice forwards it to the
+// assistant's own number, so a call that shows these digits anywhere in the
+// platform's call record (outside the caller's own number) came in on the
+// business line. Not every carrier passes the forwarding number along, so
+// a call without them is labeled as the assistant's own line.
+// The business number written any common way: +18506775077, 850-677-5077,
+// (850) 677 5077, sip:+18506775077@..., with no other digit touching it.
+const BUSINESS_LINE_RE = /(?<![0-9])(?:\+?1[\s.-]?)?\(?850\)?[\s.-]?677[\s.-]?5077(?![0-9])/;
 
 // Where a lead summary goes. Every summary is saved in Neon (phone_leads,
 // migrations/041_phone_leads.sql). Setting VOICE_LEAD_DESTINATIONS to
@@ -34,6 +45,7 @@ export const DEFAULT_DESTINATIONS = ['neon'];
 const LIMITS = {
   name: 80, callback_number: 40, city: 80, address: 160, property_type: 40,
   service: 120, size: 120, frequency: 40, timing: 120, email: 120, notes: 500,
+  heard_from: 60, heard_from_detail: 120,
 };
 
 export function cleanField(v, max) {
@@ -84,6 +96,45 @@ function pickEnum(v, allowed) {
   return '';
 }
 
+// How the caller heard about the business, as one of LEAD_SOURCES, from the
+// tool's heard_from value and, failing that, the caller's own words.
+export function pickSource(v, detail) {
+  for (const raw of [v, detail]) {
+    const t = cleanField(raw, 120).toLowerCase();
+    if (!t) continue;
+    const k = t.replace(/[\s-]+/g, '_');
+    if (LEAD_SOURCES.includes(k)) return k;
+    if (/google|search|maps|looked.?(it|you).?up|online search/.test(t)) return 'google';
+    if (/facebook|\bfb\b|meta/.test(t)) return 'facebook';
+    if (/instagram|\binsta\b|\big\b/.test(t)) return 'instagram';
+    if (/tik.?tok/.test(t)) return 'tiktok';
+    if (/you.?tube/.test(t)) return 'youtube';
+    if (/next.?door/.test(t)) return 'nextdoor';
+    if (/yelp/.test(t)) return 'yelp';
+    if (/website|web.?site|gulfproclean|\bonline\b|\bsite\b|internet/.test(t)) return 'website';
+    if (/friend|neighbo|family|cousin|sister|brother|mom|dad|coworker|co.worker|referr|recommend|word of mouth|told me/.test(t)) return 'referral';
+    if (/flyer|flier|door.?hanger|postcard|card|brochure|mailer/.test(t)) return 'flyer';
+    if (/already.*customer|existing customer|used you before|current customer|repeat|returning/.test(t)) return 'repeat_customer';
+    if (/^(not sure|don'?t know|no idea|can'?t remember|unknown|n\/?a|none)$/.test(t)) continue;
+    return 'other';
+  }
+  return '';
+}
+
+// Which line a Vapi call came in on. The caller's own number is left out of
+// the check, so someone calling from the business number isn't counted.
+export function detectLine(call) {
+  if (!call || typeof call !== 'object') return '';
+  let text = '';
+  try {
+    const { customer, ...rest } = call;
+    text = JSON.stringify(rest) || '';
+  } catch { return ''; }
+  if (text.length > 200000) text = text.slice(0, 200000);
+  if (BUSINESS_LINE_RE.test(text)) return 'business_line';
+  return 'assistant_line';
+}
+
 function asObject(v) {
   if (v && typeof v === 'object' && !Array.isArray(v)) return v;
   if (typeof v === 'string') {
@@ -114,6 +165,7 @@ export function parseToolRequest(body) {
       args,
       callId: typeof call.id === 'string' ? call.id.slice(0, 100) : '',
       callerNumber: call.customer && typeof call.customer.number === 'string' ? call.customer.number : '',
+      line: detectLine(call),
     };
   }
 
@@ -139,7 +191,7 @@ export function parseToolRequest(body) {
 }
 
 // Turns the tool's arguments into a clean lead. Returns { lead } or { error }.
-export function normalizeLead(args, { callerNumber = '', callId = '', platform = '' } = {}) {
+export function normalizeLead(args, { callerNumber = '', callId = '', platform = '', line = '' } = {}) {
   const a = args || {};
   const lead = {
     name: cleanField(a.name, LIMITS.name),
@@ -154,6 +206,9 @@ export function normalizeLead(args, { callerNumber = '', callId = '', platform =
     timing: cleanField(a.timing, LIMITS.timing),
     email: '',
     notes: cleanField(a.notes, LIMITS.notes),
+    lead_source: pickSource(a.heard_from, a.heard_from_detail),
+    source_detail: cleanField(a.heard_from_detail, LIMITS.heard_from_detail),
+    line: line === 'business_line' || line === 'assistant_line' ? line : '',
     call_id: cleanField(callId, 100),
     platform: cleanField(platform, 20),
   };
@@ -164,6 +219,15 @@ export function normalizeLead(args, { callerNumber = '', callId = '', platform =
   if (!lead.name && !lead.callback_number) return { error: 'need a name or a callback number' };
   return { lead };
 }
+
+export const SOURCE_LABELS = {
+  google: 'Google', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube',
+  nextdoor: 'Nextdoor', yelp: 'Yelp', website: 'Website', referral: 'Referral (friend, neighbor, family)',
+  flyer: 'Flyer or card', repeat_customer: 'Existing customer', other: 'Other',
+};
+export const LINE_LABELS = {
+  business_line: 'Business line (850)', assistant_line: 'Assistant line (904)',
+};
 
 const LABELS = {
   home: 'Home', business: 'Business', vacation_rental: 'Vacation rental', other: 'Other',
@@ -186,6 +250,11 @@ export function summaryLines(lead) {
     ['How often', LABELS[lead.frequency] || 'Not given'],
     ['Start', lead.timing || 'Not given'],
   );
+  const heard = SOURCE_LABELS[lead.lead_source];
+  rows.push(['Heard about us', heard
+    ? (lead.source_detail && lead.source_detail.toLowerCase() !== heard.toLowerCase() ? `${heard} (${lead.source_detail})` : heard)
+    : (lead.source_detail || 'Not given')]);
+  if (lead.line) rows.push(['Line', LINE_LABELS[lead.line]]);
   if (lead.email) rows.push(['Email', lead.email]);
   if (lead.notes) rows.push(['Notes', lead.notes]);
   if (lead.call_id) rows.push(['Call ID', lead.call_id]);
