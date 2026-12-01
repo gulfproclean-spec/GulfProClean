@@ -534,10 +534,10 @@ function PromoBanner({ navy = NAVY, gold = GOLD, side }) {
   return (
     <>
       <div role="region" aria-label="New customer offer" style={{ background: "#fffbeb", borderBottom: "1px solid #f1dfae", padding: "14px 20px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "10px 22px", textAlign: "center" }}>
-        <span style={{ position: "relative", flex: "none", width: 150, height: 143 }}>
+        <span style={{ position: "relative", flex: "none", width: 170, height: 162 }}>
           <span aria-hidden="true" style={{ position: "absolute", inset: 0, background: "#b91c1c", clipPath: PROMO_STAR }} />
-          <span style={{ position: "absolute", inset: 10, background: "#fde047", clipPath: PROMO_STAR, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", paddingTop: 14, color: "#b91c1c", fontWeight: 900, lineHeight: 0.95 }}>
-            <span style={{ fontSize: 27, letterSpacing: "-0.02em" }}>50%</span>
+          <span style={{ position: "absolute", inset: 11, background: "#fde047", clipPath: PROMO_STAR, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", paddingTop: 20, color: "#b91c1c", fontWeight: 900, lineHeight: 0.95 }}>
+            <span style={{ fontSize: 25, letterSpacing: "-0.03em" }}>50%</span>
             <span style={{ fontSize: 14, letterSpacing: "0.06em" }}>OFF</span>
           </span>
         </span>
