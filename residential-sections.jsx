@@ -22,7 +22,6 @@
 
 // Every other mention of the new-customer 50% uses the banner's red with a star.
 const OFFER_RED = "#b91c1c";
-const OFFER_BOX = { background: "linear-gradient(135deg, #b91c1c, #c2410c)", color: "#fff", borderRadius: 6, fontWeight: 800, boxShadow: "0 8px 28px rgba(185,28,28,0.28)", letterSpacing: "0.01em" };
 
 const DEFAULT_PRICING_RESIDENTIAL = [
   { band_order: 1, band_label: "Up to 1,000 sq ft", max_sqft: 1000, essential: 165, preferred: 200, premium: 285, unavailable: false },
@@ -116,11 +115,6 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
     <section id="plans" style={{ background: CREAM, padding: "56px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         <Kicker gold="#8a6221">Booking</Kicker>
-        <div style={{ ...OFFER_BOX, position: "relative", padding: "16px 26px", marginTop: 8, marginBottom: 28, display: "inline-flex", alignItems: "center", gap: 12, fontSize: 15.5 }}>
-          <span style={{ fontSize: 20, lineHeight: 1 }}>⭐</span>
-          New customers: 50% off your first visit on Biweekly &amp; Monthly plans
-          <span style={{ fontSize: 20, lineHeight: 1 }}>⭐</span>
-        </div>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 36, color: navy, margin: 0, maxWidth: 640 }}>Book once, or let us handle it on repeat</h1>
         <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Pricing scales with your room count and property size — <a href="residential-quote.html" style={{ color: "#8a6221" }}>see your exact price</a> on the pricing page. Plan discounts are a limited-time offer.</p>
 
@@ -410,9 +404,6 @@ function Calculator({ navy, gold, pricing, preset }) {
   return (
     <section id="calculator" style={{ background: navy, padding: "48px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1000, margin: "0 auto" }}>
-        <div style={{ ...OFFER_BOX, padding: "16px 26px", marginBottom: 24, textAlign: "center", fontSize: 16 }}>
-          ⭐ New customers: 50% off your first visit on Biweekly &amp; Monthly plans ⭐
-        </div>
         <Kicker gold="#d9a94a">Pricing</Kicker>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 28, color: "#fff", margin: 0, maxWidth: 640 }}>Estimate your residential price</h1>
         <p style={{ fontSize: 13.5, color: "rgba(255,255,255,0.7)", marginTop: 8, maxWidth: "60ch" }}>Priced from your actual room count and property size, not a flat square-footage band — so a 3-bedroom, 2-bath home is not charged like a studio of the same size. An estimate; final pricing is confirmed on walkthrough.</p>

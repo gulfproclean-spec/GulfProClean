@@ -29,7 +29,6 @@
 
 // Every other mention of the new-customer 50% uses the banner's red with a star.
 const OFFER_RED = "#b91c1c";
-const OFFER_BOX = { background: "linear-gradient(135deg, #b91c1c, #c2410c)", color: "#fff", borderRadius: 6, fontWeight: 800, boxShadow: "0 8px 28px rgba(185,28,28,0.28)", letterSpacing: "0.01em" };
 
 const DEFAULT_PRICING_COMMERCIAL = [
   { band_order: 1, band_label: "1× Weekly", max_sqft: null, essential: 175, preferred: 225, premium: 325, unavailable: false },
@@ -226,11 +225,6 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
     <section id="plans" style={{ background: CREAM, padding: "56px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         <Kicker gold="#8a6221">Booking</Kicker>
-        <div style={{ ...OFFER_BOX, position: "relative", padding: "16px 26px", marginTop: 8, marginBottom: 28, display: "inline-flex", alignItems: "center", gap: 12, fontSize: 15.5 }}>
-          <span style={{ fontSize: 20, lineHeight: 1 }}>⭐</span>
-          {NEW_CUSTOMER_LINE}
-          <span style={{ fontSize: 20, lineHeight: 1 }}>⭐</span>
-        </div>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 36, color: navy, margin: 0, maxWidth: 640 }}>Book once, or let us handle it on repeat</h1>
         <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Pricing scales with your facility's scope — <a href="commercial-quote.html" style={{ color: "#8a6221" }}>see your exact price</a> on the pricing page. Plan discounts are a limited-time offer.</p>
 
@@ -574,9 +568,6 @@ function Calculator({ navy, gold, pricing, preset }) {
   return (
     <section id="calculator" style={{ background: navy, padding: "48px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1000, margin: "0 auto" }}>
-        <div style={{ ...OFFER_BOX, padding: "16px 26px", marginBottom: 24, textAlign: "center", fontSize: 16 }}>
-          ⭐ {NEW_CUSTOMER_LINE} ⭐
-        </div>
         <Kicker gold="#d9a94a">Pricing</Kicker>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 28, color: "#fff", margin: 0, maxWidth: 640 }}>Estimate your commercial price</h1>
         <p style={{ fontSize: 13.5, color: "rgba(255,255,255,0.7)", marginTop: 8, maxWidth: "60ch" }}>Priced per square foot by how often we clean and the type of property, then checked against your facility's actual scope — restrooms, break rooms, offices and floor area. An estimate; final pricing is confirmed on walkthrough.</p>
