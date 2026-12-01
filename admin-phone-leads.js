@@ -10,6 +10,8 @@
   var token = null;
   var oldest = null;
   var source = '';
+  var type = '';
+  var TYPE_LABELS = { residential: 'Residential', commercial: 'Commercial', unknown: 'Not given' };
 
   var SOURCE_LABELS = {
     google: 'Google', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube',
@@ -62,6 +64,9 @@
     return '<div style="border:1px solid #d8d3c8;border-radius:6px;padding:12px 14px;margin:0 0 10px;background:#fff">' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline">' +
       '<strong style="font-size:14px">' + (esc(l.name) || 'No name given') + '</strong>' +
+      (l.service_type ? '<span style="font-size:12px;font-weight:600;border-radius:4px;padding:1px 7px;' +
+        (l.service_type === 'commercial' ? 'background:#e1ebf5;color:#1f4a73' : 'background:#e5f1e6;color:#25592b') + '">' +
+        esc(TYPE_LABELS[l.service_type] || l.service_type) + '</span>' : '') +
       '<span style="font-size:12px;color:#7a746a">' + when(l.created_at) + ' Central</span></div>' +
       '<div style="font-size:13px;margin-top:4px"><span style="background:#f3ead8;color:#6b4a14;border-radius:4px;padding:1px 7px">Heard about us: ' +
       esc(sourceText(l)) + '</span>' +
@@ -74,10 +79,12 @@
       '</div>';
   }
 
-  function countsHtml(counts) {
+  function countsHtml(counts, types) {
     if (!counts || !counts.length) return '';
     var total = counts.reduce(function (a, c) { return a + c.calls; }, 0);
     return '<p style="font-size:13px;color:#7a746a;margin:0 0 10px">Last 90 days, ' + total + ' call' + (total === 1 ? '' : 's') + ': ' +
+      (types || []).map(function (t) { return esc(TYPE_LABELS[t.type] || t.type) + ' ' + t.calls; }).join(' · ') +
+      '<br>Heard about us: ' +
       counts.map(function (c) { return esc(SOURCE_LABELS[c.source] || c.source) + ' ' + c.calls; }).join(' · ') + '</p>';
   }
 
@@ -89,10 +96,11 @@
     var params = [];
     if (more && oldest) params.push('before=' + encodeURIComponent(oldest));
     if (source) params.push('source=' + encodeURIComponent(source));
+    if (type) params.push('type=' + encodeURIComponent(type));
     api('/api/phone-leads' + (params.length ? '?' + params.join('&') : '')).then(function (data) {
       var list = data.leads || [];
       if (!more) {
-        countsEl.innerHTML = countsHtml(data.counts);
+        countsEl.innerHTML = countsHtml(data.counts, data.types);
         el.innerHTML = list.length ? '' : '<p style="color:#7a746a">No phone leads yet.</p>';
       }
       el.insertAdjacentHTML('beforeend', list.map(rowHtml).join(''));
@@ -100,7 +108,7 @@
       moreBtn.style.display = list.length === 50 ? 'inline-block' : 'none';
     }).catch(function (err) {
       el.innerHTML = '<p class="status err">' + esc(err.message) +
-        (/relation|does not exist|column/i.test(err.message) ? ' (run migrations/041_phone_leads.sql in Neon)' : '') + '</p>';
+        (/relation|does not exist|column/i.test(err.message) ? ' (run migrations 041 and 042 in Neon)' : '') + '</p>';
     });
   }
 
@@ -114,6 +122,8 @@
         sel.appendChild(o);
       });
       sel.addEventListener('change', function () { source = sel.value; load(false); });
+      var typeSel = document.getElementById('phone-leads-type');
+      typeSel.addEventListener('change', function () { type = typeSel.value; load(false); });
       document.getElementById('phone-leads-refresh').addEventListener('click', function () { load(false); });
       document.getElementById('phone-leads-more').addEventListener('click', function () { load(true); });
       load(false);
