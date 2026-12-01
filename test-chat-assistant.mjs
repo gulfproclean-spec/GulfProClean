@@ -17,6 +17,8 @@ const CASES = [
   ['do you clean offices', 'commercial'], ['restaurant cleaning', 'commercial'], ['I manage an HOA', 'commercial'],
   ['what areas do you serve', 'area'], ['do you come to Destin?', 'area'], ['Do you service Crestview', 'area'], ['Pensacola', 'area'],
   ['how do I book', 'book'], ['can i schedule a cleaning for next week', 'book'],
+  ['I\'m an existing customer', 'account'], ['I already have an account', 'account'], ['returning customer here', 'account'],
+  ['I\'m a new customer', 'discount'],
   ['I need to reschedule', 'reschedule'], ['what is your cancellation policy', 'cancel'], ['can I get a refund', 'cancel'],
   ['are you open on saturday', 'hours'], ['business hours', 'hours'],
   ['can you come today', 'sameday'], ['same day cleaning', 'sameday'],

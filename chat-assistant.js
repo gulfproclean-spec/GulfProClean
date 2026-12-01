@@ -164,7 +164,7 @@
       answer: function () {
         return [
           ['For homes and condos we do standard and deep cleans, vacation rental turnovers and move-in/move-out cleans, with the same crew returning so nothing gets relearned each visit.'],
-          ['Pricing is based on your rooms and home size. You can see your exact price in under a minute, no account needed: ', L('resQuote'), '.']
+          ['Pricing is based on your rooms and home size. You can see your exact price in under a minute with a free account, no obligation: ', L('resQuote'), '.']
         ];
       },
       chips: ['Plans & discounts', "What's included", 'Book a cleaning']
@@ -178,7 +178,7 @@
       answer: function () {
         return [
           ['For businesses we clean offices, retail spaces, restaurants and multi-site property portfolios, on a schedule built around your hours.'],
-          ['Pricing is based on your facility\u2019s size, restrooms and service areas. You can see your price in under a minute, no account needed: ',
+          ['Pricing is based on your facility\u2019s size, restrooms and service areas. You can see your price in under a minute with a free account, no obligation: ',
             L('comQuote'), '. Sites over 5,000 sq ft get special pricing with a custom quote' + largeSiteStart() + ': ', L('contact', 'send us a message'), '.']
         ];
       },
@@ -247,18 +247,18 @@
         var side = sideOf(ctx);
         if (side === 'commercial') {
           return [
-            ['There\u2019s no one-size price. It\u2019s based on your facility\u2019s size, restrooms and service areas. Our estimator shows your price in under a minute, no account needed: ', L('comQuote'), '.'],
+            ['There\u2019s no one-size price. It\u2019s based on your facility\u2019s size, restrooms and service areas. Our estimator shows your price in under a minute with a free account, no obligation: ', L('comQuote'), '.'],
             ['Recurring plans cost less per visit, and ' + COMMERCIAL_FIRST_MONTH + ' Sites over 5,000 sq ft get special pricing with a custom quote' + largeSiteStart() + ': ', L('contact', 'send us a message'), '.']
           ];
         }
         if (side === 'residential') {
           return [
-            ['There\u2019s no one-size price. It\u2019s based on your rooms and home size. Our estimator shows your exact price in under a minute, no account needed: ', L('resQuote'), '.'],
+            ['There\u2019s no one-size price. It\u2019s based on your rooms and home size. Our estimator shows your exact price in under a minute with a free account, no obligation: ', L('resQuote'), '.'],
             ['Recurring plans cost less per visit, and ' + HOME_FIRST_TIME]
           ];
         }
         return [
-          ['Prices depend on the property, so our instant estimators give you an exact number in under a minute, no account needed:'],
+          ['Prices depend on the property, so our instant estimators give you an exact number in under a minute with a free account, no obligation:'],
           [L('resQuote'), '  \u00b7  ', L('comQuote')],
           ['Recurring plans cost less per visit, and ' + NEW_CUSTOMER_OFFER]
         ];
@@ -276,6 +276,9 @@
             : side === 'residential' ? 'Right now ' + HOME_FIRST_TIME
             : 'Right now ' + NEW_CUSTOMER_OFFER],
           ['Recurring plans also save off the one-time price: about 5% biweekly, 7% monthly, 10% on a 6-month plan and 15% on a 12-month plan. You\u2019ll see the exact price before you book.'],
+          side === 'commercial' ? [L('comQuote', 'Get My Free Quote'), ' to see your price with the offer.']
+            : side === 'residential' ? [L('resQuote', 'Get My Free Quote'), ' to see your price with the offer.']
+            : ['Get My Free Quote: ', L('resQuote'), '  \u00b7  ', L('comQuote')],
           ['Asking about another kind of discount? ', L('contact', 'Send us a message'), ' and the team will let you know.']
         ];
       },
@@ -462,10 +465,15 @@
     {
       id: 'account', priority: 4,
       words: { login: 4, log: 1, account: 3, password: 4, signin: 4 },
-      phrases: { 'log in': 5, 'sign in': 5, 'my account': 5, 'my bookings': 5, 'forgot password': 6 },
+      phrases: { 'log in': 5, 'sign in': 5, 'my account': 5, 'my bookings': 5, 'forgot password': 6,
+        'existing customer': 7, 'current customer': 7, 'returning customer': 7, 'already a customer': 7, 'have an account': 7 },
       answer: function () {
-        return [['You can see and manage your bookings in ', L('account'), '. Trouble signing in? ', L('contact', 'Send us a message'), '.']];
-      }
+        return [
+          ['Welcome back! Log in at ', L('account'), ' to see your bookings, reschedule or skip a visit.'],
+          ['Need anything else? ', L('contact', 'Send us a message'), ' and the team will help.']
+        ];
+      },
+      chips: ['Reschedule', 'Talk to the team']
     },
     {
       id: 'jobs', priority: 5,
@@ -751,7 +759,7 @@
     var q = side === 'commercial' ? L('comQuote') : L('resQuote');
     var span = side === 'commercial' ? 'a small office to a large facility' : 'a small studio to a large home';
     return [pricesShown ? 'Prices are one-time ballparks for ' + span + ', not a final price. ' : '',
-      'Your exact price takes under a minute, no account needed: ', q, '.'];
+      'Your exact price takes under a minute with a free account, no obligation: ', q, '.'];
   }
 
   function tierCompareAnswer(ctx, norm, side, onlyTiers) {
