@@ -15,6 +15,15 @@
 // long a visit occupies.
 export const VISIT_DURATION_MINUTES = 240;
 
+// First day customers can book a visit for (Central time calendar date).
+// Bookings open on the regular schedule from this date on; earlier dates
+// are not offered. book.html and account.html carry the same date string.
+export const FIRST_BOOKABLE_DATE = '2026-12-08';
+
+export function isBeforeFirstBookableDate(dateStr) {
+  return typeof dateStr === 'string' && dateStr.slice(0, 10) < FIRST_BOOKABLE_DATE;
+}
+
 function timeToMinutes(timeStr) {
   const [h, m] = timeStr.split(':').map(Number);
   return h * 60 + m;

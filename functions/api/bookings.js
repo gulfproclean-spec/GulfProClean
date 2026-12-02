@@ -2,7 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import { getCustomerFromSession } from '../_lib/auth.js';
 import { computeBookingPricing, PricingError } from '../_lib/pricing.js';
 import { isFirstTimeCustomer } from '../_lib/first-time.js';
-import { getBookedSlots, findSlotConflict } from '../_lib/scheduling.js';
+import { getBookedSlots, findSlotConflict, isBeforeFirstBookableDate } from '../_lib/scheduling.js';
 import { pickAutoAssignEmployee } from '../_lib/assignment.js';
 import { checkRateLimit, clientIp } from '../_lib/rate-limit.js';
 
@@ -148,6 +148,11 @@ async function createBooking({ env, sql, customer, body }) {
   }
   if (typeof scheduledDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate) || typeof scheduledTime !== 'string' || !scheduledTime) {
     return new Response(JSON.stringify({ error: 'Please choose a date and time for your first visit.' }), { status: 400 });
+  }
+
+  // Visits start December 8: no date before the first bookable day.
+  if ([scheduledDate, ...(visitDatesVal || []).map(v => v.date)].some(isBeforeFirstBookableDate)) {
+    return new Response(JSON.stringify({ error: 'Visits are available starting December 8. Please choose December 8 or later.' }), { status: 400 });
   }
 
   // Authoritative double-booking guard: every slot this booking would
