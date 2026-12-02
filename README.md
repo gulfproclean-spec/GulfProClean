@@ -379,7 +379,8 @@ volume.
 
 Every Contact Us submission also sends the visitor a short thank-you. It says
 the message was received and will be answered by the next business day,
-gives the website, and never
+asks them to add info@gulfproclean.com to their contacts (and to check spam
+or promotions) so our replies reach them, gives the website, and never
 repeats what they typed, because the form has no login and anyone can enter
 any address. At most one thank-you goes to a given address in 24 hours, on
 top of the form's per-IP rate limit.

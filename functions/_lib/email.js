@@ -405,6 +405,7 @@ export async function sendContactAutoReplyEmail(env, { name, email }, log = {}) 
     <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#153238;line-height:1.5">
       <p>${greeting}</p>
       <p>Thanks for reaching out to Gulf ProClean. We got your message, and someone from our team will get back to you by the next business day.</p>
+      <p>To make sure our replies reach you, please add <a href="mailto:info@gulfproclean.com" style="color:#153238">info@gulfproclean.com</a> to your contacts. If you don't see our reply in your inbox, check your spam or promotions folder.</p>
       <p>You can also see our services and get an instant quote at <a href="https://www.gulfproclean.com" style="color:#153238">www.gulfproclean.com</a>.</p>
       <p style="margin-top:24px">Gulf ProClean<br>Residential &amp; commercial cleaning, Pensacola to Panama City</p>
       <p style="color:#7a746a;font-size:12px;margin-top:24px">You're receiving this because this address was entered on the contact form at gulfproclean.com. If that wasn't you, you can ignore this email.</p>
@@ -414,6 +415,8 @@ export async function sendContactAutoReplyEmail(env, { name, email }, log = {}) 
     textGreeting,
     '',
     'Thanks for reaching out to Gulf ProClean. We got your message, and someone from our team will get back to you by the next business day.',
+    '',
+    "To make sure our replies reach you, please add info@gulfproclean.com to your contacts. If you don't see our reply in your inbox, check your spam or promotions folder.",
     '',
     'You can also see our services and get an instant quote at www.gulfproclean.com.',
     '',
