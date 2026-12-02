@@ -150,9 +150,9 @@ async function createBooking({ env, sql, customer, body }) {
     return new Response(JSON.stringify({ error: 'Please choose a date and time for your first visit.' }), { status: 400 });
   }
 
-  // Visits start December 8: no date before the first bookable day.
+  // Days before December 8 are fully booked.
   if ([scheduledDate, ...(visitDatesVal || []).map(v => v.date)].some(isBeforeFirstBookableDate)) {
-    return new Response(JSON.stringify({ error: 'Visits are available starting December 8. Please choose December 8 or later.' }), { status: 400 });
+    return new Response(JSON.stringify({ error: 'That day is fully booked. The next open day is December 8. Please choose December 8 or later.' }), { status: 400 });
   }
 
   // Authoritative double-booking guard: every slot this booking would

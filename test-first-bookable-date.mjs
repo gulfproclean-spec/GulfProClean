@@ -1,5 +1,5 @@
-// Visits start December 8, 2026: the server rejects earlier dates and the
-// booking and account pages never offer them.
+// Days before December 8, 2026 are fully booked: the server rejects them and
+// the booking and account pages show them as Booked with no times.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { FIRST_BOOKABLE_DATE, isBeforeFirstBookableDate } from './functions/_lib/scheduling.js';
@@ -21,11 +21,14 @@ for (const file of ['book.html', 'account.html']) {
   assert.ok(start > 0 && end > start, `${file}: nextAvailableDays block found`);
   const fn = new Function('DAY_KEYS', src.slice(start, end) + '\nreturn nextAvailableDays;')(['sun','mon','tue','wed','thu','fri','sat']);
   const days = fn(sched, 14);
-  assert.equal(days.length, 14, `${file}: 14 days offered`);
-  for (const d of days) assert.ok(d.date >= new Date(2026, 11, 8), `${file}: ${d.date.toDateString()} is Dec 8 or later`);
+  assert.equal(days.length, 14, `${file}: 14 days shown`);
   const tomorrow = new Date(); tomorrow.setHours(0, 0, 0, 0); tomorrow.setDate(tomorrow.getDate() + 1);
-  const expectFirst = tomorrow < new Date(2026, 11, 8) ? new Date(2026, 11, 8) : tomorrow;
-  assert.equal(days[0].date.toDateString(), expectFirst.toDateString(), `${file}: first day offered`);
+  assert.equal(days[0].date.toDateString(), tomorrow.toDateString(), `${file}: picker starts tomorrow`);
+  // availableTimeSlots gives no times before Dec 8, so those days show as Booked.
+  const slotsStart = src.indexOf('function availableTimeSlots');
+  const slotsBody = src.slice(slotsStart, src.indexOf('\n}\n', slotsStart) + 3);
+  assert.match(slotsBody, /if \(date < FIRST_BOOKABLE_DAY\) return \[\];/, `${file}: no times before Dec 8`);
+  assert.ok(src.includes(`hasSlots ? '' : '<br><span class="day-booked">Booked</span>'`), `${file}: days with no times say Booked`);
 }
 
 // Both booking endpoints check the date before saving.

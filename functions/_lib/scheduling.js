@@ -16,8 +16,9 @@
 export const VISIT_DURATION_MINUTES = 240;
 
 // First day customers can book a visit for (Central time calendar date).
-// Bookings open on the regular schedule from this date on; earlier dates
-// are not offered. book.html and account.html carry the same date string.
+// Earlier days are fully booked: the pickers show them as Booked and the
+// booking endpoints refuse them. book.html and account.html carry the
+// same date.
 export const FIRST_BOOKABLE_DATE = '2026-12-08';
 
 export function isBeforeFirstBookableDate(dateStr) {

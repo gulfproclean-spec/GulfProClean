@@ -40,7 +40,8 @@
   .day-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; margin-bottom: 16px; }
   .day-btn { border: 1px solid #d8d3c8; border-radius: 4px; padding: 10px 6px; background: #fff; cursor: pointer; font-size: 12.5px; text-align: center; }
   .day-btn.selected { background: #b68235; border-color: #b68235; color: #153238; font-weight: 600; }
-  .day-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .day-btn:disabled { opacity: 0.6; cursor: not-allowed; background: #f1eee7; }
+  .day-btn .day-booked { font-size: 10.5px; font-weight: 600; color: #9a3b2e; }
 </style>
 </head>
 <body>
@@ -452,8 +453,9 @@ function isSlotBooked(dateStr, time) {
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const DAY_LABELS = { sun: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
 
-// Visits start December 8 (same date as FIRST_BOOKABLE_DATE in
-// functions/_lib/scheduling.js); earlier days are never offered.
+// Days before December 8 (FIRST_BOOKABLE_DATE in
+// functions/_lib/scheduling.js) are fully booked: they show in the picker
+// as Booked with no times, and the server refuses them.
 const FIRST_BOOKABLE_DAY = new Date(2026, 11, 8);
 
 function nextAvailableDays(schedule, count) {
@@ -463,7 +465,6 @@ function nextAvailableDays(schedule, count) {
   for (let i = 1; out.length < count && i < 120; i++) {
     const day = new Date(d);
     day.setDate(d.getDate() + i);
-    if (day < FIRST_BOOKABLE_DAY) continue;
     const key = DAY_KEYS[day.getDay()];
     const cfg = schedule ? schedule[key] : null;
     if (cfg && cfg.enabled) out.push({ date: day, key, cfg });
@@ -505,6 +506,7 @@ function slotDateTime(date, timeStr) {
 }
 
 function availableTimeSlots(date, cfg) {
+  if (date < FIRST_BOOKABLE_DAY) return [];
   const dateStr = date.toISOString().slice(0, 10);
   return timeSlots(cfg.start, cfg.end).filter(t =>
     slotDateTime(date, t).getTime() - Date.now() >= MIN_NOTICE_MS && !isSlotBooked(dateStr, t)
@@ -547,7 +549,7 @@ function dayPickerHtml(days, selectedDay, indexAttr, timeIndexAttr, selectedTime
       ${days.map(d => {
         const hasSlots = availableTimeSlots(d.date, d.cfg).length > 0;
         const isSelected = selectedDay && selectedDay.date.toDateString() === d.date.toDateString();
-        return `<button type="button" class="day-btn ${isSelected ? 'selected' : ''}" ${indexAttr} data-date="${d.date.toISOString()}" ${hasSlots ? '' : 'disabled'}>${DAY_LABELS[d.key]}<br>${d.date.getMonth() + 1}/${d.date.getDate()}</button>`;
+        return `<button type="button" class="day-btn ${isSelected ? 'selected' : ''}" ${indexAttr} data-date="${d.date.toISOString()}" ${hasSlots ? '' : 'disabled'}>${DAY_LABELS[d.key]}<br>${d.date.getMonth() + 1}/${d.date.getDate()}${hasSlots ? '' : '<br><span class="day-booked">Booked</span>'}</button>`;
       }).join('')}
     </div>
     ${selectedDay ? `
@@ -642,7 +644,7 @@ function renderSchedule() {
           ${days.map(d => {
             const hasSlots = availableTimeSlots(d.date, d.cfg).length > 0;
             const isSelected = selectedDay && selectedDay.date.toDateString() === d.date.toDateString();
-            return `<button type="button" class="day-btn ${isSelected ? 'selected' : ''}" data-date="${d.date.toISOString()}" ${hasSlots ? '' : 'disabled'}>${DAY_LABELS[d.key]}<br>${d.date.getMonth() + 1}/${d.date.getDate()}</button>`;
+            return `<button type="button" class="day-btn ${isSelected ? 'selected' : ''}" data-date="${d.date.toISOString()}" ${hasSlots ? '' : 'disabled'}>${DAY_LABELS[d.key]}<br>${d.date.getMonth() + 1}/${d.date.getDate()}${hasSlots ? '' : '<br><span class="day-booked">Booked</span>'}</button>`;
           }).join('')}
         </div>
         ${selectedDay ? `

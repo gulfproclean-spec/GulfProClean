@@ -36,6 +36,9 @@
   // (pricing-model.js NEW_CUSTOMER_OFFER.endsAt). After that the assistant
   // stops mentioning it.
   var OFFER_RUNNING = Date.now() < Date.parse('2026-12-08T06:00:00Z');
+  // Days before December 8 are fully booked (functions/_lib/scheduling.js
+  // FIRST_BOOKABLE_DATE). Until then, asks for a sooner visit get that answer.
+  var FULLY_BOOKED_NOW = Date.now() < Date.parse('2026-12-08T06:00:00Z');
   var NEW_CUSTOMER_OFFER = 'new customers get 50% off their first visit when they sign up for a biweekly or monthly plan by December 7. It isn\u2019t available on one-time cleans or 6- and 12-month plans.';
   var COMMERCIAL_FIRST_MONTH = NEW_CUSTOMER_OFFER;
   var HOME_FIRST_TIME = NEW_CUSTOMER_OFFER;
@@ -359,7 +362,7 @@
         var q = sideOf(ctx) === 'commercial' ? L('comQuote', 'Start with your business price')
           : sideOf(ctx) === 'residential' ? L('resQuote', 'Start with your home price') : null;
         return [
-          ['Booking is online: get your price, create an account, then pick a day and time. ' + (Date.now() < Date.parse('2026-12-08T06:00:00Z') ? 'Visits are available starting December 8. ' : '') + 'Bookings need at least 24 hours\u2019 notice, and each visit reserves a 4-hour window on the crew\u2019s schedule.'],
+          ['Booking is online: get your price, create an account, then pick a day and time. ' + (FULLY_BOOKED_NOW ? 'We\u2019re fully booked through December 7, so the next open day is December 8. ' : '') + 'Bookings need at least 24 hours\u2019 notice, and each visit reserves a 4-hour window on the crew\u2019s schedule.'],
           q ? [q, '.'] : [L('resQuote'), '  \u00b7  ', L('comQuote')]
         ];
       },
@@ -401,7 +404,9 @@
       phrases: { 'same day': 6, 'right away': 5, 'last minute': 5, 'this weekend': 3 },
       answer: function () {
         return [
-          ['Online bookings need at least 24 hours\u2019 notice. If you need us sooner, please ', L('contact', 'send us a message'), ' and the team will see what they can do.']
+          FULLY_BOOKED_NOW
+            ? ['We\u2019re fully booked through December 7, so the next open day is December 8. You can book December 8 or later online.']
+            : ['Online bookings need at least 24 hours\u2019 notice. If you need us sooner, please ', L('contact', 'send us a message'), ' and the team will see what they can do.']
         ];
       }
     },

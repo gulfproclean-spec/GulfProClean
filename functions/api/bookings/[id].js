@@ -85,7 +85,7 @@ export async function onRequestPut({ env, request, params }) {
   }
 
   if (isBeforeFirstBookableDate(scheduledDate)) {
-    return new Response(JSON.stringify({ error: 'Visits are available starting December 8. Please choose December 8 or later.' }), { status: 400 });
+    return new Response(JSON.stringify({ error: 'That day is fully booked. The next open day is December 8. Please choose December 8 or later.' }), { status: 400 });
   }
 
   const scheduleRows = await sql`select days from schedule_settings where id = 1`;
