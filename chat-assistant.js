@@ -359,7 +359,7 @@
         var q = sideOf(ctx) === 'commercial' ? L('comQuote', 'Start with your business price')
           : sideOf(ctx) === 'residential' ? L('resQuote', 'Start with your home price') : null;
         return [
-          ['Booking is online: get your price, create an account, then pick a day and time. Bookings need at least 24 hours\u2019 notice, and each visit reserves a 4-hour window on the crew\u2019s schedule.'],
+          ['Booking is online: get your price, create an account, then pick a day and time. ' + (Date.now() < Date.parse('2026-12-08T06:00:00Z') ? 'Visits are available starting December 8. ' : '') + 'Bookings need at least 24 hours\u2019 notice, and each visit reserves a 4-hour window on the crew\u2019s schedule.'],
           q ? [q, '.'] : [L('resQuote'), '  \u00b7  ', L('comQuote')]
         ];
       },

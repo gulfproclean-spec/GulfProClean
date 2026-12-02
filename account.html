@@ -196,13 +196,18 @@ async function loadSchedule() {
   state.schedule = data.days;
 }
 
+// Visits start December 8 (same date as FIRST_BOOKABLE_DATE in
+// functions/_lib/scheduling.js); earlier days are never offered.
+const FIRST_BOOKABLE_DAY = new Date(2026, 11, 8);
+
 function nextAvailableDays(schedule, count) {
   const out = [];
   const d = new Date();
   d.setHours(0, 0, 0, 0);
-  for (let i = 1; out.length < count && i < 60; i++) {
+  for (let i = 1; out.length < count && i < 120; i++) {
     const day = new Date(d);
     day.setDate(d.getDate() + i);
+    if (day < FIRST_BOOKABLE_DAY) continue;
     const key = DAY_KEYS[day.getDay()];
     const cfg = schedule ? schedule[key] : null;
     if (cfg && cfg.enabled) out.push({ date: day, key, cfg });

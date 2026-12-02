@@ -1,7 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { getCustomerFromSession } from '../../_lib/auth.js';
 import { sendBookingConfirmationEmail } from '../../_lib/email.js';
-import { getBookedSlots, findSlotConflict, VISIT_DURATION_MINUTES } from '../../_lib/scheduling.js';
+import { getBookedSlots, findSlotConflict, VISIT_DURATION_MINUTES, isBeforeFirstBookableDate } from '../../_lib/scheduling.js';
 
 const MIN_NOTICE_MS = 24 * 60 * 60 * 1000;
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -82,6 +82,10 @@ export async function onRequestPut({ env, request, params }) {
   const newDateTime = combineDateTime(scheduledDate, scheduledTime);
   if (newDateTime.getTime() - Date.now() < MIN_NOTICE_MS) {
     return new Response(JSON.stringify({ error: 'The new time must be at least 24 hours from now.' }), { status: 400 });
+  }
+
+  if (isBeforeFirstBookableDate(scheduledDate)) {
+    return new Response(JSON.stringify({ error: 'Visits are available starting December 8. Please choose December 8 or later.' }), { status: 400 });
   }
 
   const scheduleRows = await sql`select days from schedule_settings where id = 1`;
