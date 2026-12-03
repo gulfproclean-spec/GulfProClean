@@ -283,7 +283,7 @@
             : side === 'commercial' ? 'Right now ' + COMMERCIAL_FIRST_MONTH
             : side === 'residential' ? 'Right now ' + HOME_FIRST_TIME
             : 'Right now ' + NEW_CUSTOMER_OFFER],
-          ['Recurring plans also save off the one-time price: about 5% biweekly, 7% monthly, 10% on a 6-month plan and 15% on a 12-month plan. You\u2019ll see the exact price before you book.'],
+          ['Recurring home visits are priced below a one-time clean, and plans save more on top: 5% biweekly, 7% monthly, 10% on a 6-month plan and 15% on a 12-month plan. You\u2019ll see the exact price before you book.'],
           side === 'commercial' ? [L('comQuote', 'Get My Free Quote'), OFFER_RUNNING ? ' to see your price with the offer.' : ' to see your price.']
             : side === 'residential' ? [L('resQuote', 'Get My Free Quote'), OFFER_RUNNING ? ' to see your price with the offer.' : ' to see your price.']
             : ['Get My Free Quote: ', L('resQuote'), '  \u00b7  ', L('comQuote')],

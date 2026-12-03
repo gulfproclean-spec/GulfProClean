@@ -46,7 +46,9 @@ for (const propertyType of TYPES) for (const visitsPerWeek of [1, 2, 3, 5, 7]) {
   // The regular price is rounded to the nearest $5, so it can sit up to
   // $2.50 under the floor; that predates this.
   ok(during.price >= during.costFloor - 2.5, `${where}: $${during.price} below floor $${during.costFloor}`);
-  ok(during.price >= M.COST_MODEL.commercialMinimumVisit, `${where}: under minimum`);
+  const minByFreq = M.COST_MODEL.commercialMinimumByFrequency;
+  const minVisit = visitsPerWeek >= 4 ? minByFreq.fourPlus : visitsPerWeek >= 2 ? minByFreq.twoToThree : minByFreq.weekly;
+  ok(during.price >= minVisit, `${where}: under minimum`);
 
   for (const [booking, months] of PLANS) {
     const plan = M.recurringPerVisit(during, booking, months);
@@ -84,10 +86,10 @@ for (const tier of TIERS) {
   ok(p(1) > p(3) && p(3) > p(5), `${tier}: rate does not fall with frequency (${p(1)}, ${p(3)}, ${p(5)})`);
 }
 
-// The headline rates: $0.12 / $0.08 / $0.06 per sq ft regular.
+// The headline rates: $0.12 / $0.051 / $0.032 per sq ft regular (Dec 3 lower-rates).
 const near = (a, b) => Math.abs(a - b) < 0.001;
 const [w, m, n] = M.COMMERCIAL_RATE_PER_SQFT.map(b => b.ref * M.POSITION_FACTOR);
-ok(near(w, 0.12) && near(m, 0.08) && near(n, 0.06), `headline rates are ${w}, ${m}, ${n}`);
+ok(near(w, 0.12) && near(m, 0.051) && near(n, 0.032), `headline rates are ${w}, ${m}, ${n}`);
 
 // Residential is untouched by any of this.
 const home = { sqft: 1800, bedrooms: 3, fullBaths: 2, halfBaths: 1, kitchens: 1, livingAreas: 2 };

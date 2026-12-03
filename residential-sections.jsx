@@ -103,13 +103,13 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
   const subs = [
     ["Essential", null, "Second homes · Snowbirds · Light-use", "1 cleaning / month · monthly cadence",
       ["1 cleaning per month", "Ideal for second homes & snowbirds", "Priced by rooms and property size", "Skip & reschedule anytime", "Cloud-synced schedule"],
-      "1 visit weekly"],
+      "Every 4 weeks"],
     ["Preferred", null, "Families · Primary residences · Pets", "2 cleanings / month · biweekly cadence",
       ["2 cleanings per month", "Best value — most chosen", "Priced by rooms and property size", "Skip & reschedule anytime", "Cloud-synced schedule"],
-      "2 visits weekly"],
+      "Every 2 weeks"],
     ["Premium", "Most popular", "Luxury homes · Executives · High-use", "4 cleanings / month · weekly cadence",
       ["4 cleanings per month", "Luxury & high-use homes", "Priced by rooms and property size", "Priority arrival windows", "Cloud-synced schedule"],
-      "4 visits weekly"]
+      "1 visit weekly"]
   ];
   return (
     <section id="plans" style={{ background: CREAM, padding: "56px clamp(20px,5vw,56px)" }}>
@@ -196,10 +196,9 @@ function AddOns({ navy, gold }) {
 
 function Calculator({ navy, gold, pricing, preset }) {
   const TIERS = ["Essential", "Preferred", "Premium"];
-  const freqAdj = {
-    "1 visit weekly": 0, "2 visits weekly": 0, "3 visits weekly": 0, "4 visits weekly": 0,
-    "5 visits weekly": 0, "6 visits weekly": 0, "7 visits weekly": 0,
-  };
+  // Home frequencies (every 4 weeks, every 2 weeks, 1-7 a week) come from
+  // pricing-model.js so the calculator and the server accept the same list.
+  const freqAdj = (window.GPC_PRICING && GPC_PRICING.RES_FREQUENCIES) || { "1 visit weekly": 1 };
   // Recalibrated against two real competitors (Catalina Cleaning and Two
   // Maids): both discount recurring maintenance visits far more steeply off
   // their one-time/deep-clean rate than the previous 5-15% ladder did.
@@ -293,7 +292,16 @@ function Calculator({ navy, gold, pricing, preset }) {
   const toggleAddon = (name) => setAddons(a => a.includes(name) ? a.filter(x => x !== name) : [...a, name]);
   const setAddonQtyFor = (name, val) => setAddonQty(q => ({ ...q, [name]: Number(val) }));
 
+  // Visits a week: 0.25 (every 4 weeks), 0.5 (every 2 weeks) or 1-7. Plans
+  // are priced on 52 weeks a year, the same as functions/_lib/pricing.js.
+  const visitsPerWeek = (window.GPC_PRICING && GPC_PRICING.residentialVisitsPerWeek(frequency)) || 1;
+  // A plan can't take a frequency its bills or term can't hold whole visits of.
+  const frequencyOk = (f) => !booking || booking === "One-time" || !window.GPC_PRICING || GPC_PRICING.residentialFrequencyAllowed(f, months);
+  React.useEffect(() => {
+    if (frequency && !frequencyOk(frequency)) setFrequency("");
+  }, [booking, months]);
   const propertyInput = {
+    visitsPerWeek: booking === "One-time" ? 1 : visitsPerWeek,
     sqft: Number(sqft) || 0,
     bedrooms: Number(bedrooms) || 0,
     fullBaths: Number(fullBaths) || 0,
@@ -320,7 +328,10 @@ function Calculator({ navy, gold, pricing, preset }) {
   // est.price IS the standard one-time price — already positioned against
   // the cost floor and the market reference by pricing-model.js. Nothing
   // further is applied here; recurring plans discount directly off it.
-  const standardPrice = est ? est.price : 0;
+  // For a plan it is the plan's visit price (lower than one-time for a home,
+  // see planVisitFactors in pricing-model.js); oneTimePrice is shown beside it.
+  const standardPrice = est ? GPC_PRICING.standardPriceFor(est, booking) : 0;
+  const oneTimePrice = est ? est.price : 0;
   const nominalDiscountPct = booking === "Monthly" ? monthlyDiscountFor(months) : 0;
   const nominalAfterBooking = booking === "One-time" ? standardPrice : standardPrice * (1 - nominalDiscountPct);
   // The clamp lives in pricing-model.js (recurringPerVisit) so the calculator,
@@ -345,10 +356,8 @@ function Calculator({ navy, gold, pricing, preset }) {
     setBooking(plan.booking);
     setMonths(plan.months);
   };
-  // Every frequency is weekly. Plans are priced on 52 weeks a year, the same
-  // as functions/_lib/pricing.js: a monthly bill pays for about 4.33 weeks of
-  // visits, and a 6- or 12-month plan schedules 26 or 52 weeks of visits.
-  const visitsPerWeek = parseInt(frequency, 10) || 1;
+  // A monthly bill pays for 52/12 weeks of visits, and a 6- or 12-month plan
+  // schedules 26 or 52 weeks of visits (visitsPerWeek is set above).
   const visitsCount = !booking ? 0 : booking === "One-time" ? 1 : GPC_PRICING.scheduledVisits(months, visitsPerWeek);
   const billedVisits = !booking ? 0 : booking === "One-time" ? 1 : GPC_PRICING.billedVisitsForBooking("residential", months, visitsPerWeek);
   const monthlyBilledVisits = booking === "Monthly" && months >= 1 ? GPC_PRICING.billedVisitsPerCycle("residential", months, visitsPerWeek) : 0;
@@ -583,7 +592,7 @@ function Calculator({ navy, gold, pricing, preset }) {
             ) : (<>
               <select style={reqStyle(selStyle, miss("frequency"))} data-req-missing={miss("frequency") ? "true" : undefined} value={frequency} onChange={e => setFrequency(e.target.value)}>
                 <option value="" disabled hidden></option>
-                {Object.keys(freqAdj).map(k => <option key={k} value={k}>{k}</option>)}
+                {Object.keys(freqAdj).filter(frequencyOk).map(k => <option key={k} value={k}>{k}</option>)}
               </select>
               <ReqMsg show={miss("frequency")} />
             </>)}
@@ -626,7 +635,10 @@ function Calculator({ navy, gold, pricing, preset }) {
                       Estimated {est.hours} crew-hours per visit
                     </div>
                   )}
-                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}><span style={{ color: "rgba(255,255,255,0.75)" }}>Price per visit</span><span>${money(standardPrice)}</span></div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}><span style={{ color: "rgba(255,255,255,0.75)" }}>{booking === "One-time" ? "Price per visit" : "Plan visit price"}</span><span>${money(standardPrice)}</span></div>
+                  {booking !== "One-time" && oneTimePrice > standardPrice && (
+                    <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>A one-time clean of this home is ${money(oneTimePrice)}. Plan visits cost less.</div>
+                  )}
                 </div>
 
                 <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.12)", display: "flex", flexDirection: "column", gap: 6, fontSize: 13.5 }}>
@@ -651,7 +663,7 @@ function Calculator({ navy, gold, pricing, preset }) {
                 <div style={{ marginTop: 14, padding: "12px 14px", background: "rgba(158,230,168,0.10)", border: "1px solid rgba(158,230,168,0.35)", borderRadius: 6, display: "flex", flexDirection: "column", gap: 8, fontSize: 13.5 }}>
                   <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.6)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Your discounts</div>
                   {booking === "One-time" ? (
-                    <div style={{ color: "rgba(255,255,255,0.8)" }}>Recurring plan discount: none on a one-time clean. Plans save 5% (biweekly), 7% (monthly), 10% (6 months) or 15% (12 months) on every visit.</div>
+                    <div style={{ color: "rgba(255,255,255,0.8)" }}>Recurring plan discount: none on a one-time clean. Plan visits are priced below a one-time clean, then save 5% (biweekly), 7% (monthly), 10% (6 months) or 15% (12 months) more.</div>
                   ) : (
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
                       <span style={{ color: "#fff" }}>Recurring plan discount: {Math.round(appliedDiscountPct * 100)}% off every visit{discount > 0 ? " (−$" + money(discount) + " a visit)" : ""}</span>

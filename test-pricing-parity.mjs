@@ -51,6 +51,9 @@ async function check(page, site, factors, tier, plan, frequency) {
   delete modelInput.label;
   // Commercial: the calculator passes visits per week (one-time = weekly).
   if (page === 'commercial') modelInput.visitsPerWeek = plan.booking === 'One-time' ? 1 : (parseInt(frequency, 10) || 1);
+  // Residential: the calculator passes visits per week too, which prices a
+  // plan visit below a one-time visit ("Every 2 weeks" = 0.5).
+  else modelInput.visitsPerWeek = plan.booking === 'One-time' ? 1 : MODEL.residentialVisitsPerWeek(frequency);
 
   // What the calculator shows the customer.
   const est = MODEL.quote(page, modelInput, tier);
@@ -64,9 +67,12 @@ async function check(page, site, factors, tier, plan, frequency) {
 
   checks++;
   const where = `${page} ${tier} ${site.label} ${plan.booking}/${plan.months}mo`;
-  if (!near(server.standardPrice, est.price)) {
-    failures.push(`${where}: standard shown $${est.price} vs charged $${server.standardPrice}`);
+  const shownStandard = MODEL.standardPriceFor(est, plan.booking);
+  if (!near(server.standardPrice, shownStandard)) {
+    failures.push(`${where}: standard shown $${shownStandard} vs charged $${server.standardPrice}`);
   }
+  // A plan visit never costs more than a one-time clean of the same place.
+  if (shownPerVisit > est.price + 0.001) failures.push(`${where}: plan visit $${shownPerVisit} above one-time $${est.price}`);
   if (!near(server.perVisit, shownPerVisit)) {
     failures.push(`${where}: per-visit shown $${shownPerVisit.toFixed(2)} vs charged $${server.perVisit.toFixed(2)}`);
   }
@@ -79,7 +85,7 @@ async function check(page, site, factors, tier, plan, frequency) {
   // tax. Plans are priced on 52 weeks a year: every 2 weeks bills 2 weeks of
   // visits, monthly bills 52/12 weeks, and a 6- or 12-month plan covers 26 or
   // 52 weeks, which it also schedules.
-  const vpw = parseInt(frequency, 10) || 1;
+  const vpw = page === 'residential' ? MODEL.residentialVisitsPerWeek(frequency) : (parseInt(frequency, 10) || 1);
   const weeksBilled = { 0.5: 2, 1: 52 / 12, 6: 26, 12: 52 }[plan.months];
   const weeksScheduled = { 0.5: 2, 1: 4, 6: 26, 12: 52 }[plan.months];
   const billed = plan.booking === 'One-time' ? 1 : vpw * weeksBilled;
@@ -99,7 +105,10 @@ async function check(page, site, factors, tier, plan, frequency) {
 
 for (const tier of TIERS) {
   for (const site of RES_HOMES) for (const plan of PLANS) {
-    await check('residential', site, RES_FACTORS, tier, plan, '1 visit weekly');
+    for (const f of ['Every 4 weeks', 'Every 2 weeks', '1 visit weekly']) {
+      if (plan.booking !== 'One-time' && !MODEL.residentialFrequencyAllowed(f, plan.months)) continue;
+      await check('residential', site, RES_FACTORS, tier, plan, f);
+    }
   }
   // Commercial offers every plan: biweekly, monthly, and 6- or 12-month terms.
   for (const site of COM_SITES) for (const plan of PLANS.filter(p => p.booking === 'One-time' || MODEL.COMMERCIAL_VALID_MONTHS.includes(p.months))) {

@@ -77,6 +77,21 @@
     // visit actually takes. Raise toward 1.0 if maintenance visits are not
     // in fact lighter than a first clean.
     recurringHoursFactor: 0.70,
+
+    // Owner's decision Dec 3 2026 ("keep rates competitive"): homes and
+    // commercial visits two or more times a week are priced on a thinner
+    // margin, with labor at about half the price instead of 40%. The other
+    // half still covers supplies, vehicle, insurance, admin and profit.
+    // Local plans for a 3 bed, 2 bath home ran about $140-230 a visit (read
+    // Dec 3 2026), which a 40% labor share could not reach.
+    homeLaborRatio: 0.50,
+    commercialFrequentLaborRatio: 0.50,
+    // A nightly visit (4+ a week) removes one day of buildup, so it takes far
+    // less time than a weekly visit to the same site.
+    commercialNightlyHoursFactor: 0.45,
+    // The least a commercial visit is worth, by visits a week: a short
+    // nightly visit to a site already on the route costs less to dispatch.
+    commercialMinimumByFrequency: { weekly: 150, twoToThree: 100, fourPlus: 80 },
   };
 
   // Total burden multiplier — 1.221 at the rates above, i.e. every $1.00 of
@@ -154,10 +169,16 @@
   // Bird, Florida, Jul 2026: 2,500 sq ft at 2x/week ~$0.04-0.05 a visit), so
   // the 2-3x and 4x+ steps are our own estimate between those points. The
   // cost floor in quote() keeps any of these from pricing a visit at a loss.
+  //
+  // Dec 3 2026: the 2-3 and 4+ a week rates came down so they track those
+  // multi-visit anchors (Yellow Bird, Florida: 2,500 sq ft 2x a week about
+  // $0.04-0.05 a visit; 6,000 sq ft 3x a week $0.024-0.033; Jani-King: a
+  // 5,000 sq ft office cleaned daily $1,500-3,000 a month, about
+  // $0.014-0.028 a visit). Regular prices now: $0.120 / $0.051 / $0.032.
   const COMMERCIAL_RATE_PER_SQFT = [
     { maxVisitsPerWeek: 1,        label: "Weekly or less", ref: 0.13 },
-    { maxVisitsPerWeek: 3,        label: "2–3 visits a week", ref: 0.0865 },
-    { maxVisitsPerWeek: Infinity, label: "4+ visits a week", ref: 0.065 },
+    { maxVisitsPerWeek: 3,        label: "2–3 visits a week", ref: 0.055 },
+    { maxVisitsPerWeek: Infinity, label: "4+ visits a week", ref: 0.035 },
   ];
   MARKET_REFERENCE.commercial.perSqftByFrequency = COMMERCIAL_RATE_PER_SQFT;
 
@@ -247,6 +268,51 @@
   // the midpoint of the 5-10% target. Raise toward 0.95 to give up less
   // margin; lower toward 0.90 to compete harder on price.
   const POSITION_FACTOR = 0.925;
+  // Homes (not vacation rental turnovers) land further under the market
+  // reference: about 18% below it. Owner's decision Dec 3 2026 to keep home
+  // prices competitive; a 3 bed, 2 bath one-time clean went $285 -> $255.
+  const HOME_POSITION_FACTOR = 0.82;
+
+  // HOME VISIT FREQUENCIES. Plans used to offer only weekly visits (1 to 7 a
+  // week), so a "monthly" plan still cleaned every week. Dec 3 2026: homes
+  // can also be cleaned every 2 weeks or every 4 weeks. Values are visits a
+  // week. Commercial keeps its weekly frequencies.
+  const RES_FREQUENCIES = {
+    "Every 4 weeks": 0.25,
+    "Every 2 weeks": 0.5,
+    "1 visit weekly": 1, "2 visits weekly": 2, "3 visits weekly": 3, "4 visits weekly": 4,
+    "5 visits weekly": 5, "6 visits weekly": 6, "7 visits weekly": 7,
+  };
+  // Visits a week for a frequency label, or null for an unknown label.
+  function residentialVisitsPerWeek(frequency) {
+    return Object.prototype.hasOwnProperty.call(RES_FREQUENCIES, frequency) ? RES_FREQUENCIES[frequency] : null;
+  }
+  // Which frequencies a billing plan can take. A bill must cover at least one
+  // whole visit, and a term must hold a whole number of visits: every 4 weeks
+  // can't be billed every 2 weeks (half a visit a bill) or run a 26-week
+  // term (6.5 visits). months: 0.5, 1, 6 or 12.
+  function residentialFrequencyAllowed(frequency, months) {
+    const v = residentialVisitsPerWeek(frequency);
+    if (v == null) return false;
+    const m = Number(months);
+    if (v < 0.5 && (m === 0.5 || m === 6)) return false;
+    return true;
+  }
+
+  // A recurring home visit is maintenance: less buildup than a one-time
+  // clean, more of it the longer the gap between visits. The plan's visit
+  // price is this share of the one-time price, before the plan discount
+  // (5/7/10/15%), and its cost floor uses this share of the one-time hours.
+  // Ratios follow the market: Two Maids prices weekly, every-2-weeks and
+  // every-4-weeks visits at about 0.92 : 1 : 1.2 of each other.
+  function planVisitFactors(visitsPerWeek) {
+    const v = Number(visitsPerWeek) > 0 ? Number(visitsPerWeek) : 1;
+    // hours stays below price x 0.85 so the 15% plan discount is never cut
+    // by the cost floor when the one-time price sits on its own floor.
+    if (v >= 1) return { price: 0.70, hours: 0.55 };
+    if (v >= 0.5) return { price: 0.75, hours: 0.60 };
+    return { price: 0.85, hours: 0.70 };
+  }
 
   // --- RESIDENTIAL LABOR MODEL --------------------------------------------
   // Crew-hours. A two-person crew clears these in about half the wall-clock
@@ -421,10 +487,20 @@
   // is clamped at the cost floor -- which means the customer can receive less
   // than the nominal percentage. appliedDiscountPct below reports what they
   // really got, so nothing displayed overstates the discount.
+  // The Standard Service Price a booking's discounts come off: the one-time
+  // price for a one-time clean, the plan's visit price for a plan (lower for
+  // homes, see planVisitFactors; the same for businesses and turnovers).
+  function standardPriceFor(est, booking) {
+    if (!est) return 0;
+    if (booking === "One-time") return est.price;
+    return est.planPrice != null ? est.planPrice : est.price;
+  }
+
   function recurringPerVisit(est, booking, months) {
     if (!est) return 0;
     if (booking === "One-time") return est.price;
-    const nominal = est.price * (1 - monthlyDiscountFor(months));
+    const base = standardPriceFor(est, booking);
+    const nominal = base * (1 - monthlyDiscountFor(months));
     // Clamp against the RECURRING floor. Using the one-time floor here was
     // the bug that made every advertised subscription discount deliver ~0%.
     const floor = est.recurringCostFloor != null ? est.recurringCostFloor : est.costFloor;
@@ -439,12 +515,13 @@
     // the standard price. The summary then showed a Total of $1,260 and a
     // Final price of $1,264, with the discount row hidden because the
     // discount had gone negative.
-    return Math.min(clamped, est.price);
+    return Math.min(clamped, base);
   }
 
   function appliedDiscountPct(est, booking, months) {
-    if (!est || !est.price) return 0;
-    return Math.max(0, est.price - recurringPerVisit(est, booking, months)) / est.price;
+    const base = standardPriceFor(est, booking);
+    if (!base) return 0;
+    return Math.max(0, base - recurringPerVisit(est, booking, months)) / base;
   }
 
   // Commercial sites over this size get special pricing: no automatic price,
@@ -455,14 +532,17 @@
   // per visit, by business type and visits per week: weekly or less, 2-3 a
   // week, 4+ a week. Over 10,000 sq ft, weekly offices and retail step down.
   // Owner-approved Nov 30 2026 for quotes and the website. Sources read Nov
-  // 2026: ISSA, Jobber, HomeGuide, Thumbtack Pensacola; the cost floor is about
-  // $0.050-0.070 a sq ft, so the 4+ a week rates go no lower.
+  // 2026: ISSA, Jobber, HomeGuide, Thumbtack Pensacola. Dec 3 2026: the 2-3
+  // and 4+ a week rates came down with the regular multi-visit rates above,
+  // so a site just over 5,000 sq ft starts no higher than one just under it.
+  // At the thinner frequent-visit margin the cost floor is about $0.025-0.03
+  // a sq ft for 4+ a week and $0.04-0.05 for 2-3, so these go no lower.
   const COMMERCIAL_LARGE_SITE_TYPES = ["Standard office", "Retail / high traffic", "Medical", "Restaurant"];
   const COMMERCIAL_LARGE_SITE_RATES = {
-    "Standard office":       { weekly: 0.12, twoToThree: 0.08, fourPlus: 0.06,  weeklyOver10k: 0.11 },
-    "Retail / high traffic": { weekly: 0.13, twoToThree: 0.09, fourPlus: 0.07,  weeklyOver10k: 0.12 },
-    "Medical":               { weekly: 0.17, twoToThree: 0.11, fourPlus: 0.08 },
-    "Restaurant":            { weekly: 0.18, twoToThree: 0.12, fourPlus: 0.085 },
+    "Standard office":       { weekly: 0.12, twoToThree: 0.05,  fourPlus: 0.03,  weeklyOver10k: 0.11 },
+    "Retail / high traffic": { weekly: 0.13, twoToThree: 0.055, fourPlus: 0.035, weeklyOver10k: 0.12 },
+    "Medical":               { weekly: 0.17, twoToThree: 0.065, fourPlus: 0.04 },
+    "Restaurant":            { weekly: 0.18, twoToThree: 0.07,  fourPlus: 0.045 },
   };
   function commercialLargeSiteRate(type, sqft, visitsPerWeek) {
     const r = COMMERCIAL_LARGE_SITE_RATES[type] || COMMERCIAL_LARGE_SITE_RATES["Standard office"];
@@ -519,29 +599,54 @@
     // Commercial visits at 2+ a week are maintenance visits: far less buildup
     // per visit, so they are costed at the lighter recurring hours (the same
     // recurringHoursFactor residential plans use) and that becomes their floor.
-    const comFrequent = !isRes && (Number(input && input.visitsPerWeek) || 1) >= 2;
-    const hours = rawHours * tierMult * (1 + factors) * (comFrequent ? COST_MODEL.recurringHoursFactor : 1);
+    const comVisits = Number(input && input.visitsPerWeek) || 1;
+    const comFrequent = !isRes && comVisits >= 2;
+    const comNightly = !isRes && comVisits >= 4;
+    const home = isRes && !turnover;
+    const comHoursFactor = comNightly ? COST_MODEL.commercialNightlyHoursFactor : comFrequent ? COST_MODEL.recurringHoursFactor : 1;
+    const hours = rawHours * tierMult * (1 + factors) * comHoursFactor;
     const hourlyCost = loadedHourlyCost(tier);
     const laborCost = hours * hourlyCost;
-    const costFloor = laborCost / COST_MODEL.targetLaborRatio;
+    const laborRatio = home ? COST_MODEL.homeLaborRatio
+      : comFrequent ? COST_MODEL.commercialFrequentLaborRatio : COST_MODEL.targetLaborRatio;
+    const costFloor = laborCost / laborRatio;
 
     // A turnover's reference never exceeds the full-clean reference for the
     // same home, so a large home with few bedrooms can't price a turnover
     // above a full clean.
     const marketRef = (turnover ? Math.min(turnoverMarketReference(input), residentialMarketReference(input))
       : isRes ? residentialMarketReference(input) : commercialMarketReference(input)) * tierMult;
-    const marketPrice = marketRef * POSITION_FACTOR;
+    // A turnover is also kept at or under the home's own positioned market
+    // price, so it never prices above a full clean of the same home.
+    const marketPrice = turnover
+      ? Math.min(marketRef * POSITION_FACTOR, residentialMarketReference(input) * tierMult * HOME_POSITION_FACTOR)
+      : marketRef * (home ? HOME_POSITION_FACTOR : POSITION_FACTOR);
 
     const belowFloor = marketPrice < costFloor;
-    const minimumVisit = isRes ? COST_MODEL.minimumVisit : COST_MODEL.commercialMinimumVisit;
+    const comMin = COST_MODEL.commercialMinimumByFrequency;
+    const minimumVisit = isRes ? COST_MODEL.minimumVisit
+      : comNightly ? comMin.fourPlus : comFrequent ? comMin.twoToThree : comMin.weekly;
     let price = Math.max(costFloor, marketPrice, minimumVisit);
     price = Math.round(price / 5) * 5;   // nearest $5 — quotes should look considered
     const regularPrice = price;
+
+    // A home plan's visit price (see planVisitFactors): a share of the
+    // one-time price, never under that visit's own cost floor or the minimum
+    // visit, never over the one-time price. Turnovers and businesses already
+    // price the visit they get, so their plan price is the price.
+    const plan = home ? planVisitFactors(input && input.visitsPerWeek) : null;
+    const homeRecurringFloor = home ? costFloor * plan.hours : null;
+    const planPrice = home
+      ? Math.min(price, Math.max(Math.round(price * plan.price / 5) * 5, Math.ceil(homeRecurringFloor / 5) * 5, minimumVisit))
+      : price;
 
     const vsMarketPct = marketRef > 0 ? (1 - price / marketRef) : 0;
 
     return {
       price,
+      // The plan's visit price before the plan discount. Equals price except
+      // for homes. standardPriceFor() picks between them.
+      planPrice,
       // regularPrice equals price. The commercial intro offer ended Nov 30
       // 2026, so introApplied is always false; kept for older callers.
       regularPrice,
@@ -555,7 +660,7 @@
       // (lighter) hours. recurringPerVisit clamps against this, not costFloor.
       // A turnover's hours are already the lighter visit, so its recurring
       // floor is its own floor, not reduced a second time.
-      recurringCostFloor: Math.round((turnover || comFrequent) ? costFloor : costFloor * COST_MODEL.recurringHoursFactor),
+      recurringCostFloor: Math.round(home ? homeRecurringFloor : (turnover || comFrequent) ? costFloor : costFloor * COST_MODEL.recurringHoursFactor),
       turnover,
       marketReference: Math.round(marketRef),
       marketPrice: Math.round(marketPrice),
@@ -658,7 +763,8 @@
   }
 
   root.GPC_PRICING = {
-    COST_MODEL, MARKET_REFERENCE, POSITION_FACTOR, WAGE_BAND, TIER_WAGE,
+    COST_MODEL, MARKET_REFERENCE, POSITION_FACTOR, HOME_POSITION_FACTOR, WAGE_BAND, TIER_WAGE,
+    RES_FREQUENCIES, residentialVisitsPerWeek, residentialFrequencyAllowed, planVisitFactors, standardPriceFor,
     RES_LABOR, COM_LABOR, TIER_MULTIPLIER, RES_FACTORS, COM_FACTORS,
     burdenMultiplier, loadedHourlyCost, quote,
     VALID_MONTHS, monthlyDiscountFor, recurringPerVisit, appliedDiscountPct,
