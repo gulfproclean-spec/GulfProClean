@@ -135,7 +135,7 @@ function RateCard({ navy, gold }) {
       </div>
       <p style={{ fontSize: 12.5, color: "#7a746a", margin: "12px 0 0", lineHeight: 1.6 }}>
         Essential tier, standard office. Preferred adds {Math.round((P.TIER_MULTIPLIER.Preferred - 1) * 100)}% and Premium {Math.round((P.TIER_MULTIPLIER.Premium - 1) * 100)}%. By property type: {types}.
-        {" "}Every quote is also checked against your facility's real scope, so small or restroom-heavy sites can price higher, and no visit is under ${P.COST_MODEL.commercialMinimumVisit}.
+        {" "}Every quote is also checked against your facility's real scope, so small or restroom-heavy sites can price higher, and no visit is under ${P.COST_MODEL.commercialMinimumByFrequency.weekly} (${P.COST_MODEL.commercialMinimumByFrequency.twoToThree} at 2-3 visits a week, ${P.COST_MODEL.commercialMinimumByFrequency.fourPlus} at 4 or more).
         {" "}Recurring plans take 5% (every 2 weeks), 7% (monthly), 10% (6 months) or 15% (12 months) off these rates.
       </p>
     </div>
