@@ -188,8 +188,30 @@ function quoteFormErrors(form, mode, password) {
   const address = (form.address || "").trim();
   if (!address) e.address = req;
   else if (address.length < 5) e.address = "Please enter the full property address.";
-  if (!form.service) e.service = req;
   return e;
+}
+
+// Wraps every marketing page. If anything throws while the page is drawn,
+// the visitor sees a short message with a Refresh button instead of a blank
+// screen.
+class PageErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { try { console.error("page crashed:", error); } catch (e) {} }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, background: "#f5f2ec" }}>
+        <div style={{ maxWidth: 440, textAlign: "center", color: NAVY, fontFamily: "inherit" }}>
+          <div style={{ fontWeight: 700, letterSpacing: ".14em", fontSize: 15, marginBottom: 14 }}>GULF PROCLEAN</div>
+          <p style={{ fontSize: 16, lineHeight: 1.6, margin: "0 0 18px" }}>Something went wrong loading this page. Please refresh to try again.</p>
+          <button type="button" onClick={() => { try { window.location.reload(); } catch (e) {} }}
+            style={{ background: GOLD, color: NAVY, fontWeight: 700, border: "none", borderRadius: 4, padding: "12px 22px", fontSize: 15, cursor: "pointer", fontFamily: "inherit" }}>Refresh</button>
+          <p style={{ fontSize: 13.5, color: "#5a6466", marginTop: 16 }}>Still not working? <a href="contact.html" style={{ color: "#8a6221" }}>Contact us</a>.</p>
+        </div>
+      </div>
+    );
+  }
 }
 
 function AuthGate({ side, children }) {
@@ -215,10 +237,17 @@ function AuthGate({ side, children }) {
   const [showErrors, setShowErrors] = React.useState(false);
 
   React.useEffect(() => {
+    // A slow sign-in check must never hold the page on "Loading…": after 5
+    // seconds the form (or the calculator, for a saved quote) shows anyway.
+    let done = false;
+    const finish = (loggedIn) => { if (done) return; done = true; setStatus(loggedIn || leadForSide() ? "authed" : "gated"); };
+    const timer = setTimeout(() => finish(false), 5000);
     fetch('/api/auth/me')
       .then(r => r.json())
-      .then(data => setStatus((data && data.loggedIn) || leadForSide() ? "authed" : "gated"))
-      .catch(() => setStatus(leadForSide() ? "authed" : "gated"));
+      .then(data => finish(!!(data && data.loggedIn)))
+      .catch(() => finish(false))
+      .finally(() => clearTimeout(timer));
+    return () => { done = true; clearTimeout(timer); };
   }, []);
 
   if (status === "checking") {
@@ -229,14 +258,12 @@ function AuthGate({ side, children }) {
   }
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  // Switching Residential / Commercial changes the service list, so the
-  // service picked for the other side is cleared.
-  const setFormSide = (s) => setForm(f => (f.side === s ? f : { ...f, side: s, service: "" }));
+  const setFormSide = (s) => setForm(f => (f.side === s ? f : { ...f, side: s }));
   const isQuote = mode !== "login";
   const errors = quoteFormErrors(form, isQuote ? "quote" : "login", password);
   const errorCount = Object.keys(errors).length;
   const fieldErr = (k) => (showErrors ? errors[k] : "");
-  const FIELD_ORDER = ["side", "name", "phone", "email", "address", "service", "password"];
+  const FIELD_ORDER = ["side", "name", "phone", "email", "address", "password"];
   const submit = async () => {
     setErr("");
     if (errorCount) {
@@ -339,12 +366,6 @@ function AuthGate({ side, children }) {
               <label style={labelStyle} htmlFor="gq-address">{form.side === "commercial" ? "Business address" : "Property address"}</label>
               <input id="gq-address" autoComplete="street-address" maxLength={300} value={form.address} onChange={set("address")} placeholder="Street, city" style={fieldStyle("address")} {...aria("address")} />
               <FieldMsg k="address" />
-              <label style={labelStyle} htmlFor="gq-service">Service</label>
-              <select id="gq-service" value={form.service} onChange={set("service")} style={fieldStyle("service")} {...aria("service")}>
-                <option value="">Choose a service</option>
-                {QUOTE_SERVICE_OPTIONS[form.side === "commercial" ? "commercial" : "residential"].map(o => <option key={o} value={o}>{o}</option>)}
-              </select>
-              <FieldMsg k="service" />
             </> : <>
               <label style={labelStyle} htmlFor="gq-password">Password</label>
               <input id="gq-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" style={fieldStyle("password")} {...aria("password")} />
@@ -629,7 +650,7 @@ function useSiteContent(page, fallback) {
   React.useEffect(() => {
     fetch('/api/content/' + page)
       .then(r => (r.ok ? r.json() : null))
-      .then(data => { if (data) setContent(data); })
+      .then(data => { if (data && typeof data === "object") setContent({ ...fallback, ...data }); })
       .catch(() => {});
   }, [page]);
   return content;

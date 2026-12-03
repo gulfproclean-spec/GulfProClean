@@ -11,9 +11,11 @@ const good = { side: 'residential', name: 'Pat Lee', email: 'pat@example.com', p
 const ok = validateQuoteRequest(good);
 check('good request passes', ok.value && ok.value.name === 'Pat Lee' && ok.value.side === 'residential');
 
-for (const k of ['name', 'email', 'phone', 'address', 'service']) {
+for (const k of ['name', 'email', 'phone', 'address']) {
   check('missing ' + k + ' fails', !!validateQuoteRequest({ ...good, [k]: '' }).error);
 }
+const noService = validateQuoteRequest({ ...good, service: '' });
+check('missing service passes as Not given', noService.value && noService.value.service === 'Not given');
 check('bad email fails', !!validateQuoteRequest({ ...good, email: 'pat@' }).error);
 check('short phone fails', !!validateQuoteRequest({ ...good, phone: '555-0123' }).error);
 check('letters in phone fail', !!validateQuoteRequest({ ...good, phone: 'call 8505550123' }).error);

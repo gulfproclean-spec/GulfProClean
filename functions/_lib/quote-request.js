@@ -23,8 +23,11 @@ export function validateQuoteRequest(body) {
   const address = cleanLine(body.address, 300);
   const service = cleanLine(body.service, 80);
   const page = cleanLine(body.page, 120) || null;
-  if (!name || !email || !phone || !address || !service) {
-    return { error: 'Please fill in your name, phone, email, address and service.' };
+  // The form no longer asks for a service (the calculator covers it), so a
+  // missing one is stored as "Not given". A service that is sent must still be
+  // one from the list.
+  if (!name || !email || !phone || !address) {
+    return { error: 'Please fill in your name, phone, email and address.' };
   }
   if (!EMAIL_RE.test(email)) return { error: 'Please enter a valid email address.' };
   const digits = phone.replace(/\D/g, '');
@@ -32,6 +35,6 @@ export function validateQuoteRequest(body) {
     return { error: 'Please enter a valid phone number.' };
   }
   if (address.length < 5) return { error: 'Please enter the property address.' };
-  if (!QUOTE_SERVICES[side].includes(service)) return { error: 'Please pick a service.' };
-  return { value: { side, name, email, phone, address, service, page } };
+  if (service && !QUOTE_SERVICES[side].includes(service)) return { error: 'Please pick a service.' };
+  return { value: { side, name, email, phone, address, service: service || 'Not given', page } };
 }
