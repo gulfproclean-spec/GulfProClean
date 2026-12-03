@@ -252,7 +252,11 @@ function Calculator({ navy, gold, pricing, preset }) {
   const [levels, setLevels] = React.useState("");
   const [occupancy, setOccupancy] = React.useState("");
   // "Home" or "Vacation rental turnover" (keys of GPC_PRICING.RES_USES).
-  const [propertyUse, setPropertyUse] = React.useState("Home");
+  // A quick quote for a vacation rental turnover opens on turnover pricing.
+  const [propertyUse, setPropertyUse] = React.useState(() => {
+    const l = readQuoteLead();
+    return l && l.side === "residential" && l.service === "Vacation rental turnover" ? "Vacation rental turnover" : "Home";
+  });
   const isTurnoverUse = !!(window.GPC_PRICING && GPC_PRICING.RES_USES[propertyUse] === "turnover");
   // Dirty linen count on a turnover: beds, sofa beds, futons and trundles.
   const [linens, setLinens] = React.useState("");
@@ -357,15 +361,29 @@ function Calculator({ navy, gold, pricing, preset }) {
   const finalDiscounted = (perVisit * billedVisits) + totalAddons;
   const totalBeforeDiscount = grossTotal + totalAddons;
   const totalDiscountAmount = discount * billedVisits;
+  // New customers: 50% off the first visit's plan price on a Biweekly or
+  // Monthly plan while the offer runs (pricing-model.js). Confirmed at booking.
+  const firstVisitOffer = est && booking ? GPC_PRICING.newCustomerFirstVisit(est, booking, months, { firstTime: true }) : { total: 0 };
   // What each monthly bill of a 6- or 12-month plan charges.
   const termMonthlyBill = booking === "Monthly" && months >= 6
     ? perVisit * monthlyBilledVisits + addons.filter(isEveryVisit).reduce((s, name) => s + visibleAddonPricing[name] * monthlyBilledVisits, 0)
     : 0;
 
-  const missingRequired = !firstName.trim() || !lastName.trim() || !phone.trim() || !addressLine1.trim() || !city.trim() || !zip.trim();
+  // Every field is required except Unit and Notes (and the linen count on a
+  // turnover, which can be none). Marked in red once they press Book It.
+  const [showReq, setShowReq] = React.useState(false);
+  const missingMap = {
+    firstName: !firstName.trim(), lastName: !lastName.trim(), phone: !phone.trim(),
+    addressLine1: !addressLine1.trim(), city: !city.trim(), zip: !zip.trim(),
+    bedrooms: bedrooms === "", fullBaths: fullBaths === "", livingAreas: livingAreas === "",
+    sqft: !(Number(sqft) > 0), levels: !levels, pets: !pets,
+    occupancy: !isTurnoverUse && !occupancy, condition: !isTurnoverUse && !condition, lastCleaned: !isTurnoverUse && !lastCleaned,
+    billing: !booking, tier: !tier, frequency: booking !== "One-time" && !frequency,
+  };
+  const anyMissing = Object.values(missingMap).some(Boolean);
+  const miss = (k) => showReq && !!missingMap[k];
   const handleBookIt = () => {
-    if (missingRequired) { alert("Please fill in all required fields (name, phone, and full address) to book."); return; }
-    if (!hasAllInputs) { alert("Please complete the property details, service tier, frequency, and billing plan to see your price before booking."); return; }
+    if (anyMissing || !hasAllInputs) { setShowReq(true); scrollToFirstMissing(); return; }
     const fullAddress = [addressLine1.trim(), unit.trim(), `${city.trim()}, ${stateVal} ${zip.trim()}`].filter(Boolean).join(", ");
     sessionStorage.setItem("gpc_booking_draft", JSON.stringify({
       page: "residential",
@@ -415,25 +433,31 @@ function Calculator({ navy, gold, pricing, preset }) {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginTop: 20, background: "#fff", borderRadius: 8, padding: 20 }}>
           <label><span style={labelStyle}>First name</span>
-            <input type="text" placeholder="Jane" value={firstName} onChange={e => setFirstName(e.target.value)} style={selStyle} />
+            <input type="text" placeholder="Jane" value={firstName} onChange={e => setFirstName(e.target.value)} style={reqStyle(selStyle, miss("firstName"))} data-req-missing={miss("firstName") ? "true" : undefined} />
+            <ReqMsg show={miss("firstName")} />
           </label>
           <label><span style={labelStyle}>Last name</span>
-            <input type="text" placeholder="Doe" value={lastName} onChange={e => setLastName(e.target.value)} style={selStyle} />
+            <input type="text" placeholder="Doe" value={lastName} onChange={e => setLastName(e.target.value)} style={reqStyle(selStyle, miss("lastName"))} data-req-missing={miss("lastName") ? "true" : undefined} />
+            <ReqMsg show={miss("lastName")} />
           </label>
           <label><span style={labelStyle}>Phone</span>
-            <input type="tel" placeholder="(850) 555-0123" value={phone} onChange={e => setPhone(e.target.value)} style={selStyle} />
+            <input type="tel" placeholder="(850) 555-0123" value={phone} onChange={e => setPhone(e.target.value)} style={reqStyle(selStyle, miss("phone"))} data-req-missing={miss("phone") ? "true" : undefined} />
+            <ReqMsg show={miss("phone")} />
           </label>
           <label style={{ gridColumn: "1 / -1" }}><span style={labelStyle}>Address</span>
-            <input type="text" placeholder="123 Main St" value={addressLine1} onChange={e => setAddressLine1(e.target.value)} style={selStyle} />
+            <input type="text" placeholder="123 Main St" value={addressLine1} onChange={e => setAddressLine1(e.target.value)} style={reqStyle(selStyle, miss("addressLine1"))} data-req-missing={miss("addressLine1") ? "true" : undefined} />
+            <ReqMsg show={miss("addressLine1")} />
           </label>
           <label><span style={labelStyle}>Unit / suite # (optional)</span>
             <input type="text" placeholder="Apt 4B" value={unit} onChange={e => setUnit(e.target.value)} style={selStyle} />
           </label>
           <label><span style={labelStyle}>City</span>
-            <input type="text" placeholder="Destin" value={city} onChange={e => setCity(e.target.value)} style={selStyle} />
+            <input type="text" placeholder="Destin" value={city} onChange={e => setCity(e.target.value)} style={reqStyle(selStyle, miss("city"))} data-req-missing={miss("city") ? "true" : undefined} />
+            <ReqMsg show={miss("city")} />
           </label>
           <label><span style={labelStyle}>Zip code</span>
-            <input type="text" inputMode="numeric" placeholder="32541" value={zip} onChange={e => setZip(e.target.value)} style={selStyle} />
+            <input type="text" inputMode="numeric" placeholder="32541" value={zip} onChange={e => setZip(e.target.value)} style={reqStyle(selStyle, miss("zip"))} data-req-missing={miss("zip") ? "true" : undefined} />
+            <ReqMsg show={miss("zip")} />
           </label>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, gridColumn: "1 / -1" }}>
             <span style={labelStyle}>Notes for your cleaner (optional)</span>
@@ -442,12 +466,12 @@ function Calculator({ navy, gold, pricing, preset }) {
         </div>
 
         <div style={{ marginTop: 20, background: "#fff", borderRadius: 8, padding: 28 }}>
-          <p style={{ fontSize: 13, fontWeight: 600, color: navy, margin: "0 0 4px", textTransform: "uppercase", letterSpacing: "0.06em" }}>Your home</p>
+          <p style={{ fontSize: 13, fontWeight: 600, color: navy, margin: "0 0 4px", textTransform: "uppercase", letterSpacing: "0.06em" }}>Your property</p>
           <p style={{ fontSize: 12.5, color: "#7a746a", margin: "0 0 18px" }}>Room counts drive most of the work — bathrooms and kitchens take the longest per room.</p>
-          <label style={{ display: "block", marginBottom: 16, maxWidth: 360 }}><span style={labelStyle}>Property use</span>
-            <select style={selStyle} value={propertyUse} onChange={e => setPropertyUse(e.target.value)}>
-              {Object.keys(GPC_PRICING.RES_USES).map(k => <option key={k} value={k}>{k === "Vacation rental turnover" ? "Vacation rental turnover (Airbnb / VRBO)" : k}</option>)}
-            </select>
+          <QuoteSideSwitch current="residential" />
+          <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, fontSize: 13.5, color: navy, cursor: "pointer" }}>
+            <input type="checkbox" checked={isTurnoverUse} onChange={e => setPropertyUse(e.target.checked ? "Vacation rental turnover" : "Home")} />
+            This is a vacation rental turnover (Airbnb / VRBO)
           </label>
           {isTurnoverUse && (
             <p style={{ fontSize: 12.5, color: navy, background: "#f3f6f9", borderRadius: 4, padding: "10px 12px", margin: "0 0 16px" }}>
@@ -464,16 +488,18 @@ function Calculator({ navy, gold, pricing, preset }) {
               </label>
             )}
             <label><span style={labelStyle}>Bedrooms</span>
-              <select style={selStyle} value={bedrooms} onChange={e => setBedrooms(e.target.value)}>
+              <select style={reqStyle(selStyle, miss("bedrooms"))} data-req-missing={miss("bedrooms") ? "true" : undefined} value={bedrooms} onChange={e => setBedrooms(e.target.value)}>
                 <option value="" disabled hidden></option>
                 {countOptions(8, 0).map(n => <option key={n} value={n}>{n === 0 ? "Studio / none" : n}</option>)}
               </select>
+              <ReqMsg show={miss("bedrooms")} />
             </label>
             <label><span style={labelStyle}>Full bathrooms</span>
-              <select style={selStyle} value={fullBaths} onChange={e => setFullBaths(e.target.value)}>
+              <select style={reqStyle(selStyle, miss("fullBaths"))} data-req-missing={miss("fullBaths") ? "true" : undefined} value={fullBaths} onChange={e => setFullBaths(e.target.value)}>
                 <option value="" disabled hidden></option>
                 {countOptions(8, 0).map(n => <option key={n} value={n}>{n}</option>)}
               </select>
+              <ReqMsg show={miss("fullBaths")} />
             </label>
             <label><span style={labelStyle}>Half baths</span>
               <select style={selStyle} value={halfBaths} onChange={e => setHalfBaths(e.target.value)}>
@@ -486,44 +512,51 @@ function Calculator({ navy, gold, pricing, preset }) {
               </select>
             </label>
             <label><span style={labelStyle}>Living / dining / office areas</span>
-              <select style={selStyle} value={livingAreas} onChange={e => setLivingAreas(e.target.value)}>
+              <select style={reqStyle(selStyle, miss("livingAreas"))} data-req-missing={miss("livingAreas") ? "true" : undefined} value={livingAreas} onChange={e => setLivingAreas(e.target.value)}>
                 <option value="" disabled hidden></option>
                 {countOptions(8, 0).map(n => <option key={n} value={n}>{n}</option>)}
               </select>
+              <ReqMsg show={miss("livingAreas")} />
             </label>
             <label><span style={labelStyle}>Property size (sq ft)</span>
-              <input type="number" min="0" placeholder="e.g. 1800" value={sqft} onChange={e => setSqft(e.target.value)} style={selStyle} />
+              <input type="number" min="0" placeholder="e.g. 1800" value={sqft} onChange={e => setSqft(e.target.value)} style={reqStyle(selStyle, miss("sqft"))} data-req-missing={miss("sqft") ? "true" : undefined} />
+            <ReqMsg show={miss("sqft")} />
             </label>
             <label><span style={labelStyle}>Levels</span>
-              <select style={selStyle} value={levels} onChange={e => setLevels(e.target.value)}>
+              <select style={reqStyle(selStyle, miss("levels"))} data-req-missing={miss("levels") ? "true" : undefined} value={levels} onChange={e => setLevels(e.target.value)}>
                 <option value="">Select</option>
                 {Object.keys(GPC_PRICING.RES_FACTORS.levels).map(k => <option key={k} value={k}>{k}</option>)}
               </select>
+              <ReqMsg show={miss("levels")} />
             </label>
             <label><span style={labelStyle}>Pets</span>
-              <select style={selStyle} value={pets} onChange={e => setPets(e.target.value)}>
+              <select style={reqStyle(selStyle, miss("pets"))} data-req-missing={miss("pets") ? "true" : undefined} value={pets} onChange={e => setPets(e.target.value)}>
                 <option value="">Select</option>
                 {Object.keys(GPC_PRICING.RES_FACTORS.pets).map(k => <option key={k} value={k}>{k}</option>)}
               </select>
+              <ReqMsg show={miss("pets")} />
             </label>
             {!isTurnoverUse && (<>
             <label><span style={labelStyle}>People in the home</span>
-              <select style={selStyle} value={occupancy} onChange={e => setOccupancy(e.target.value)}>
+              <select style={reqStyle(selStyle, miss("occupancy"))} data-req-missing={miss("occupancy") ? "true" : undefined} value={occupancy} onChange={e => setOccupancy(e.target.value)}>
                 <option value="">Select</option>
                 {Object.keys(GPC_PRICING.RES_FACTORS.occupancy).map(k => <option key={k} value={k}>{k}</option>)}
               </select>
+              <ReqMsg show={miss("occupancy")} />
             </label>
             <label><span style={labelStyle}>Current condition</span>
-              <select style={selStyle} value={condition} onChange={e => setCondition(e.target.value)}>
+              <select style={reqStyle(selStyle, miss("condition"))} data-req-missing={miss("condition") ? "true" : undefined} value={condition} onChange={e => setCondition(e.target.value)}>
                 <option value="">Select</option>
                 {Object.keys(GPC_PRICING.RES_FACTORS.condition).map(k => <option key={k} value={k}>{k}</option>)}
               </select>
+              <ReqMsg show={miss("condition")} />
             </label>
             <label><span style={labelStyle}>Last professionally cleaned</span>
-              <select style={selStyle} value={lastCleaned} onChange={e => setLastCleaned(e.target.value)}>
+              <select style={reqStyle(selStyle, miss("lastCleaned"))} data-req-missing={miss("lastCleaned") ? "true" : undefined} value={lastCleaned} onChange={e => setLastCleaned(e.target.value)}>
                 <option value="">Select</option>
                 {Object.keys(GPC_PRICING.RES_FACTORS.lastCleaned).map(k => <option key={k} value={k}>{k}</option>)}
               </select>
+              <ReqMsg show={miss("lastCleaned")} />
             </label>
             </>)}
           </div>
@@ -531,26 +564,29 @@ function Calculator({ navy, gold, pricing, preset }) {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginTop: 20, background: "#fff", borderRadius: 8, padding: 28 }}>
           <label style={{ gridColumn: "span 2" }}><span style={labelStyle}>Select billing plan</span>
-            <select style={selStyle} value={billingKey} onChange={e => setBillingPlan(e.target.value)}>
+            <select style={reqStyle(selStyle, miss("billing"))} data-req-missing={miss("billing") ? "true" : undefined} value={billingKey} onChange={e => setBillingPlan(e.target.value)}>
               <option value="" disabled hidden></option>
               {BILLING_PLANS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
             </select>
+              <ReqMsg show={miss("billing")} />
           </label>
           <label style={{ gridColumn: "span 2" }}><span style={labelStyle}>Service tier</span>
-            <select style={selStyle} value={tier} onChange={e => setTier(e.target.value)}>
+            <select style={reqStyle(selStyle, miss("tier"))} data-req-missing={miss("tier") ? "true" : undefined} value={tier} onChange={e => setTier(e.target.value)}>
               <option value="" disabled hidden></option>
               {TIERS.map(k => <option key={k} value={k}>{k}{k === "Premium" ? " ⭐ Most Popular" : ""}</option>)}
             </select>
+              <ReqMsg show={miss("tier")} />
           </label>
           <label><span style={labelStyle}>Cleaning frequency</span>
             {booking === "One-time" ? (
               <div style={{ ...selStyle, display: "flex", alignItems: "center", color: "#7a746a" }}>1 visit</div>
-            ) : (
-              <select style={selStyle} value={frequency} onChange={e => setFrequency(e.target.value)}>
+            ) : (<>
+              <select style={reqStyle(selStyle, miss("frequency"))} data-req-missing={miss("frequency") ? "true" : undefined} value={frequency} onChange={e => setFrequency(e.target.value)}>
                 <option value="" disabled hidden></option>
                 {Object.keys(freqAdj).map(k => <option key={k} value={k}>{k}</option>)}
               </select>
-            )}
+              <ReqMsg show={miss("frequency")} />
+            </>)}
           </label>
         </div>
 
@@ -612,27 +648,35 @@ function Calculator({ navy, gold, pricing, preset }) {
                   <span>${money(totalBeforeDiscount)}</span>
                 </div>
 
-                {discount > 0 && (
-                  <>
-                    <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between", fontSize: 13.5 }}>
-                      <span style={{ color: "rgba(255,255,255,0.55)" }}>Discount ({Math.round(appliedDiscountPct * 100)}%, visit price only)</span>
-                      <span style={{ color: "#9ee6a8" }}>−${money(totalDiscountAmount)}</span>
+                <div style={{ marginTop: 14, padding: "12px 14px", background: "rgba(158,230,168,0.10)", border: "1px solid rgba(158,230,168,0.35)", borderRadius: 6, display: "flex", flexDirection: "column", gap: 8, fontSize: 13.5 }}>
+                  <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.6)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Your discounts</div>
+                  {booking === "One-time" ? (
+                    <div style={{ color: "rgba(255,255,255,0.8)" }}>Recurring plan discount: none on a one-time clean. Plans save 5% (biweekly), 7% (monthly), 10% (6 months) or 15% (12 months) on every visit.</div>
+                  ) : (
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                      <span style={{ color: "#fff" }}>Recurring plan discount: {Math.round(appliedDiscountPct * 100)}% off every visit{discount > 0 ? " (−$" + money(discount) + " a visit)" : ""}</span>
+                      <span style={{ color: "#9ee6a8", whiteSpace: "nowrap" }}>−${money(totalDiscountAmount)}</span>
                     </div>
-                    <p style={{ fontSize: 11, color: "rgba(255,255,255,0.4)", fontStyle: "italic", margin: "4px 0 0" }}>Applies to the visit price only, never to one-time bookings — add-ons are never discounted.</p>
-                  </>
-                )}
+                  )}
+                  {firstVisitOffer.total > 0 ? (
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                      <span style={{ color: "#fca5a5", fontWeight: 700 }}>⭐ New customer: 50% off your first visit (${money(perVisit - firstVisitOffer.total)} instead of ${money(perVisit)})</span>
+                      <span style={{ color: "#fca5a5", fontWeight: 700, whiteSpace: "nowrap" }}>−${money(firstVisitOffer.total)}</span>
+                    </div>
+                  ) : GPC_PRICING.newCustomerOfferActive() ? (
+                    <div style={{ color: "#fca5a5", fontWeight: 600 }}>⭐ New customer 50% off the first visit applies to a Biweekly or Monthly plan booked by Dec 7.</div>
+                  ) : null}
+                  <p style={{ fontSize: 11, color: "rgba(255,255,255,0.45)", fontStyle: "italic", margin: 0 }}>Discounts apply to the visit price only. Add-ons are never discounted.</p>
+                </div>
 
                 <div style={{ borderTop: "1px solid rgba(255,255,255,0.15)", marginTop: 16, paddingTop: 16 }}>
                   <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", margin: 0 }}>Final price — {bookingLabel}, {displayFrequency}</p>
                   <p style={{ fontSize: 40, fontWeight: 600, color: gold, margin: "6px 0 0" }}>${money(finalDiscounted)}</p>
+                  {firstVisitOffer.total > 0 && (
+                    <p style={{ fontSize: 15, color: "#fca5a5", fontWeight: 700, margin: "4px 0 0" }}>First bill for a new customer: ${money(finalDiscounted - firstVisitOffer.total)}, confirmed at booking.</p>
+                  )}
                   {booking === "Monthly" && months === 1 && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed monthly: about {Math.round(billedVisits * 100) / 100} visits a month (52 weeks a year).</p>
-                  )}
-                  {booking && est && GPC_PRICING.newCustomerOfferEligible(booking, months) && (
-                    <p style={{ fontSize: 13.5, color: "#fca5a5", fontWeight: 700, margin: "6px 0 0" }}>⭐ New customer? Your first visit is half price: ${money(GPC_PRICING.newCustomerFirstVisit(est, booking, months, { firstTime: true }).total)} off your first bill, confirmed at booking. Book by Dec 7.</p>
-                  )}
-                  {booking === "One-time" && GPC_PRICING.newCustomerOfferActive() && (
-                    <p style={{ fontSize: 12.5, color: "#fca5a5", fontWeight: 700, margin: "4px 0 0" }}>⭐ New customers get 50% off the first visit on a Biweekly or Monthly plan booked by Dec 7.</p>
                   )}
                   {booking === "Monthly" && months >= 6 && (
                     <p style={{ fontSize: 13, color: "rgba(255,255,255,0.75)", margin: "4px 0 0" }}>Billed ${money(termMonthlyBill)} a month for {months} months ({visitsCount} visits over {months === 12 ? 52 : 26} weeks, starting on the date you pick){addons.some(n => !isEveryVisit(n)) ? ", plus one-time add-ons on the first bill" : ""}.</p>
@@ -645,6 +689,9 @@ function Calculator({ navy, gold, pricing, preset }) {
                   </p>
                 )}
               </>
+            )}
+            {showReq && anyMissing && (
+              <p role="alert" style={{ fontSize: 13.5, fontWeight: 700, color: "#fca5a5", margin: "16px 0 0" }}>All fields are required except Unit and Notes. Please fill in the fields marked in red.</p>
             )}
             <button type="button" onClick={handleBookIt} style={{ display: "inline-block", marginTop: 18, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, border: "none", cursor: "pointer" }}>Book It</button>
             <p style={{ fontSize: 11.5, color: "rgba(255,255,255,0.5)", marginTop: 10 }}>Next, you'll pick a visit time. The new-customer offer is confirmed there.</p>

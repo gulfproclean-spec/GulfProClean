@@ -165,6 +165,33 @@ function quoteLeadField(key) {
   return typeof v === "string" ? v.slice(0, 120) : "";
 }
 
+// Required-field check for the quick quote. Returns { field: message } for
+// every field that is empty or not usable; an empty object means it can go.
+// The server (functions/_lib/quote-request.js) checks the same things again.
+const QUOTE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function quoteFormErrors(form, mode, password) {
+  const e = {};
+  const req = "This field is required.";
+  const email = (form.email || "").trim();
+  if (!email) e.email = req;
+  else if (!QUOTE_EMAIL_RE.test(email)) e.email = "Please enter a valid email address.";
+  if (mode === "login") {
+    if (!password) e.password = req;
+    return e;
+  }
+  if (!(form.side === "residential" || form.side === "commercial")) e.side = "Please choose Residential or Commercial.";
+  if (!(form.name || "").trim()) e.name = req;
+  const phone = (form.phone || "").trim();
+  const digits = phone.replace(/\D/g, "");
+  if (!phone) e.phone = req;
+  else if (digits.length < 10 || digits.length > 15 || !/^[0-9+().\-\s]+$/.test(phone)) e.phone = "Please enter a valid phone number.";
+  const address = (form.address || "").trim();
+  if (!address) e.address = req;
+  else if (address.length < 5) e.address = "Please enter the full property address.";
+  if (!form.service) e.service = req;
+  return e;
+}
+
 function AuthGate({ side, children }) {
   const navy = NAVY, gold = GOLD;
   const quoteSide = side === "commercial" ? "commercial" : "residential";
@@ -178,12 +205,14 @@ function AuthGate({ side, children }) {
   const [form, setForm] = React.useState(() => {
     const l = readQuoteLead();
     const str = (v) => (typeof v === "string" ? v : "");
-    return l ? { name: str(l.firstName) + (str(l.lastName) ? " " + str(l.lastName) : ""), phone: str(l.phone), email: str(l.email), address: str(l.address), service: "" }
-      : { name: "", phone: "", email: "", address: "", service: "" };
+    return l ? { side: quoteSide, name: str(l.firstName) + (str(l.lastName) ? " " + str(l.lastName) : ""), phone: str(l.phone), email: str(l.email), address: str(l.address), service: "" }
+      : { side: quoteSide, name: "", phone: "", email: "", address: "", service: "" };
   });
   const [password, setPassword] = React.useState("");
   const [err, setErr] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  // Field messages show once they press the button, then update as they type.
+  const [showErrors, setShowErrors] = React.useState(false);
 
   React.useEffect(() => {
     fetch('/api/auth/me')
@@ -200,10 +229,25 @@ function AuthGate({ side, children }) {
   }
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const quoteReady = form.name.trim() && form.phone.trim() && form.email.trim() && form.address.trim() && form.service;
+  // Switching Residential / Commercial changes the service list, so the
+  // service picked for the other side is cleared.
+  const setFormSide = (s) => setForm(f => (f.side === s ? f : { ...f, side: s, service: "" }));
+  const isQuote = mode !== "login";
+  const errors = quoteFormErrors(form, isQuote ? "quote" : "login", password);
+  const errorCount = Object.keys(errors).length;
+  const fieldErr = (k) => (showErrors ? errors[k] : "");
+  const FIELD_ORDER = ["side", "name", "phone", "email", "address", "service", "password"];
   const submit = async () => {
     setErr("");
+    if (errorCount) {
+      setShowErrors(true);
+      const first = FIELD_ORDER.find(k => errors[k]);
+      const el = first && document.getElementById("gq-" + first);
+      if (el) { try { el.focus({ preventScroll: true }); el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} }
+      return;
+    }
     setBusy(true);
+    const chosenSide = form.side === "commercial" ? "commercial" : "residential";
     try {
       if (mode === "login") {
         const res = await fetch("/api/auth/login", {
@@ -217,7 +261,7 @@ function AuthGate({ side, children }) {
         const res = await fetch("/api/quote-requests", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...form, side: quoteSide, page: location.pathname }),
+          body: JSON.stringify({ name: form.name, phone: form.phone, email: form.email, address: form.address, service: form.service, side: chosenSide, page: location.pathname }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Something went wrong");
@@ -225,64 +269,94 @@ function AuthGate({ side, children }) {
           const parts = form.name.trim().split(/\s+/);
           localStorage.setItem(QUOTE_LEAD_KEY, JSON.stringify({
             name: parts[0], firstName: parts[0], lastName: parts.slice(1).join(" "), phone: form.phone.trim(),
-            email: form.email.trim(), address: form.address.trim(), side: quoteSide, at: Date.now(),
+            email: form.email.trim(), address: form.address.trim(), side: chosenSide, service: form.service, at: Date.now(),
           }));
         } catch (e) {}
+        // They picked the other kind of property: open that calculator.
+        if (chosenSide !== quoteSide) {
+          window.location.href = chosenSide === "commercial" ? "commercial-quote.html" : "residential-quote.html";
+          return;
+        }
       }
       setStatus("authed");
+      try { window.scrollTo({ top: 0 }); } catch (e) {}
     } catch (e) {
       setErr(e.message);
       setBusy(false);
     }
   };
+  const errColor = "#b3261e";
   const selStyle = { width: "100%", minHeight: 40, padding: "8px 12px", fontSize: 14, border: "1px solid #d8d3c8", borderRadius: 4, fontFamily: "inherit", marginBottom: 16, boxSizing: "border-box", background: "#fff" };
+  const fieldStyle = (k) => (fieldErr(k) ? { ...selStyle, border: `1.5px solid ${errColor}`, marginBottom: 4 } : selStyle);
+  const FieldMsg = ({ k }) => (fieldErr(k) ? <p id={"gq-" + k + "-err"} style={{ color: errColor, fontSize: 12.5, margin: "0 0 14px" }}>{fieldErr(k)}</p> : null);
+  const aria = (k) => (fieldErr(k) ? { "aria-invalid": true, "aria-describedby": "gq-" + k + "-err" } : { "aria-required": true });
   const labelStyle = { display: "block", fontSize: 13, color: "#7a746a", marginBottom: 6 };
   const tabStyle = (active) => ({ flex: 1, padding: 10, textAlign: "center", border: `1px solid ${active ? navy : "#d8d3c8"}`, cursor: "pointer", fontSize: 13.5, fontWeight: 500, background: active ? navy : "#fff", color: active ? "#fff" : navy });
-  const isQuote = mode !== "login";
+  const sideBtn = (active) => ({ flex: 1, padding: "12px 10px", textAlign: "center", borderRadius: 6, cursor: "pointer", fontSize: 14.5, fontWeight: 600, fontFamily: "inherit",
+    border: `2px solid ${active ? gold : fieldErr("side") ? errColor : "#d8d3c8"}`, background: active ? "#fbf4e4" : "#fff", color: navy });
+  const offerOn = typeof gpcOfferRunning === "function" ? gpcOfferRunning() : false;
 
   return (
     <div>
-      <section style={{ padding: "56px clamp(20px,5vw,56px) 0", maxWidth: 1200, margin: "0 auto" }}>
-        <Kicker gold="#8a6221">Pricing</Kicker>
-        <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 32, color: navy, margin: 0, maxWidth: 640 }}>General pricing &amp; plans</h1>
-        <p style={{ fontSize: 15, color: "#3d4a4d", marginTop: 10, maxWidth: "62ch" }}>
-          For your exact price based on your property's size and details, fill in the short form below. No password and no obligation to book.
+      <section id="quick-quote" style={{ padding: "48px clamp(20px,5vw,56px) 48px", maxWidth: 560, margin: "0 auto", scrollMarginTop: 90 }}>
+        <Kicker gold="#8a6221">Free quick quote</Kicker>
+        <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 30, color: navy, margin: "0 0 8px" }}>Get your exact price</h1>
+        <p style={{ fontSize: 14.5, color: "#3d4a4d", margin: "0 0 18px" }}>
+          {isQuote ? "Fill in the short form and see your exact price right away. No password and no obligation to book." : "Log in to see your price and your bookings."}
         </p>
-      </section>
-      <Plans navy={navy} gold={gold} booking={booking} setBooking={setBooking} pricing={null} showCards={false} />
-      <section style={{ padding: "0 clamp(20px,5vw,56px) 64px", maxWidth: 560, margin: "0 auto" }}>
-        <div style={{ background: "#fff", border: "1px solid #d8d3c8", borderRadius: 8, padding: 28 }}>
-          <p style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 20, color: navy, margin: "0 0 6px" }}>Get your exact price</p>
-          <p style={{ fontSize: 13.5, color: "#7a746a", margin: "0 0 20px" }}>
-            {isQuote ? "Tell us about your property and see your exact price right away. No password needed." : "Log in to see your price and your bookings."}
+        {isQuote && offerOn && (
+          <p style={{ fontSize: 14, fontWeight: 700, color: "#9a3b2e", background: "#fdf1ec", border: "1px solid #f1cbbd", borderRadius: 6, padding: "10px 14px", margin: "0 0 18px" }}>
+            ⭐ New customers: 50% off your first visit on a biweekly or monthly plan, booked by Dec 7. Your quote shows it.
           </p>
+        )}
+        <div style={{ background: "#fff", border: "1px solid #d8d3c8", borderRadius: 8, padding: 28 }}>
           <div style={{ display: "flex", gap: 4, marginBottom: 20 }}>
-            <div role="button" tabIndex={0} onClick={() => { setMode("quote"); setErr(""); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMode("quote"); setErr(""); } }} style={tabStyle(isQuote)}>Get My Free Quote</div>
-            <div role="button" tabIndex={0} onClick={() => { setMode("login"); setErr(""); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMode("login"); setErr(""); } }} style={tabStyle(!isQuote)}>I have an account</div>
+            <div role="button" tabIndex={0} onClick={() => { setMode("quote"); setErr(""); setShowErrors(false); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMode("quote"); setErr(""); setShowErrors(false); } }} style={tabStyle(isQuote)}>Get My Free Quote</div>
+            <div role="button" tabIndex={0} onClick={() => { setMode("login"); setErr(""); setShowErrors(false); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMode("login"); setErr(""); setShowErrors(false); } }} style={tabStyle(!isQuote)}>I have an account</div>
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); if (!busy) submit(); }}>
+          <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) submit(); }}>
             {isQuote && <>
+              <span style={labelStyle} id="gq-side-label">Type of property</span>
+              <div id="gq-side" role="radiogroup" aria-labelledby="gq-side-label" tabIndex={-1} style={{ display: "flex", gap: 8, marginBottom: fieldErr("side") ? 4 : 16 }}>
+                {[["residential", "Residential", "Home, condo or vacation rental"], ["commercial", "Commercial", "Office, store, clinic or restaurant"]].map(([v, label, sub]) => (
+                  <button key={v} type="button" role="radio" aria-checked={form.side === v} onClick={() => setFormSide(v)} style={sideBtn(form.side === v)}>
+                    {label}<span style={{ display: "block", fontSize: 11.5, fontWeight: 400, color: "#7a746a", marginTop: 2 }}>{sub}</span>
+                  </button>
+                ))}
+              </div>
+              <FieldMsg k="side" />
               <label style={labelStyle} htmlFor="gq-name">Name</label>
-              <input id="gq-name" autoComplete="name" maxLength={120} value={form.name} onChange={set("name")} style={selStyle} />
+              <input id="gq-name" autoComplete="name" maxLength={120} value={form.name} onChange={set("name")} style={fieldStyle("name")} {...aria("name")} />
+              <FieldMsg k="name" />
               <label style={labelStyle} htmlFor="gq-phone">Phone</label>
-              <input id="gq-phone" type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set("phone")} placeholder="(850) 555-0123" style={selStyle} />
+              <input id="gq-phone" type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set("phone")} placeholder="(850) 555-0123" style={fieldStyle("phone")} {...aria("phone")} />
+              <FieldMsg k="phone" />
             </>}
             <label style={labelStyle} htmlFor="gq-email">Email</label>
-            <input id="gq-email" type="email" autoComplete="email" maxLength={254} value={form.email} onChange={set("email")} placeholder="you@example.com" style={selStyle} />
+            <input id="gq-email" type="email" autoComplete="email" maxLength={254} value={form.email} onChange={set("email")} placeholder="you@example.com" style={fieldStyle("email")} {...aria("email")} />
+            <FieldMsg k="email" />
             {isQuote ? <>
-              <label style={labelStyle} htmlFor="gq-address">{quoteSide === "commercial" ? "Business address" : "Property address"}</label>
-              <input id="gq-address" autoComplete="street-address" maxLength={300} value={form.address} onChange={set("address")} placeholder="Street, city" style={selStyle} />
+              <label style={labelStyle} htmlFor="gq-address">{form.side === "commercial" ? "Business address" : "Property address"}</label>
+              <input id="gq-address" autoComplete="street-address" maxLength={300} value={form.address} onChange={set("address")} placeholder="Street, city" style={fieldStyle("address")} {...aria("address")} />
+              <FieldMsg k="address" />
               <label style={labelStyle} htmlFor="gq-service">Service</label>
-              <select id="gq-service" value={form.service} onChange={set("service")} style={selStyle}>
+              <select id="gq-service" value={form.service} onChange={set("service")} style={fieldStyle("service")} {...aria("service")}>
                 <option value="">Choose a service</option>
-                {QUOTE_SERVICE_OPTIONS[quoteSide].map(o => <option key={o} value={o}>{o}</option>)}
+                {QUOTE_SERVICE_OPTIONS[form.side === "commercial" ? "commercial" : "residential"].map(o => <option key={o} value={o}>{o}</option>)}
               </select>
+              <FieldMsg k="service" />
             </> : <>
               <label style={labelStyle} htmlFor="gq-password">Password</label>
-              <input id="gq-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" style={selStyle} />
+              <input id="gq-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" style={fieldStyle("password")} {...aria("password")} />
+              <FieldMsg k="password" />
             </>}
-            {err && <p role="alert" style={{ color: "#b3261e", fontSize: 13, marginTop: -8, marginBottom: 14 }}>{err}</p>}
-            <button type="submit" disabled={busy || (isQuote ? !quoteReady : (!form.email.trim() || !password))} style={{ background: gold, color: navy, fontWeight: 600, border: "none", borderRadius: 4, padding: "11px 20px", cursor: busy ? "not-allowed" : "pointer", fontSize: 14, fontFamily: "inherit", opacity: busy ? 0.6 : 1 }}>
+            {showErrors && errorCount > 0 && (
+              <p role="alert" style={{ color: errColor, fontSize: 13.5, fontWeight: 600, margin: "0 0 14px" }}>
+                {isQuote ? "All fields are required. Please fill in the fields marked in red." : "Please fill in the fields marked in red."}
+              </p>
+            )}
+            {err && <p role="alert" style={{ color: errColor, fontSize: 13, marginBottom: 14 }}>{err}</p>}
+            <button type="submit" disabled={busy} style={{ width: "100%", background: gold, color: navy, fontWeight: 700, border: "none", borderRadius: 4, padding: "13px 20px", cursor: busy ? "not-allowed" : "pointer", fontSize: 15, fontFamily: "inherit", opacity: busy ? 0.6 : 1 }}>
               {busy ? "Please wait…" : (isQuote ? "Get My Free Quote →" : "Log in")}
             </button>
           </form>
@@ -291,8 +365,54 @@ function AuthGate({ side, children }) {
           </p>
         </div>
       </section>
+      <section style={{ padding: "8px clamp(20px,5vw,56px) 0", maxWidth: 1200, margin: "0 auto" }}>
+        <Kicker gold="#8a6221">Pricing</Kicker>
+        <h2 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 28, color: navy, margin: 0, maxWidth: 640 }}>General pricing &amp; plans</h2>
+      </section>
+      <Plans navy={navy} gold={gold} booking={booking} setBooking={setBooking} pricing={null} showCards={false} />
     </div>
   );
+}
+
+// "Type of property" switch at the top of both calculators. The current
+// side is highlighted; the other opens that side's quote page.
+function QuoteSideSwitch({ current }) {
+  const opts = [["residential", "Residential", "Home, condo or vacation rental", "residential-quote.html"],
+                ["commercial", "Commercial", "Office, store, clinic or restaurant", "commercial-quote.html"]];
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <span style={{ display: "block", fontSize: 12.5, color: "#7a746a", marginBottom: 6 }}>Type of property</span>
+      <div role="radiogroup" aria-label="Type of property" style={{ display: "flex", gap: 8, maxWidth: 520 }}>
+        {opts.map(([v, label, sub, href]) => {
+          const active = v === current;
+          const st = { flex: 1, padding: "10px 12px", borderRadius: 6, textAlign: "center", fontSize: 14, fontWeight: 600, color: NAVY, textDecoration: "none",
+            border: `2px solid ${active ? GOLD : "#d8d3c8"}`, background: active ? "#fbf4e4" : "#fff", cursor: active ? "default" : "pointer" };
+          const inner = <>{label}<span style={{ display: "block", fontSize: 11.5, fontWeight: 400, color: "#7a746a", marginTop: 2 }}>{sub}</span></>;
+          return active
+            ? <div key={v} role="radio" aria-checked="true" style={st}>{inner}</div>
+            : <a key={v} role="radio" aria-checked="false" href={href} style={st}>{inner}</a>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+// Required-field marks for the calculators: a red border and a message under
+// a field left empty after they press Book It.
+const REQ_RED = "#b3261e";
+function reqStyle(base, missing) {
+  return missing ? { ...base, border: `1.5px solid ${REQ_RED}`, boxShadow: `0 0 0 2px ${REQ_RED}22` } : base;
+}
+function ReqMsg({ show }) {
+  return show ? <span role="alert" style={{ display: "block", color: REQ_RED, fontSize: 12, fontWeight: 600, marginTop: 4 }}>This field is required.</span> : null;
+}
+// Scrolls to the first field marked missing (data-req-missing).
+function scrollToFirstMissing() {
+  setTimeout(() => {
+    const el = document.querySelector('[data-req-missing="true"]');
+    if (!el) return;
+    try { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.focus({ preventScroll: true }); } catch (e) {}
+  }, 30);
 }
 
 function Services({ navy, items }) {
@@ -606,7 +726,7 @@ function gpcOfferRunning() {
 }
 function PromoBanner({ side }) {
   if (!gpcOfferRunning()) return null;
-  const priceHref = side === "commercial" ? "commercial-quote.html" : side === "residential" ? "residential-quote.html" : "index.html#get-started";
+  const priceHref = side === "commercial" ? "commercial-quote.html" : side === "residential" ? "residential-quote.html" : "residential-quote.html";
   return (
     <>
       <style>{PROMO_CSS}</style>
