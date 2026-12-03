@@ -26,15 +26,10 @@ export const VALID_MONTHS = MODEL.VALID_MONTHS;
 // Stripe subscription billing reads the same rate (subscription-billing.js).
 export const taxRateFor = (page) => (page === 'commercial' ? 0.06 : 0);
 
-const RESIDENTIAL_FREQ_ADJ = {
-  "1 visit weekly": 0,
-  "2 visits weekly": 0,
-  "3 visits weekly": 0,
-  "4 visits weekly": 0,
-  "5 visits weekly": 0,
-  "6 visits weekly": 0,
-  "7 visits weekly": 0,
-};
+// Home frequencies (every 4 weeks, every 2 weeks, 1-7 visits a week) live
+// in pricing-model.js (RES_FREQUENCIES), so the calculator and the server
+// accept the same list.
+const RESIDENTIAL_FREQ_ADJ = MODEL.RES_FREQUENCIES;
 
 const RESIDENTIAL_ADDON_CATALOG = {
   "Inside refrigerator": 40, "Inside oven": 40, "Refrigerator + oven": 70,
@@ -185,8 +180,16 @@ export async function computeBookingPricing(sql, input, isFirstTime, opts) {
       modelInput.linens = n;
     }
 
-    // Every residential frequency is weekly (RESIDENTIAL_FREQ_ADJ).
-    const visitsPerWeek = parseInt(frequency, 10) || 1;
+    // Visits a week from the frequency: 0.25 (every 4 weeks), 0.5 (every 2
+    // weeks) or 1-7. A plan can't take a frequency its bills or term can't
+    // hold whole visits of (residentialFrequencyAllowed).
+    const visitsPerWeek = booking === 'One-time' ? 1 : MODEL.residentialVisitsPerWeek(frequency);
+    if (booking !== 'One-time' && !MODEL.residentialFrequencyAllowed(frequency, monthsVal)) {
+      throw new PricingError('Every 4 weeks needs a monthly or 12-month plan. Please pick another frequency or plan.');
+    }
+    // The plan's visit price depends on how often we come (pricing-model.js
+    // planVisitFactors). Must match the calculator's propertyInput exactly.
+    modelInput.visitsPerWeek = visitsPerWeek;
     visitsCount = booking === 'One-time' ? 1 : MODEL.scheduledVisits(monthsVal, visitsPerWeek);
     billedVisits = booking === 'One-time' ? 1 : MODEL.billedVisitsForBooking('residential', monthsVal, visitsPerWeek);
     scopeVal = null;
@@ -228,7 +231,9 @@ export async function computeBookingPricing(sql, input, isFirstTime, opts) {
   // Service Price — already positioned against the cost floor and the market
   // reference — and every recurring discount comes off it.
   const est = MODEL.quote(page, modelInput, tier, { now: opts && opts.now });
-  const standardPrice = est.price;
+  // The price the booking's discounts come off: the one-time price for a
+  // one-time clean, the plan's visit price for a plan (standardPriceFor).
+  const standardPrice = MODEL.standardPriceFor(est, booking);
 
   // recurringPerVisit applies the ladder AND the cost-floor clamp, so the
   // customer is charged exactly the number the calculator showed them. The
@@ -288,9 +293,10 @@ export async function computeBookingPricing(sql, input, isFirstTime, opts) {
     planPerVisit: afterBooking,
     // Commercial intro offer: the regular price it is measured against.
     regularPrice: est.regularPrice, introApplied: est.introApplied, introEndsOn: est.introEndsOn,
-    // Kept for callers that persist after_frequency_price; it has always
-    // stored the One-Time/Standard Service Price, which is now est.price.
+    // Kept for callers that persist after_frequency_price: the Standard
+    // Service Price this booking's discounts come off (standardPriceFor).
     afterFrequency: standardPrice,
+    oneTimePrice: est.price,
     costFloor: est.costFloor, estimatedHours: est.hours, monthlyDiscountPct,
     propertyUse: page === 'residential' ? modelInput.propertyUse : undefined,
     linens: page === 'residential' && modelInput.linens != null ? modelInput.linens : undefined,

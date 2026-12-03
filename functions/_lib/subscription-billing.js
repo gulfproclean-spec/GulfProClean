@@ -49,6 +49,10 @@ const cents = (dollars) => Math.round(Number(dollars) * 100);
 // rows without a frequency fall back to how visits_count used to be
 // computed: visitsPerWeek * months * 4.
 export function visitsPerWeekOf(booking) {
+  // "Every 2 weeks" and "Every 4 weeks" (homes, pricing-model.js
+  // RES_FREQUENCIES) are 0.5 and 0.25 visits a week.
+  const fromLabel = MODEL.residentialVisitsPerWeek(booking.frequency);
+  if (fromLabel != null) return fromLabel;
   const fromFrequency = parseInt(booking.frequency, 10);
   if (Number.isFinite(fromFrequency) && fromFrequency > 0) return fromFrequency;
   const months = Number(booking.months);

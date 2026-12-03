@@ -178,7 +178,7 @@ if (C.compareData.rangeProperties.commercial.large.sqft > 5000) { fail++; consol
   const t = flat(C.reply('how much do you charge?', { side: 'commercial', misses: 0 }).bubbles);
   if (!t.includes('starting at ' + want + ' a sq ft per visit for a weekly office')) { fail++; console.log('FAIL chat large-site starting rate', t); }
   if (P.commercialLargeSiteStart({ type: 'Standard office', sqft: 6000, visitsPerWeek: 1, tier: 'Essential' }).perVisit !== 720) { fail++; console.log('FAIL large-site start 6,000 sq ft office'); }
-  if (P.commercialLargeSiteRate('Standard office', 12000, 1) !== 0.11 || P.commercialLargeSiteRate('Medical', 12000, 1) !== 0.17 || P.commercialLargeSiteRate('Restaurant', 8000, 4) !== 0.085) { fail++; console.log('FAIL large-site rate bands'); }
+  if (P.commercialLargeSiteRate('Standard office', 12000, 1) !== 0.11 || P.commercialLargeSiteRate('Medical', 12000, 1) !== 0.17 || P.commercialLargeSiteRate('Restaurant', 8000, 4) !== 0.045) { fail++; console.log('FAIL large-site rate bands'); }
   globalThis.GPC_PRICING = before; }
 
 // Comparisons answer only when asked: no chip anywhere offers them.

@@ -9,6 +9,9 @@ import { storedDiscountOf } from './subscription-billing.js';
 // first visit at the plan's cleaning frequency, capped at what was paid for.
 
 function frequencyIntervalDays(page, frequency) {
+  // Homes can be cleaned every 2 or every 4 weeks.
+  const everyWeeks = /^every\s+(\d+)\s+weeks?$/i.exec(String(frequency).trim());
+  if (everyWeeks) return 7 * Math.max(1, Number(everyWeeks[1]));
   const n = parseInt(frequency, 10) || 1;
   const isWeeklyCadence = !frequency.toLowerCase().includes('monthly');
   if (isWeeklyCadence) {

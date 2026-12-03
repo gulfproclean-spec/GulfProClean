@@ -81,7 +81,7 @@
     table.appendChild(row);
   });
   el('lsq-tiers').textContent = 'Preferred adds ' + Math.round((P.TIER_MULTIPLIER.Preferred - 1) * 100) + '% and Premium ' +
-    Math.round((P.TIER_MULTIPLIER.Premium - 1) * 100) + '%. No visit is under $' + P.COST_MODEL.commercialMinimumVisit + '.';
+    Math.round((P.TIER_MULTIPLIER.Premium - 1) * 100) + '%. No weekly visit is under $' + P.COST_MODEL.commercialMinimumByFrequency.weekly + '.';
 
   function update() {
     var sqft = Math.max(0, Number(el('lsq-sqft').value) || 0);
