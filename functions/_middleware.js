@@ -654,9 +654,50 @@ function isExcludedFromAnalytics(userAgent, asOrganization, ip) {
   return false;
 }
 
+// The Pages build publishes the whole repo folder, so without this check
+// anyone could download the repo's own files from the live site: README,
+// database migrations, tests, the local dev server, package files, the
+// mobile-app and marketing folders. None of them is a page the site needs.
+// They get a plain 404, the same as a file that doesn't exist.
+const PRIVATE_PREFIXES = [
+  '/migrations/', '/docs/', '/marketing/', '/apps/', '/functions/',
+  '/node_modules/', '/.claude/', '/.git/', '/.wrangler/',
+];
+const PRIVATE_FILES = new Set([
+  '/serve.js', '/package.json', '/package-lock.json', '/wrangler.jsonc',
+  '/_headers', '/_redirects', '/_routes.json',
+]);
+const PRIVATE_EXTENSIONS = /\.(md|sql|mjs|py|jsonc|patch|env|log|sh)$/;
+
+export function isPrivatePath(pathname) {
+  let p;
+  try {
+    p = decodeURIComponent(pathname || '/');
+  } catch {
+    return true;
+  }
+  p = p.replace(/\\/g, '/').replace(/\/{2,}/g, '/').toLowerCase();
+  if (p.includes('\0')) return true;
+  if (p.startsWith('/.well-known/')) return false;
+  // Any dotfile or dot-folder (.gitignore, .env, .claude/ ...).
+  if (/\/\.[^/]/.test(p)) return true;
+  if (PRIVATE_FILES.has(p)) return true;
+  if (PRIVATE_PREFIXES.some(prefix => p === prefix.slice(0, -1) || p.startsWith(prefix))) return true;
+  if (/^\/test-[^/]*$/.test(p)) return true;
+  return PRIVATE_EXTENSIONS.test(p);
+}
+
 export async function onRequest(context) {
   const { request, next, env } = context;
   const url = new URL(request.url);
+
+  if (isPrivatePath(url.pathname)) {
+    return new Response('Not found', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' },
+    });
+  }
+
   const page = TRACKED_PATHS[url.pathname];
   const userAgent = request.headers.get('user-agent');
 

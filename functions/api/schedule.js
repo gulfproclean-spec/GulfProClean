@@ -22,7 +22,7 @@ export async function onRequestGet({ env }) {
 
 export async function onRequestPut({ env, request }) {
   const auth = request.headers.get('Authorization') || '';
-  if (!timingSafeEqualString(auth, `Bearer ${env.ADMIN_TOKEN}`)) {
+  if (!env.ADMIN_TOKEN || !timingSafeEqualString(auth, `Bearer ${env.ADMIN_TOKEN}`)) {
     return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
   }
   let body;

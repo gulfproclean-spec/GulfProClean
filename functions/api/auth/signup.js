@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { hashPassword, newSessionToken, hashToken, sessionCookie, sessionExpiry, isValidEmail } from '../../_lib/auth.js';
 import { isFirstTimeCustomer } from '../../_lib/first-time.js';
+import { checkRateLimit, clientIp } from '../../_lib/rate-limit.js';
 
 export async function onRequestPost({ env, request }) {
   let body;
@@ -28,6 +29,11 @@ export async function onRequestPost({ env, request }) {
   // "Unexpected end of JSON input" instead of a readable error.
   try {
     const sql = neon(env.DATABASE_URL);
+    // Slows down scripted sign-ups (and the email lookups they allow):
+    // at most 5 new accounts per IP per hour.
+    if (!(await checkRateLimit(sql, `signup:customer:${clientIp(request)}`, 3600, 5))) {
+      return new Response(JSON.stringify({ error: 'Too many sign-ups from this connection. Please try again later.' }), { status: 429 });
+    }
     const existing = await sql`select id from customers where email = ${email}`;
     if (existing.length > 0) {
       return new Response(JSON.stringify({ error: 'an account with that email already exists' }), { status: 409 });

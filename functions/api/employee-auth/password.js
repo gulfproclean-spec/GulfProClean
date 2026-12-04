@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { getEmployeeFromSession, verifyPassword, hashPassword, hashToken } from '../../_lib/auth.js';
+import { checkRateLimit, clientIp } from '../../_lib/rate-limit.js';
 
 // POST /api/employee-auth/password { currentPassword, newPassword }
 // A signed-in technician changing their own password (e.g. after the office
@@ -20,6 +21,11 @@ export async function onRequestPost({ env, request }) {
   const next = body.newPassword || '';
   if (typeof next !== 'string' || next.length < 8) {
     return new Response(JSON.stringify({ error: 'new password must be at least 8 characters' }), { status: 400 });
+  }
+  // A stolen or shared-phone session must not be able to guess the current
+  // password endlessly: at most 5 tries per technician per 10 minutes.
+  if (!(await checkRateLimit(sql, `employee-password:${emp.id}`, 600, 5))) {
+    return new Response(JSON.stringify({ error: 'Too many attempts. Please try again in a few minutes.' }), { status: 429 });
   }
   const rows = await sql`select password_hash, password_salt from employees where id = ${emp.id}`;
   const ok = rows[0] && await verifyPassword(current, rows[0].password_hash, rows[0].password_salt);
