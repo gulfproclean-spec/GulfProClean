@@ -24,6 +24,10 @@ export const TOOL_NAME = 'save_lead';
 export const PROPERTY_TYPES = ['home', 'business', 'vacation_rental', 'other'];
 export const FREQUENCIES = ['one_time', 'weekly', 'biweekly', 'monthly', 'not_sure'];
 export const SERVICE_TYPES = ['residential', 'commercial'];
+// Who the call was from. Customers are the usual lead; job applicants are
+// people who called to ask about working for Gulf ProClean. Salespeople and
+// vendors are never saved (the assistant points them to the website).
+export const CALLER_TYPES = ['customer', 'job_applicant'];
 export const LEAD_SOURCES = ['google', 'facebook', 'instagram', 'tiktok', 'youtube', 'nextdoor', 'yelp',
   'website', 'referral', 'flyer', 'repeat_customer', 'other'];
 
@@ -136,6 +140,14 @@ export function pickSource(v, detail) {
   return '';
 }
 
+// Customer unless the tool says (in any wording) the caller wants a job.
+export function pickCallerType(v) {
+  const t = cleanField(v, 60).toLowerCase();
+  if (!t) return 'customer';
+  if (/job|applic|career|hir|employ|work for|position|recruit/.test(t)) return 'job_applicant';
+  return 'customer';
+}
+
 // Which line a Vapi call came in on. The caller's own number is left out of
 // the check, so someone calling from the business number isn't counted.
 export function detectLine(call) {
@@ -209,6 +221,7 @@ export function parseToolRequest(body) {
 export function normalizeLead(args, { callerNumber = '', callId = '', platform = '', line = '' } = {}) {
   const a = args || {};
   const lead = {
+    caller_type: pickCallerType(a.caller_type),
     name: cleanField(a.name, LIMITS.name),
     callback_number: normalizePhone(cleanField(a.callback_number, LIMITS.callback_number)),
     caller_id: normalizePhone(callerNumber),
@@ -229,6 +242,12 @@ export function normalizeLead(args, { callerNumber = '', callId = '', platform =
     platform: cleanField(platform, 20),
   };
   lead.service_type = pickServiceType(a.service_type, lead.property_type);
+  // An applicant isn't asking for cleaning, so no property or service type.
+  if (lead.caller_type === 'job_applicant') {
+    lead.service_type = '';
+    lead.property_type = '';
+    lead.frequency = '';
+  }
   const email = cleanField(a.email, LIMITS.email).toLowerCase().replace(/\s+/g, '');
   if (EMAIL_RE.test(email)) lead.email = email;
   // The number to call back: what the caller said, else the caller ID.
@@ -255,6 +274,7 @@ const LABELS = {
 // The short structured summary every call ends with. Stored on the
 // phone_leads row and used as the email body when email is turned on.
 export function summaryLines(lead) {
+  if (lead.caller_type === 'job_applicant') return applicantLines(lead);
   const rows = [
     ['Name', lead.name || 'Not given'],
     ['Callback', formatPhone(lead.callback_number) || 'Not given'],
@@ -280,8 +300,32 @@ export function summaryLines(lead) {
   return rows;
 }
 
+// The same summary for someone who called about a job: the kind of work
+// they want, their experience and when they can work.
+function applicantLines(lead) {
+  const rows = [
+    ['Name', lead.name || 'Not given'],
+    ['Callback', formatPhone(lead.callback_number) || 'Not given'],
+  ];
+  if (lead.caller_id && lead.caller_id !== lead.callback_number) rows.push(['Caller ID', formatPhone(lead.caller_id)]);
+  rows.push(
+    ['Lives in', lead.city || 'Not given'],
+    ['Work wanted', lead.service || 'Not given'],
+    ['Experience', lead.size || 'Not given'],
+    ['Can start', lead.timing || 'Not given'],
+  );
+  const heard = SOURCE_LABELS[lead.lead_source];
+  if (heard || lead.source_detail) rows.push(['Heard about us', heard || lead.source_detail]);
+  if (lead.line) rows.push(['Line', LINE_LABELS[lead.line]]);
+  if (lead.email) rows.push(['Email', lead.email]);
+  if (lead.notes) rows.push(['Notes', lead.notes]);
+  if (lead.call_id) rows.push(['Call ID', lead.call_id]);
+  return rows;
+}
+
 export function buildSummary(lead) {
-  return ['Phone lead (AI assistant)', ...summaryLines(lead).map(([k, v]) => `${k}: ${v}`)].join('\n');
+  const title = lead.caller_type === 'job_applicant' ? 'Phone job applicant (AI assistant)' : 'Phone lead (AI assistant)';
+  return [title, ...summaryLines(lead).map(([k, v]) => `${k}: ${v}`)].join('\n');
 }
 
 export function parseDestinations(value) {
@@ -295,8 +339,13 @@ export function parseDestinations(value) {
 }
 
 // What the assistant hears back. Short, because it may read it aloud.
-export function formatToolResponse(platform, toolCallId, ok) {
-  const result = ok
+export function formatToolResponse(platform, toolCallId, ok, callerType = 'customer') {
+  const applicant = callerType === 'job_applicant';
+  const result = applicant
+    ? (ok
+      ? 'Saved. Tell the caller their information is with the hiring team, someone will reach out if there\'s a good fit, and they can also apply anytime at gulfproclean.com under Careers. Then thank them and say goodbye.'
+      : 'Not saved to the system, but the call log keeps the details. Tell the caller the hiring team will get their message, and they can also apply at gulfproclean.com under Careers. Then thank them and say goodbye.')
+    : ok
     ? 'Saved. Tell the caller it\'s all set: a Gulf ProClean team member will reach out, at one of the times they gave or at the next available time, with a personalized quote or more information. Then thank them and say goodbye.'
     : 'Not saved to the system, but the call log keeps the details. Tell the caller a Gulf ProClean team member will follow up with them, then thank them and say goodbye.';
   if (platform === 'vapi') return { results: [{ toolCallId: toolCallId || '', result }] };

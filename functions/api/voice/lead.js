@@ -3,14 +3,14 @@ import { checkRateLimit } from '../../_lib/rate-limit.js';
 import { timingSafeEqualString } from '../../_lib/auth.js';
 import { sendPhoneLeadNotificationEmail } from '../../_lib/email.js';
 import {
-  parseToolRequest, normalizeLead, buildSummary, summaryLines, parseDestinations, formatToolResponse,
+  parseToolRequest, normalizeLead, pickCallerType, buildSummary, summaryLines, parseDestinations, formatToolResponse,
 } from '../../_lib/voice-lead.js';
 
 // /api/voice/lead: the AI phone assistant's save_lead tool.
 //
 // The voice platform (Vapi, Retell or ElevenLabs; see docs/voice-agent/)
 // calls this once near the end of a call with the details the caller gave.
-// The lead's short summary is saved in Neon (phone_leads), and also emailed
+// The caller's short summary (a customer lead or a job applicant) is saved in Neon (phone_leads), and also emailed
 // to the business inbox when VOICE_LEAD_DESTINATIONS includes "email".
 //
 // Only the voice platform may call it: every request must carry the shared
@@ -62,13 +62,13 @@ export async function onRequestPost({ env, request }) {
   if (parsed.error) return json({ error: parsed.error }, 400);
 
   const { lead, error } = normalizeLead(parsed.args, parsed);
-  if (error) return json(formatToolResponse(parsed.platform, parsed.toolCallId, false));
+  if (error) return json(formatToolResponse(parsed.platform, parsed.toolCallId, false, pickCallerType(parsed.args && parsed.args.caller_type)));
 
   const sql = neon(env.DATABASE_URL);
   // A small business gets a handful of calls an hour; this only stops a
   // leaked secret from filling the table.
   if (!(await checkRateLimit(sql, 'voice-lead', 3600, 120))) {
-    return json(formatToolResponse(parsed.platform, parsed.toolCallId, false));
+    return json(formatToolResponse(parsed.platform, parsed.toolCallId, false, lead.caller_type));
   }
 
   const summary = buildSummary(lead);
@@ -78,14 +78,14 @@ export async function onRequestPost({ env, request }) {
   let leadId = null;
   try {
     const rows = await sql`
-      insert into phone_leads (platform, call_id, name, callback_number, caller_id, city, address,
+      insert into phone_leads (platform, call_id, caller_type, name, callback_number, caller_id, city, address,
         property_type, service_type, service, size, frequency, timing, email, notes, lead_source, source_detail, line, summary)
-      values (${n(lead.platform)}, ${n(lead.call_id)}, ${n(lead.name)}, ${n(lead.callback_number)}, ${n(lead.caller_id)},
+      values (${n(lead.platform)}, ${n(lead.call_id)}, ${lead.caller_type}, ${n(lead.name)}, ${n(lead.callback_number)}, ${n(lead.caller_id)},
         ${n(lead.city)}, ${n(lead.address)}, ${n(lead.property_type)}, ${n(lead.service_type)}, ${n(lead.service)}, ${n(lead.size)},
         ${n(lead.frequency)}, ${n(lead.timing)}, ${n(lead.email)}, ${n(lead.notes)},
         ${n(lead.lead_source)}, ${n(lead.source_detail)}, ${n(lead.line)}, ${summary})
       on conflict (platform, call_id) where call_id is not null and call_id <> '' do update set
-        name = excluded.name, callback_number = excluded.callback_number, caller_id = excluded.caller_id,
+        caller_type = excluded.caller_type, name = excluded.name, callback_number = excluded.callback_number, caller_id = excluded.caller_id,
         city = excluded.city, address = excluded.address, property_type = excluded.property_type,
         service_type = excluded.service_type,
         service = excluded.service, size = excluded.size, frequency = excluded.frequency,
@@ -104,7 +104,7 @@ export async function onRequestPost({ env, request }) {
     try {
       await sql`
         insert into contact_messages (page, name, email, phone, message)
-        values ('phone', ${lead.name || 'Phone caller'}, ${lead.email || ''}, ${n(lead.callback_number)}, ${summary})
+        values (${lead.caller_type === 'job_applicant' ? 'phone-careers' : 'phone'}, ${lead.name || 'Phone caller'}, ${lead.email || ''}, ${n(lead.callback_number)}, ${summary})
       `;
       saved = true;
     } catch {
@@ -113,12 +113,12 @@ export async function onRequestPost({ env, request }) {
   }
 
   if (sendEmail) {
-    const status = await sendPhoneLeadNotificationEmail(env, { name: lead.name, rows: summaryLines(lead) });
+    const status = await sendPhoneLeadNotificationEmail(env, { name: lead.name, rows: summaryLines(lead), applicant: lead.caller_type === 'job_applicant' });
     if (status === 'sent') saved = true;
     if (leadId) {
       try { await sql`update phone_leads set email_status = ${status} where id = ${leadId}`; } catch { /* best effort */ }
     }
   }
 
-  return json(formatToolResponse(parsed.platform, parsed.toolCallId, saved));
+  return json(formatToolResponse(parsed.platform, parsed.toolCallId, saved, lead.caller_type));
 }

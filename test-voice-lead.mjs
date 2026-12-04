@@ -142,6 +142,26 @@ await t('which line', () => {
   assert.equal(lead.line, 'business_line'); assert.match(L.buildSummary(lead), /Line: Business line \(850\)/);
   assert.equal(L.normalizeLead(ARGS, { line: 'evil' }).lead.line, '');
 });
+await t('job applicants', () => {
+  assert.equal(L.pickCallerType(''), 'customer');
+  assert.equal(L.pickCallerType('job_applicant'), 'job_applicant');
+  assert.equal(L.pickCallerType('looking for a job'), 'job_applicant');
+  assert.equal(L.pickCallerType('customer'), 'customer');
+  assert.equal(L.pickCallerType('bogus'), 'customer');
+  const { lead } = L.normalizeLead({ caller_type: 'job_applicant', name: 'Sam Lee', city: 'Navarre', service: 'house cleaning',
+    size: 'two years cleaning hotels', timing: 'next Monday', property_type: 'home', service_type: 'residential', notes: 'weekdays 8 to 3' },
+    { callerNumber: '+18505550199' });
+  assert.equal(lead.caller_type, 'job_applicant');
+  assert.equal(lead.service_type, ''); assert.equal(lead.property_type, '');
+  const s = L.buildSummary(lead);
+  assert.match(s, /^Phone job applicant \(AI assistant\)\nName: Sam Lee\nCallback: \(850\) 555-0199\nLives in: Navarre\nWork wanted: house cleaning\nExperience: two years cleaning hotels\nCan start: next Monday/);
+  assert.ok(!/Type:|Property:/.test(s));
+  assert.match(L.buildSummary(L.normalizeLead(ARGS).lead), /^Phone lead/);
+  assert.equal(L.normalizeLead(ARGS).lead.caller_type, 'customer');
+  assert.match(L.formatToolResponse('vapi', 't', true, 'job_applicant').results[0].result, /^Saved.*hiring team.*Careers/);
+  assert.match(L.formatToolResponse('vapi', 't', false, 'job_applicant').results[0].result, /Careers/);
+  assert.match(L.formatToolResponse('vapi', 't', true).results[0].result, /personalized quote/);
+});
 await t('destinations', () => {
   assert.deepEqual(L.parseDestinations(undefined), ['neon']);
   assert.deepEqual(L.parseDestinations(''), ['neon']);
@@ -195,6 +215,16 @@ await t('saves a Vapi lead in Neon', async () => {
   assert.ok(ins); assert.ok(ins.values.includes('Dana Smith')); assert.ok(ins.values.includes('+18505550134'));
   assert.ok(!queries.some(q => q.text.includes('email_status')), 'no email unless turned on');
 });
+await t('saves a job applicant with its type', async () => {
+  queries = [];
+  const body = { message: { type: 'tool-calls', call: { id: 'call_job', customer: { number: '+18505550199' } },
+    toolCallList: [{ id: 'tc_j', function: { name: 'save_lead', arguments: { caller_type: 'job_applicant', name: 'Sam Lee', service: 'house cleaning' } } }] } };
+  const out = await (await onRequestPost({ env, request: req(body, { 'x-vapi-secret': SECRET }) })).json();
+  assert.match(out.results[0].result, /hiring team/);
+  const ins = queries.find(q => q.text.includes('insert into phone_leads'));
+  assert.ok(ins.text.includes('caller_type')); assert.ok(ins.values.includes('job_applicant'));
+  assert.ok(ins.values.some(v => typeof v === 'string' && v.startsWith('Phone job applicant')));
+});
 await t('bearer and custom header work', async () => {
   for (const h of [{ authorization: 'Bearer ' + SECRET }, { 'x-gpc-voice-secret': SECRET }]) {
     assert.equal((await onRequestPost({ env, request: req({ ...ARGS, call_id: 'c2' }, h) })).status, 200);
@@ -247,12 +277,16 @@ await t('prompt has no dollar prices and says it is an AI', () => {
   assert.match(prompt, /say you're an automated assistant/);
   assert.match(prompt, /Never claim to be human/);
   assert.match(prompt, /5,000 square feet get a custom quote/);
+  assert.match(prompt, /caller_type set to job_applicant/);
+  assert.match(prompt, /about a job with us/);
 });
 await t('tool schema matches the code', () => {
   const tool = JSON.parse(readFileSync(new URL('./docs/voice-agent/save-lead-tool.json', import.meta.url), 'utf8'));
   assert.equal(tool.name, L.TOOL_NAME);
   assert.deepEqual(tool.parameters.properties.property_type.enum, L.PROPERTY_TYPES);
   assert.deepEqual(tool.parameters.properties.frequency.enum, L.FREQUENCIES);
+  assert.deepEqual(tool.parameters.properties.caller_type.enum, L.CALLER_TYPES);
+  assert.deepEqual(tool.parameters.properties.heard_from.enum, L.LEAD_SOURCES);
 });
 
 console.log(`${passed} voice lead checks passed`);
