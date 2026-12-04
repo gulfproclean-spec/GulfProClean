@@ -11,6 +11,7 @@ import { sendQuoteRequestNotificationEmail } from '../_lib/email.js';
 import { checkRateLimit, clientIp } from '../_lib/rate-limit.js';
 import { timingSafeEqualString } from '../_lib/auth.js';
 import { validateQuoteRequest } from '../_lib/quote-request.js';
+import { isHoneypotTripped } from '../_lib/bot-guard.js';
 
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
@@ -19,6 +20,8 @@ function json(obj, status = 200) {
 export async function onRequestPost({ env, request, waitUntil }) {
   let body;
   try { body = await request.json(); } catch { return json({ error: 'invalid json' }, 400); }
+  // Spam bot: pretend it worked, save and send nothing.
+  if (isHoneypotTripped(body)) return json({ ok: true }, 201);
   const checked = validateQuoteRequest(body);
   if (checked.error) return json({ error: checked.error }, 400);
   const q = checked.value;

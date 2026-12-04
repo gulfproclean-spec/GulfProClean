@@ -53,6 +53,6 @@ export async function onRequestPost({ env, request }) {
       headers: { 'Content-Type': 'application/json', 'Set-Cookie': sessionCookie(token, 'vendor_session') },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: e.message || 'Something went wrong creating your vendor account.' }), { status: 500 });
+    return new Response(JSON.stringify({ error: 'Something went wrong creating your vendor account.' }), { status: 500 });
   }
 }

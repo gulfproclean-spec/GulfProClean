@@ -145,6 +145,7 @@
           <label><span style="${labelStyle}">Phone (optional)</span><input type="tel" id="contact-phone" style="${inputStyle}" /></label>
         </div>
         <label><span style="${labelStyle}">Comments / notes</span><textarea id="contact-message" rows="4" style="${inputStyle}resize:vertical;"></textarea></label>
+        <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;"><label>Leave this empty<input type="text" id="contact-hp" name="hp_field" tabindex="-1" autocomplete="off" /></label></div>
         <p id="contact-error" style="color:#b3261e;font-size:13px;margin:0;display:none;"></p>
         <p id="contact-success" style="color:#1a7a3d;font-size:13px;margin:0;display:none;">Thanks — we've got your message and will be in touch soon.</p>
         <button type="submit" id="contact-submit" style="background:#b68235;color:#153238;font-weight:600;font-size:14px;padding:12px 22px;border-radius:3px;border:none;cursor:pointer;justify-self:start;">Send message</button>
@@ -191,6 +192,7 @@
           body: JSON.stringify({
             page: quote ? 'custom-quote' : 'contact', name, email, message,
             phone: document.getElementById('contact-phone').value.trim(),
+            hp_field: (document.getElementById('contact-hp') || {}).value || '',
           }),
         });
         const data = await res.json();

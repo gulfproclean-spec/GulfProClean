@@ -687,6 +687,62 @@ export function isPrivatePath(pathname) {
   return PRIVATE_EXTENSIONS.test(p);
 }
 
+// Endpoints that other services call server-to-server (Stripe, the phone
+// assistant, the renewal-reminder scheduler). They check their own secret
+// and must not be held to the browser-only rules below.
+const SERVER_TO_SERVER_API = ['/api/stripe/webhook', '/api/voice/', '/api/cron/'];
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+// This site's own addresses (live domain, Pages address, the preview the
+// admin CORS helper in functions/_lib/cors.js also trusts).
+const TRUSTED_SITE_HOSTS = new Set([
+  'gulfproclean.com', 'www.gulfproclean.com',
+  'gulfproclean.pages.dev', 'preview-test.gulfproclean.pages.dev',
+]);
+
+// Every other /api/ write comes from this site's own pages (or the mobile
+// apps, which load the same pages). Two cheap checks stop most scripted abuse
+// of the forms, sign-ups and logins before any database work happens:
+//   - a browser always says which site sent the request (Origin); one from
+//     another site is refused, so no other page can post into these forms;
+//   - a request whose user-agent is a script tool (curl, python-requests,
+//     headless browsers ...) or no browser at all is refused, the same rule
+//     the page routes already use.
+export function checkApiWrite(request, url, userAgent) {
+  if (!WRITE_METHODS.has(request.method)) return null;
+  if (!url.pathname.startsWith('/api/')) return null;
+  if (SERVER_TO_SERVER_API.some(p => url.pathname.startsWith(p))) return null;
+  const forbidden = () => new Response(JSON.stringify({ error: 'forbidden' }), {
+    status: 403,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  });
+  const origin = request.headers.get('Origin');
+  if (origin) {
+    let sameSite = false;
+    try {
+      const host = new URL(origin).host;
+      sameSite = host === url.host || TRUSTED_SITE_HOSTS.has(host);
+    } catch { sameSite = false; }
+    if (!sameSite) return forbidden();
+  }
+  if (isHardBlocked(userAgent)) return forbidden();
+  return null;
+}
+
+// The _headers file only covers static files, not the /api/ responses the
+// Functions build. Give those the basic protections too, and keep anything
+// answered for a signed-in person (cookie or admin token) out of every cache.
+export function withApiHeaders(request, url, response) {
+  if (!url.pathname.startsWith('/api/')) return response;
+  const res = new Response(response.body, response);
+  res.headers.set('X-Content-Type-Options', 'nosniff');
+  res.headers.set('X-Frame-Options', 'DENY');
+  res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  const personal = request.headers.has('Cookie') || request.headers.has('Authorization');
+  if (personal && !res.headers.has('Cache-Control')) res.headers.set('Cache-Control', 'no-store');
+  return res;
+}
+
 export async function onRequest(context) {
   const { request, next, env } = context;
   const url = new URL(request.url);
@@ -701,6 +757,9 @@ export async function onRequest(context) {
   const page = TRACKED_PATHS[url.pathname];
   const userAgent = request.headers.get('user-agent');
 
+  const apiRefusal = checkApiWrite(request, url, userAgent);
+  if (apiRefusal) return apiRefusal;
+
   // Hard-block obvious script/automation traffic on real page routes before
   // it ever reaches the page-rendering code. Scoped to TRACKED_PATHS (not
   // /api/*) so server-to-server callers like the Stripe webhook are
@@ -709,7 +768,7 @@ export async function onRequest(context) {
     return new Response('Forbidden', { status: 403 });
   }
 
-  const response = await next();
+  const response = withApiHeaders(request, url, await next());
 
   if (request.method === 'GET' && response.status === 200) {
     const cf = request.cf || {};

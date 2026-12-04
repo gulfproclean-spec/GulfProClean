@@ -288,7 +288,7 @@ function AuthGate({ side, children }) {
         const res = await fetch("/api/quote-requests", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: form.name, phone: form.phone, email: form.email, address: form.address, service: form.service, side: chosenSide, page: location.pathname }),
+          body: JSON.stringify({ name: form.name, phone: form.phone, email: form.email, address: form.address, service: form.service, side: chosenSide, page: location.pathname, hp_field: (document.getElementById("gq-hp") || {}).value || "" }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Something went wrong");
@@ -342,6 +342,10 @@ function AuthGate({ side, children }) {
             <div role="button" tabIndex={0} onClick={() => { setMode("login"); setErr(""); setShowErrors(false); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMode("login"); setErr(""); setShowErrors(false); } }} style={tabStyle(!isQuote)}>I have an account</div>
           </div>
           <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) submit(); }}>
+            {/* Spam-bot trap: hidden from people, see functions/_lib/bot-guard.js */}
+            <div aria-hidden="true" style={{ position: "absolute", left: -10000, top: "auto", width: 1, height: 1, overflow: "hidden" }}>
+              <label>Leave this empty<input type="text" id="gq-hp" name="hp_field" tabIndex={-1} autoComplete="off" defaultValue="" /></label>
+            </div>
             {isQuote && <>
               <span style={labelStyle} id="gq-side-label">Type of property</span>
               <div id="gq-side" role="radiogroup" aria-labelledby="gq-side-label" tabIndex={-1} style={{ display: "flex", gap: 8, marginBottom: fieldErr("side") ? 4 : 16 }}>
