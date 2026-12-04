@@ -31,7 +31,7 @@ export async function onRequestPut({ params, env, request }) {
     return applyCors(request, new Response(JSON.stringify({ error: 'unknown page' }), { status: 404 }));
   }
   const auth = request.headers.get('Authorization') || '';
-  if (!timingSafeEqualString(auth, `Bearer ${env.ADMIN_TOKEN}`)) {
+  if (!env.ADMIN_TOKEN || !timingSafeEqualString(auth, `Bearer ${env.ADMIN_TOKEN}`)) {
     return applyCors(request, new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 }));
   }
   let body;

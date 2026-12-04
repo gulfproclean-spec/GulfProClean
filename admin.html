@@ -277,6 +277,13 @@
 <script>
 let token = '';
 
+// Page-view rows hold values from the visitor's request (location names,
+// paths), so they are escaped before going into the table.
+function escHtml(v) {
+  if (v === null || v === undefined) return '';
+  return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 async function loadVisits() {
   const summaryEl = document.getElementById('visits-summary');
   const tableEl = document.getElementById('visits-table');
@@ -292,20 +299,20 @@ async function loadVisits() {
     summaryEl.innerHTML = `<span class="visits-total">${data.total.toLocaleString()}</span> total page views`
       + (data.last7Days && data.last7Days.length ? ` &middot; ${last7.toLocaleString()} in the last 7 days` : '');
     if (data.byPage && data.byPage.length) {
-      tbody.innerHTML = data.byPage.map(r => `<tr><td>${r.page}</td><td>${r.count.toLocaleString()}</td></tr>`).join('');
+      tbody.innerHTML = data.byPage.map(r => `<tr><td>${escHtml(r.page)}</td><td>${r.count.toLocaleString()}</td></tr>`).join('');
       tableEl.style.display = 'table';
     } else {
       tableEl.style.display = 'none';
     }
     if (data.byCountry && data.byCountry.length) {
-      countryEl.innerHTML = 'By country: ' + data.byCountry.map(r => `${r.country} (${r.count.toLocaleString()})`).join(' &middot; ');
+      countryEl.innerHTML = 'By country: ' + data.byCountry.map(r => `${escHtml(r.country)} (${r.count.toLocaleString()})`).join(' &middot; ');
     } else {
       countryEl.textContent = '';
     }
     if (data.recentVisits && data.recentVisits.length) {
       recentTbody.innerHTML = data.recentVisits.map(r => {
         const loc = [r.city, r.region, r.country].filter(Boolean).join(', ') || 'Unknown';
-        return `<tr><td>${r.page}</td><td>${loc}</td><td class="mono">${r.ip_address || ''}</td><td>${r.viewed_at}</td></tr>`;
+        return `<tr><td>${escHtml(r.page)}</td><td>${escHtml(loc)}</td><td class="mono">${escHtml(r.ip_address || '')}</td><td>${escHtml(r.viewed_at)}</td></tr>`;
       }).join('');
       recentTableEl.style.display = 'table';
     } else {

@@ -22,6 +22,14 @@ export async function onRequestPost({ env, request }) {
   if (missing.length > 0) {
     return json({ error: 'Please fill in your name, email, and message.' }, 400);
   }
+  // Size caps so the form can't be used to store or email huge payloads.
+  const tooLong = (v, max) => typeof v === 'string' && v.trim().length > max;
+  if (tooLong(name, 100) || tooLong(email, 254) || tooLong(phone, 40) || tooLong(page, 200)) {
+    return json({ error: 'One of the fields is too long.' }, 400);
+  }
+  if (tooLong(message, 5000)) {
+    return json({ error: 'Please keep your message under 5,000 characters.' }, 400);
+  }
   if (!EMAIL_RE.test(email.trim())) {
     return json({ error: 'Please enter a valid email address.' }, 400);
   }

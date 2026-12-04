@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { verifyPassword, clearSessionCookie, isValidEmail } from '../../_lib/auth.js';
+import { checkRateLimit, clientIp } from '../../_lib/rate-limit.js';
 
 // POST /api/auth/delete-account { email, password }
 // Required by the App Store (guideline 5.1.1(v)) and Google Play for any app
@@ -22,6 +23,12 @@ export async function onRequestPost({ env, request }) {
     return new Response(JSON.stringify({ error: 'enter your email and password' }), { status: 400 });
   }
   const sql = neon(env.DATABASE_URL);
+  // Same brute-force guard as login: this endpoint checks a password too, so
+  // without a limit it could be used to guess passwords (and then delete the
+  // account) without ever hitting the login limit.
+  if (!(await checkRateLimit(sql, `delete-account:${clientIp(request)}`, 600, 5))) {
+    return new Response(JSON.stringify({ error: 'Too many attempts. Please try again in a few minutes.' }), { status: 429 });
+  }
   const rows = await sql`select id, password_hash, password_salt from customers where lower(email) = ${email}`;
   if (!rows.length) return new Response(JSON.stringify({ error: 'no account with that email' }), { status: 404 });
   const ok = await verifyPassword(password, rows[0].password_hash, rows[0].password_salt);
