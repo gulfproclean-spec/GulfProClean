@@ -6,6 +6,7 @@
 // GET /api/phone-leads?before=<iso>    the 50 before that time
 // GET /api/phone-leads?source=google   only leads from one source
 // GET /api/phone-leads?type=commercial residential or commercial only
+// GET /api/phone-leads?type=job_applicant people who called about a job
 // Every answer also carries the count per source for the last 90 days.
 import { neon } from '@neondatabase/serverless';
 import { timingSafeEqualString } from '../_lib/auth.js';
@@ -32,9 +33,10 @@ export async function onRequestGet({ env, request }) {
   const source = LEAD_SOURCES.includes(s) || s === 'unknown' ? s : null;
   const ty = url.searchParams.get('type') || '';
   const type = SERVICE_TYPES.includes(ty) ? ty : null;
+  const applicants = ty === 'job_applicant';
 
   const leads = await sql`
-    select id, created_at, name, callback_number, caller_id, city, address, property_type, service_type, service, size,
+    select id, created_at, caller_type, name, callback_number, caller_id, city, address, property_type, service_type, service, size,
            frequency, timing, email, notes, lead_source, source_detail, line
       from phone_leads
      where (${beforeTs}::timestamptz is null or created_at < ${beforeTs}::timestamptz)
@@ -42,11 +44,12 @@ export async function onRequestGet({ env, request }) {
             or (${source}::text = 'unknown' and lead_source is null)
             or lead_source = ${source}::text)
        and (${type}::text is null or service_type = ${type}::text)
+       and (${applicants}::boolean = false or caller_type = 'job_applicant')
      order by created_at desc
      limit 50
   `;
   const types = await sql`
-    select coalesce(service_type, 'unknown') as type, count(*)::int as calls
+    select case when caller_type = 'job_applicant' then 'job_applicant' else coalesce(service_type, 'unknown') end as type, count(*)::int as calls
       from phone_leads
      where created_at > now() - interval '90 days'
      group by 1

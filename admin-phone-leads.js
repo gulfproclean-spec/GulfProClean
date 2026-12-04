@@ -1,6 +1,6 @@
 // admin-phone-leads.js — the "Phone leads" section of admin.html.
 //
-// Calls the AI phone assistant answered, newest first, saved by
+// Calls the AI phone assistant answered (customers and job applicants), newest first, saved by
 // functions/api/voice/lead.js and read through functions/api/phone-leads.js.
 // Each one shows where the lead came from: how the caller heard about the
 // business and which line they called. Everything shown is what a speech
@@ -11,7 +11,7 @@
   var oldest = null;
   var source = '';
   var type = '';
-  var TYPE_LABELS = { residential: 'Residential', commercial: 'Commercial', unknown: 'Not given' };
+  var TYPE_LABELS = { residential: 'Residential', commercial: 'Commercial', job_applicant: 'Job applicant', unknown: 'Not given' };
 
   var SOURCE_LABELS = {
     google: 'Google', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube',
@@ -57,7 +57,24 @@
     return label;
   }
 
+  function applicantHtml(l) {
+    var details = [l.service ? 'Work wanted: ' + l.service : '', l.size ? 'Experience: ' + l.size : '', l.timing ? 'Can start: ' + l.timing : '']
+      .filter(Boolean).map(esc).join(' · ');
+    return '<div style="border:1px solid #d8d3c8;border-radius:6px;padding:12px 14px;margin:0 0 10px;background:#fff">' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline">' +
+      '<strong style="font-size:14px">' + (esc(l.name) || 'No name given') + '</strong>' +
+      '<span style="font-size:12px;font-weight:600;border-radius:4px;padding:1px 7px;background:#efe4f5;color:#5b2a73">Job applicant</span>' +
+      '<span style="font-size:12px;color:#7a746a">' + when(l.created_at) + ' Central</span></div>' +
+      '<div style="font-size:13.5px;line-height:1.6;margin-top:4px">' + phone(l.callback_number) +
+      (l.caller_id && l.caller_id !== l.callback_number ? ' · caller ID ' + phone(l.caller_id) : '') +
+      (l.email ? ' · ' + mailLink(l.email) : '') +
+      (l.city ? '<br>Lives in ' + esc(l.city) : '') + (details ? '<br>' + details : '') +
+      (l.notes ? '<br><em>' + esc(l.notes) + '</em>' : '') + '</div>' +
+      '</div>';
+  }
+
   function rowHtml(l) {
+    if (l.caller_type === 'job_applicant') return applicantHtml(l);
     var details = [PROPERTY[l.property_type], l.service, l.size, FREQ[l.frequency], l.timing ? 'Start: ' + l.timing : '']
       .filter(Boolean).map(esc).join(' · ');
     var area = [l.city, l.address].filter(Boolean).map(esc).join(', ');
@@ -108,7 +125,7 @@
       moreBtn.style.display = list.length === 50 ? 'inline-block' : 'none';
     }).catch(function (err) {
       el.innerHTML = '<p class="status err">' + esc(err.message) +
-        (/relation|does not exist|column/i.test(err.message) ? ' (run migrations 041 and 042 in Neon)' : '') + '</p>';
+        (/relation|does not exist|column/i.test(err.message) ? ' (run migrations 041, 042 and 043 in Neon)' : '') + '</p>';
     });
   }
 

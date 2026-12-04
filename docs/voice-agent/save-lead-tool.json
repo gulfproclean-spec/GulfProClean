@@ -1,9 +1,17 @@
 {
   "name": "save_lead",
-  "description": "Save the caller's details for a callback. Call once, near the end of the call, after reading the details back to the caller.",
+  "description": "Save the caller's details: a customer who wants cleaning, or someone applying for a job. Call once, near the end of the call, after reading the details back to the caller. Never for salespeople or vendors.",
   "parameters": {
     "type": "object",
     "properties": {
+      "caller_type": {
+        "type": "string",
+        "enum": [
+          "customer",
+          "job_applicant"
+        ],
+        "description": "customer for someone who wants cleaning service (or an existing customer); job_applicant for someone who wants to work for Gulf ProClean."
+      },
       "name": {
         "type": "string",
         "description": "Caller's name."
@@ -14,7 +22,7 @@
       },
       "city": {
         "type": "string",
-        "description": "City or area, e.g. Destin or Santa Rosa Beach."
+        "description": "City or area, e.g. Destin or Santa Rosa Beach. For a job applicant, the area they live in."
       },
       "address": {
         "type": "string",
@@ -39,11 +47,11 @@
       },
       "service": {
         "type": "string",
-        "description": "What they need, e.g. regular cleaning, deep clean, move-out, rental turnover, office cleaning."
+        "description": "What they need, e.g. regular cleaning, deep clean, move-out, rental turnover, office cleaning. For a job applicant, the kind of work they want, e.g. house cleaning, vacation rentals, evening office cleaning, crew lead, office or scheduling."
       },
       "size": {
         "type": "string",
-        "description": "Bedrooms and bathrooms, or approximate square feet."
+        "description": "Bedrooms and bathrooms, or approximate square feet. For a job applicant, their cleaning or work experience in a few words."
       },
       "frequency": {
         "type": "string",
@@ -57,7 +65,7 @@
       },
       "timing": {
         "type": "string",
-        "description": "When they'd like to start."
+        "description": "When they'd like to start. For a job applicant, when they could start."
       },
       "email": {
         "type": "string",
@@ -65,7 +73,7 @@
       },
       "notes": {
         "type": "string",
-        "description": "Short notes: the caller's best days and times for a call back, any question you couldn't answer, or a message from an existing customer."
+        "description": "Short notes: the caller's best days and times for a call back, any question you couldn't answer, or a message from an existing customer. For a job applicant, the days and hours they can work, full or part time, and good times to reach them."
       },
       "heard_from": {
         "type": "string",
@@ -91,9 +99,8 @@
       }
     },
     "required": [
-      "name",
-      "property_type",
-      "service"
+      "caller_type",
+      "name"
     ]
   }
 }
