@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { sendContactNotificationEmail, sendContactAutoReplyEmail } from '../_lib/email.js';
 import { checkRateLimit, clientIp } from '../_lib/rate-limit.js';
+import { isHoneypotTripped } from '../_lib/bot-guard.js';
 
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
@@ -16,6 +17,9 @@ export async function onRequestPost({ env, request }) {
     return json({ error: 'invalid json' }, 400);
   }
   const { page, name, email, phone, message } = body;
+
+  // Spam bot: pretend it worked, save and send nothing.
+  if (isHoneypotTripped(body)) return json({ ok: true }, 201);
 
   const requiredStrings = { name, email, message };
   const missing = Object.entries(requiredStrings).filter(([, v]) => typeof v !== 'string' || !v.trim());

@@ -60,6 +60,6 @@ export async function onRequestPost({ env, request }) {
       headers: { 'Content-Type': 'application/json', 'Set-Cookie': sessionCookie(token, 'employee_session') },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: e.message || 'Something went wrong logging you in.' }), { status: 500 });
+    return new Response(JSON.stringify({ error: 'Something went wrong logging you in.' }), { status: 500 });
   }
 }

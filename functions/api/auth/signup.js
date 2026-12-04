@@ -65,6 +65,6 @@ export async function onRequestPost({ env, request }) {
       headers: { 'Content-Type': 'application/json', 'Set-Cookie': sessionCookie(token) },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: e.message || 'Something went wrong creating your account.' }), { status: 500 });
+    return new Response(JSON.stringify({ error: 'Something went wrong creating your account.' }), { status: 500 });
   }
 }
