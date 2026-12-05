@@ -302,18 +302,18 @@
         var tail = ['No contracts are required on our no-commitment plans, and you can cancel anytime. 6- and 12-month plans save more in exchange for the commitment.'];
         if (side === 'commercial') {
           return [
-            ['You can book a one-time clean or a recurring plan billed monthly: Essential (1 cleaning a week), Preferred (3 a week) or Premium (5 a week).'],
+            ['You can book a one-time clean or a recurring plan billed monthly, on the Essential, Preferred or Premium checklist. You choose how many visits a week on the pricing page.'],
             tail, ['Details: ', L('comPlans'), '.']
           ];
         }
         if (side === 'residential') {
           return [
-            ['You can book a one-time clean or a recurring plan billed monthly: Essential (1 cleaning a month), Preferred (2 a month) or Premium (4 a month).'],
+            ['You can book a one-time clean or a recurring plan billed monthly, on the Essential, Preferred or Premium checklist. You choose how often we come on the pricing page: every week, every 2 weeks or every 4 weeks.'],
             tail, ['Details: ', L('resPlans'), '.']
           ];
         }
         return [
-          ['You can book a one-time clean or a recurring plan. Homes: 1, 2 or 4 cleanings a month. Businesses: 1, 3 or 5 cleanings a week.'],
+          ['You can book a one-time clean or a recurring plan, on the Essential, Preferred or Premium checklist. You choose how often we come on the pricing page.'],
           tail, [L('resPlans'), '  \u00b7  ', L('comPlans')]
         ];
       },
