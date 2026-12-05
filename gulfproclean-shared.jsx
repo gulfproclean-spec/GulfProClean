@@ -706,8 +706,10 @@ function useScrollToHash() {
 // plan set React state the calculator read directly. Now that each section is
 // its own page, the selection travels in the query string instead.
 
+// frequency is optional: the plan cards pre-select only the checklist, and the
+// customer chooses how often on the pricing page.
 function quoteLinkFor(side, { tier, frequency }) {
-  const q = new URLSearchParams({ tier, frequency });
+  const q = new URLSearchParams(frequency ? { tier, frequency } : { tier });
   return `${side}-quote.html?${q.toString()}`;
 }
 
@@ -716,7 +718,7 @@ function usePlanPreset() {
     const q = new URLSearchParams(location.search);
     const tier = q.get('tier');
     const frequency = q.get('frequency');
-    return tier && frequency ? { tier, frequency } : null;
+    return tier ? { tier, frequency: frequency || "" } : null;
   }, []);
 }
 

@@ -146,16 +146,16 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
     return GPC_PRICING.quote("residential", RES_STARTER_PROPERTY, name).price;
   };
 
+  // The cards name the checklist, not a number of cleanings: how often we
+  // come is the customer's choice on the pricing page (owner's decision
+  // Dec 5 2026).
   const subs = [
-    ["Essential", null, "Second homes · Snowbirds · Light-use", "1 cleaning / month · monthly cadence",
-      ["1 cleaning per month", "Ideal for second homes & snowbirds", "Priced by rooms and property size", "Skip & reschedule anytime", "Cloud-synced schedule"],
-      "Every 4 weeks"],
-    ["Preferred", null, "Families · Primary residences · Pets", "2 cleanings / month · biweekly cadence",
-      ["2 cleanings per month", "Best value for most homes", "Priced by rooms and property size", "Skip & reschedule anytime", "Cloud-synced schedule"],
-      "Every 2 weeks"],
-    ["Premium", "Recommended", "Luxury homes · Executives · High-use", "4 cleanings / month · weekly cadence",
-      ["4 cleanings per month", "Luxury & high-use homes", "Priced by rooms and property size", "Priority arrival windows", "Cloud-synced schedule"],
-      "1 visit weekly"]
+    ["Essential", null, "Second homes · Snowbirds · Light-use",
+      ["Ideal for second homes & snowbirds", "Priced by rooms and property size", "Skip & reschedule anytime", "Cloud-synced schedule"]],
+    ["Preferred", null, "Families · Primary residences · Pets",
+      ["Best value for most homes", "Priced by rooms and property size", "Skip & reschedule anytime", "Cloud-synced schedule"]],
+    ["Premium", "Recommended", "Luxury homes · Executives · High-use",
+      ["Luxury & high-use homes", "Priced by rooms and property size", "Priority arrival windows", "Cloud-synced schedule"]]
   ];
   return (
     <section id="plans" style={{ background: CREAM, padding: "56px clamp(20px,5vw,56px)" }}>
@@ -231,19 +231,18 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
               );
             })()}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
-              {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
+              {subs.map(([name, badge, audience, features]) => (
                 <div key={name} style={{ border: `1px solid ${badge ? gold : (booking === "Subscription" ? gold : "#d8d3c8")}`, boxShadow: badge ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "30px 26px", background: "#fff", cursor: "pointer", position: "relative" }}>
                   {badge && <span style={{ position: "absolute", top: -12, left: 26, background: gold, color: navy, fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 10px", borderRadius: 20 }}>{badge}</span>}
                   <h4 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 20, color: navy, margin: 0 }}>{name}</h4>
                   <p style={{ fontSize: 12.5, color: "#7a746a", margin: "6px 0 0" }}>{audience}</p>
-                  <p style={{ fontSize: 12.5, color: "#7a746a", margin: "16px 0 0" }}>{cadence}</p>
                   <TierScopeLine gold={gold} groups={RES_TIER_GROUPS} tier={name} href="residential-tiers.html#tiers" />
                   <PlanList gold={gold} items={features} />
-                  <a href={quoteLinkFor("residential", { tier: name, frequency: calcFrequency })} style={{ display: "inline-block", marginTop: 22, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, width: "100%", textAlign: "center", boxSizing: "border-box" }}>Choose {name} — get your price</a>
+                  <a href={quoteLinkFor("residential", { tier: name })} style={{ display: "inline-block", marginTop: 22, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, width: "100%", textAlign: "center", boxSizing: "border-box" }}>Choose {name} — get your price</a>
                 </div>
               ))}
             </div>
-            <p style={{ fontSize: 14, color: "#3d4a4d", marginTop: 20, maxWidth: "70ch" }}>These are three suggested pairings. On the <a href="residential-quote.html" style={{ color: "#8a6221" }}>pricing page</a> you can pair any checklist with any schedule, such as the Essential checklist every week or the Premium checklist every 4 weeks.</p>
+            <p style={{ fontSize: 14, color: "#3d4a4d", marginTop: 20, maxWidth: "70ch" }}>Any checklist works on any schedule. You choose how often we come on the <a href="residential-quote.html" style={{ color: "#8a6221" }}>pricing page</a>: every week, every 2 weeks or every 4 weeks.</p>
           </>
         )}
       </div>
@@ -364,7 +363,7 @@ function Calculator({ navy, gold, pricing, preset }) {
   React.useEffect(() => {
     if (!preset) return;
     setTier(preset.tier);
-    setFrequency(preset.frequency);
+    if (preset.frequency) setFrequency(preset.frequency);
     setBooking("Monthly");
     setPresetNotice(true);
   }, [preset]);
@@ -520,7 +519,7 @@ function Calculator({ navy, gold, pricing, preset }) {
         <p style={{ fontSize: 13.5, color: "rgba(255,255,255,0.7)", marginTop: 8, maxWidth: "60ch" }}>Priced from your actual room count and property size, not a flat square-footage band — so a 3-bedroom, 2-bath home is not charged like a studio of the same size. An estimate; final pricing is confirmed on walkthrough.</p>
         {presetNotice && (
           <div style={{ background: "rgba(255,255,255,0.1)", border: `1px solid ${gold}`, borderRadius: 4, padding: "10px 14px", marginTop: 14, maxWidth: "60ch", fontSize: 13, color: "#fff" }}>
-            We've pre-filled the {preset.tier} plan below. Fill in your rooms and square footage for your exact price.
+            We've selected the {preset.tier} checklist below. {preset.frequency ? "" : "Choose how often we come, then fill "}{preset.frequency ? "Fill " : ""}in your rooms and square footage for your exact price.
           </div>
         )}
 
