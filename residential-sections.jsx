@@ -147,13 +147,13 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
   };
 
   const subs = [
-    ["Essential", null, "Second homes · Snowbirds · Light-use", "1 cleaning / month · monthly cadence",
+    ["Essential", null, "Second homes · Snowbirds · Light-use", "1 cleaning / month",
       ["1 cleaning per month", "Ideal for second homes & snowbirds", "Priced by rooms and property size", "Skip & reschedule anytime", "Cloud-synced schedule"],
       "Every 4 weeks"],
-    ["Preferred", null, "Families · Primary residences · Pets", "2 cleanings / month · biweekly cadence",
+    ["Preferred", null, "Families · Primary residences · Pets", "2 cleanings / month",
       ["2 cleanings per month", "Best value for most homes", "Priced by rooms and property size", "Skip & reschedule anytime", "Cloud-synced schedule"],
       "Every 2 weeks"],
-    ["Premium", "Recommended", "Luxury homes · Executives · High-use", "4 cleanings / month · weekly cadence",
+    ["Premium", "Recommended", "Luxury homes · Executives · High-use", "4 cleanings / month",
       ["4 cleanings per month", "Luxury & high-use homes", "Priced by rooms and property size", "Priority arrival windows", "Cloud-synced schedule"],
       "1 visit weekly"]
   ];

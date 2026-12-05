@@ -214,13 +214,13 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
   };
 
   const subs = [
-    ["Essential", null, "Small offices · Light traffic", "1 cleaning / week · weekly cadence",
+    ["Essential", null, "Small offices · Light traffic", "1 cleaning / week",
       ["1 cleaning per week", "Ideal for small offices & retail", "Priced by facility scope", "Skip & reschedule anytime", "Cloud-synced schedule"],
       "1 visit weekly"],
-    ["Preferred", null, "Restaurants · Multi-tenant · Daily traffic", "3 cleanings / week · standard cadence",
+    ["Preferred", null, "Restaurants · Multi-tenant · Daily traffic", "3 cleanings / week",
       ["3 cleanings per week", "Best value for most businesses", "Priced by facility scope", "Cloud-synced schedule"],
       "3 visits weekly"],
-    ["Premium", "Recommended", "High-traffic sites · Portfolios", "5 cleanings / week · weekly cadence",
+    ["Premium", "Recommended", "High-traffic sites · Portfolios", "5 cleanings / week",
       ["5 cleanings per week", "High-traffic & multi-site portfolios", "Priced by facility scope", "Priority arrival windows", "Cloud-synced schedule"],
       "5 visits weekly"]
   ];
