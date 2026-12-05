@@ -577,7 +577,15 @@ function TierScopeLine({ gold, groups, tier, href }) {
   );
 }
 
+// A client testimonial band. It renders only for a real quote: no text, or a
+// caption still marked as a placeholder, shows nothing. A made-up testimonial
+// must never reach a public page, whether it comes from the default copy or
+// from the site_content table.
+function isRealQuote(text, caption) {
+  return !!(text && String(text).trim()) && !/placeholder|swap for a real/i.test(String(caption || ""));
+}
 function Quote({ navy, text, caption }) {
+  if (!isRealQuote(text, caption)) return null;
   return (
     <section style={{ background: navy, color: "#fff", padding: "56px clamp(20px,5vw,56px)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
@@ -638,10 +646,10 @@ const DEFAULT_CONTENT_COMMERCIAL = {
     { title: "Retail & restaurants", body: "Front-of-house and back-of-house cleaned around service hours, so the doors open spotless." },
     { title: "Property portfolios", body: "HOAs and multi-site managers get one crew and one written scope across every building." }
   ],
-  quote: {
-    text: "One crew, one scope, one invoice across four locations. That's the whole reason we switched.",
-    caption: "— placeholder quote, swap for a real client"
-  },
+  // No testimonial until a real client gives one. To show one, add
+  // { "quote": { "text": "...", "caption": "— Name, Company" } } to the
+  // commercial page content in admin.html. Never invent one.
+  quote: null,
   contact: { note: "Large or non-standard facilities:" }
 };
 

@@ -40,6 +40,52 @@ const DEFAULT_PRICING_RESIDENTIAL = [
 // headline number can never drift from what the calculator actually says.
 const RES_STARTER_PROPERTY = { bedrooms: 1, fullBaths: 1, halfBaths: 0, kitchens: 1, livingAreas: 1, sqft: 700 };
 
+// Typical vacation rentals, used only to show turnover starting prices on the
+// plans page. Each figure comes from the same engine as a real quote
+// (GPC_PRICING.quote with the turnover property use), so the page can never
+// show a turnover price the calculator would not also give for that rental.
+const RES_TURNOVER_EXAMPLES = [
+  ["1 bed · 1 bath condo", { bedrooms: 1, fullBaths: 1, halfBaths: 0, kitchens: 1, livingAreas: 1, sqft: 700 }],
+  ["2 bed · 2 bath condo", { bedrooms: 2, fullBaths: 2, halfBaths: 0, kitchens: 1, livingAreas: 1, sqft: 1000 }],
+  ["3 bed · 2 bath condo or home", { bedrooms: 3, fullBaths: 2, halfBaths: 0, kitchens: 1, livingAreas: 1, sqft: 1400 }],
+  ["4 bed · 3 bath home", { bedrooms: 4, fullBaths: 3, halfBaths: 0, kitchens: 1, livingAreas: 2, sqft: 2000 }],
+];
+function turnoverExamplePrice(property) {
+  if (!window.GPC_PRICING) return null;
+  const est = GPC_PRICING.quote("residential", { ...property, propertyUse: "Vacation rental turnover" }, "Essential");
+  return est && est.price ? est.price : null;
+}
+
+// A typical home, used only for the worked example under "Recurring plans":
+// its one-time price next to its every-2-weeks plan price, both from the
+// engine with no condition factors, so it is the base price a quote starts
+// from before pets, condition or time since the last clean are added.
+const RES_EXAMPLE_HOME = { bedrooms: 3, fullBaths: 2, halfBaths: 0, kitchens: 1, livingAreas: 2, sqft: 1800 };
+// Whole dollars, or dollars and cents when the engine's price has cents.
+function planMoney(n) {
+  const r = Math.round(n * 100) / 100;
+  return "$" + (Number.isInteger(r) ? r.toLocaleString("en-US") : r.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+}
+// How plan prices are built, read from pricing-model.js so this copy cannot
+// drift from what is charged: the share a plan visit costs less than a
+// one-time clean (by schedule), the plan discounts (by billing plan), the
+// minimum visit, and one worked example.
+function planPricingFacts() {
+  const P = window.GPC_PRICING;
+  if (!P || !P.planVisitFactors || !P.monthlyDiscountFor || !P.recurringPerVisit) return null;
+  const pct = (x) => Math.round(x * 100);
+  const less = (visitsPerWeek) => pct(1 - P.planVisitFactors(visitsPerWeek).price);
+  const oneTime = P.quote("residential", RES_EXAMPLE_HOME, "Essential");
+  const everyTwoWeeks = P.quote("residential", { ...RES_EXAMPLE_HOME, visitsPerWeek: 0.5 }, "Essential");
+  return {
+    weeklyLess: less(1), twoWeekLess: less(0.5), fourWeekLess: less(0.25),
+    off: { biweekly: pct(P.monthlyDiscountFor(0.5)), monthly: pct(P.monthlyDiscountFor(1)), six: pct(P.monthlyDiscountFor(6)), twelve: pct(P.monthlyDiscountFor(12)) },
+    minimumVisit: P.COST_MODEL.minimumVisit,
+    exampleOneTime: oneTime.price,
+    exampleEveryTwoWeeks: P.recurringPerVisit(everyTwoWeeks, "Monthly", 0.5),
+  };
+}
+
 // What each tier adds, in order. The tier page, the plan cards and the
 // website chat all read these lists (the chat keeps a checked copy).
 const RES_TIER_GROUPS = [
@@ -143,10 +189,47 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
           </div>
         )}
 
+        {showCards && window.GPC_PRICING && (
+          <div id="turnovers" style={{ border: "1px solid #d8d3c8", borderRadius: 6, padding: "28px 30px", background: "#fff", marginTop: 28, scrollMarginTop: 90 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, flexWrap: "wrap" }}>
+              <div>
+                <h3 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 22, color: navy, margin: 0 }}>Vacation rental turnovers</h3>
+                <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "#3d4a4d", marginTop: 8, maxWidth: "56ch" }}>A guest check-out clean between stays: kitchen, baths, floors, trash and a reset for the next guest, with photos of the finished rental. One price per turnover, for hosts and property managers.</p>
+              </div>
+              <a href="residential-quote.html" style={{ flex: "none", border: `1px solid ${navy}`, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Get your turnover price</a>
+            </div>
+            <div style={{ display: "flex", gap: 24, marginTop: 20, flexWrap: "wrap" }}>
+              {RES_TURNOVER_EXAMPLES.map(([label, property]) => {
+                const p = turnoverExamplePrice(property);
+                return (
+                  <div key={label}>
+                    <p style={{ fontSize: 12.5, color: "#7a746a", margin: 0 }}>{label}</p>
+                    <p style={{ fontSize: 18, fontWeight: 600, color: "#8a6221", margin: "2px 0 0" }}>
+                      {p ? <>From ${Math.round(p)}<span style={{ fontSize: 12, fontWeight: 400, color: "#7a746a" }}> / turnover</span></> : "See your price"}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+            <p style={{ fontSize: 13, color: "#7a746a", margin: "16px 0 0", maxWidth: "70ch" }}>Essential checklist, single-story rental with no pets. Your exact price comes from the rental's rooms and square footage. Dirty linen change is ${GPC_PRICING.TURNOVER_LINEN_PRICE} per bed, sofa bed or futon. On the pricing page, tick <strong>This is a vacation rental turnover</strong>.</p>
+          </div>
+        )}
+
         {showCards && (
           <>
             <p id="recurring-plans" style={{ fontSize: 20, fontWeight: 500, color: navy, marginTop: 56, marginBottom: 0, scrollMarginTop: 90 }}>Recurring plans</p>
             <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for second homes, primary residences and high-use properties, billed monthly. The monthly and every-2-weeks plans have no contract and cancel anytime. A 6- or 12-month term (26 or 52 weeks) costs less per visit.</p>
+            {(() => {
+              const f = planPricingFacts();
+              if (!f) return null;
+              return (
+                <div style={{ border: "1px solid #d8d3c8", borderRadius: 6, background: "#fff", padding: "18px 22px", marginTop: 18, maxWidth: 760 }}>
+                  <p style={{ fontSize: 14.5, fontWeight: 600, color: navy, margin: 0 }}>How plan prices work</p>
+                  <p style={{ fontSize: 14, lineHeight: 1.6, color: "#3d4a4d", margin: "8px 0 0" }}>A plan visit is upkeep, so it costs less than a one-time clean of the same home: about {f.weeklyLess}% less every week, {f.twoWeekLess}% less every 2 weeks and {f.fourWeekLess}% less every 4 weeks. Your plan then takes a further {f.off.biweekly}% off (billed every 2 weeks), {f.off.monthly}% (billed monthly), {f.off.six}% (6-month term) or {f.off.twelve}% (12-month term). No visit is priced under ${f.minimumVisit}.</p>
+                  <p style={{ fontSize: 14, lineHeight: 1.6, color: "#3d4a4d", margin: "8px 0 0" }}>Example: for a single-story home with 3 bedrooms, 2 baths and 1,800 sq ft, the Essential checklist starts at {planMoney(f.exampleOneTime)} for a one-time clean and {planMoney(f.exampleEveryTwoWeeks)} a visit every 2 weeks. Pets, the home's condition and the time since its last clean can add to that.</p>
+                </div>
+              );
+            })()}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
               {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
                 <div key={name} style={{ border: `1px solid ${badge ? gold : (booking === "Subscription" ? gold : "#d8d3c8")}`, boxShadow: badge ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "30px 26px", background: "#fff", cursor: "pointer", position: "relative" }}>
@@ -160,6 +243,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
                 </div>
               ))}
             </div>
+            <p style={{ fontSize: 14, color: "#3d4a4d", marginTop: 20, maxWidth: "70ch" }}>These are three suggested pairings. On the <a href="residential-quote.html" style={{ color: "#8a6221" }}>pricing page</a> you can pair any checklist with any schedule, such as the Essential checklist every week or the Premium checklist every 4 weeks.</p>
           </>
         )}
       </div>

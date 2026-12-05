@@ -14,9 +14,9 @@
 
   gtag('config', 'G-VJLDN1R9Z4');
 </script>
-<script src="./ds-base.js?v=20261203"></script>
-<script src="./social-links.js?v=20261203"></script>
-<script src="./pricing-model.js?v=20261203"></script>
+<script src="./ds-base.js?v=20261205"></script>
+<script src="./social-links.js?v=20261205"></script>
+<script src="./pricing-model.js?v=20261205"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -50,7 +50,7 @@
 (async () => {
   const MODULES = ["gulfproclean-shared.jsx", "commercial-sections.jsx"];
   try {
-    const parts = await Promise.all(MODULES.map(p => fetch(p + '?v=20261203').then(r => {
+    const parts = await Promise.all(MODULES.map(p => fetch(p + '?v=20261205').then(r => {
       if (!r.ok) throw new Error('could not load ' + p);
       return r.text();
     })));
@@ -76,7 +76,7 @@ function Page() {
       <AuthGate side="commercial">
         <Calculator navy={NAVY} gold={GOLD} pricing={pricing} preset={preset} />
       </AuthGate>
-      <Quote navy={NAVY} text={content.quote.text} caption={content.quote.caption} />
+      <Quote navy={NAVY} text={content.quote && content.quote.text} caption={content.quote && content.quote.caption} />
     </SectionPage>
   );
 }
