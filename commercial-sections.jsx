@@ -218,9 +218,9 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
       ["1 cleaning per week", "Ideal for small offices & retail", "Priced by facility scope", "Skip & reschedule anytime", "Cloud-synced schedule"],
       "1 visit weekly"],
     ["Preferred", null, "Restaurants · Multi-tenant · Daily traffic", "3 cleanings / week · standard cadence",
-      ["3 cleanings per week", "Best value — most chosen", "Priced by facility scope", "Cloud-synced schedule"],
+      ["3 cleanings per week", "Best value for most businesses", "Priced by facility scope", "Cloud-synced schedule"],
       "3 visits weekly"],
-    ["Premium", "Most popular", "High-traffic sites · Portfolios", "5 cleanings / week · weekly cadence",
+    ["Premium", "Recommended", "High-traffic sites · Portfolios", "5 cleanings / week · weekly cadence",
       ["5 cleanings per week", "High-traffic & multi-site portfolios", "Priced by facility scope", "Priority arrival windows", "Cloud-synced schedule"],
       "5 visits weekly"]
   ];
@@ -697,7 +697,7 @@ function Calculator({ navy, gold, pricing, preset }) {
           <label><span style={labelStyle}>Service tier</span>
             <select style={reqStyle(selStyle, miss("tier"))} data-req-missing={miss("tier") ? "true" : undefined} value={tier} onChange={e => setTier(e.target.value)}>
               <option value="" disabled hidden></option>
-              {TIERS.map(k => <option key={k} value={k}>{k}{k === "Premium" ? " ⭐ Most Popular" : ""}</option>)}
+              {TIERS.map(k => <option key={k} value={k}>{k}{k === "Premium" ? " ⭐ Recommended" : ""}</option>)}
             </select>
               <ReqMsg show={miss("tier")} />
           </label>

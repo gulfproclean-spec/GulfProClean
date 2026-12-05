@@ -7,6 +7,8 @@
 //   - "How plan prices work" matches the engine: a plan visit costs less than
 //     a one-time clean on every schedule, more frequent visits cost less, and
 //     the worked example gets its plan discount in full.
+//   - no page calls a plan "most popular" or "most chosen" while there are no
+//     bookings to back that up.
 //
 //   node test-plans-page-copy.mjs
 import { readFileSync } from 'node:fs';
@@ -75,6 +77,13 @@ if (homeEx) {
   // The copy says "about 25% less every 2 weeks" before the plan discount.
   const share = plan.planPrice / oneTime.price;
   ok(Math.abs(share - P.planVisitFactors(0.5).price) <= 0.02, `example: plan price is ${(share * 100).toFixed(1)}% of one-time, copy says about ${P.planVisitFactors(0.5).price * 100}%`);
+}
+
+// 4. Popularity claims. Until bookings back them up, no page may say a plan
+//    or checklist is the "most popular" or "most chosen".
+const com = readFileSync(new URL('./commercial-sections.jsx', import.meta.url), 'utf8');
+for (const [name, src] of [['gulfproclean-shared.jsx', shared], ['residential-sections.jsx', res], ['commercial-sections.jsx', com]]) {
+  ok(!/most[ -](popular|chosen|booked)/i.test(src), name + ' makes a popularity claim with no bookings behind it');
 }
 
 console.log(fails ? `${fails} of ${checks} checks failed` : `plans page copy: all ${checks} checks passed`);
