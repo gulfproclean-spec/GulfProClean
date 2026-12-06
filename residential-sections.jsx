@@ -407,6 +407,7 @@ function Calculator({ navy, gold, pricing, preset }) {
   const est = (hasProperty && window.GPC_PRICING)
     ? GPC_PRICING.quote("residential", propertyInput, tier)
     : null;
+  useTrackOnce("quote_price_shown", !!(est && est.price > 0 && hasAllInputs), { side: "residential" });
 
   // est.price IS the standard one-time price — already positioned against
   // the cost floor and the market reference by pricing-model.js. Nothing
@@ -476,6 +477,7 @@ function Calculator({ navy, gold, pricing, preset }) {
   const miss = (k) => showReq && !!missingMap[k];
   const handleBookIt = () => {
     if (anyMissing || !hasAllInputs) { setShowReq(true); scrollToFirstMissing(); return; }
+    gpcTrack("booking_started", { side: "residential", tier, booking });
     const fullAddress = [addressLine1.trim(), unit.trim(), `${city.trim()}, ${stateVal} ${zip.trim()}`].filter(Boolean).join(", ");
     sessionStorage.setItem("gpc_booking_draft", JSON.stringify({
       page: "residential",

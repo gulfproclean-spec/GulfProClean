@@ -45,6 +45,31 @@ business hours.
 - `functions/_lib/auth.js`, `functions/_lib/email.js`, `functions/_lib/stripe.js`, `functions/_lib/stripe-customer.js`, `functions/_lib/payments.js` — shared helpers
 - `migrations/*.sql` — schema: `site_content`, `customers`, `sessions`, `bookings`, `schedule_settings`, `pricing_tiers`, `refund_requests`, `contact_messages`, `job_applications`, `prehire_authorizations`, `vendor_submissions`, `plan_change_requests`, `applicant_accounts`, `applicant_sessions`, `vendor_accounts`, `vendor_sessions`. **After pulling new migrations, run them against the live database** — paste each new `.sql` file's contents into the Neon console's SQL Editor (console.neon.tech → your project → SQL Editor) and run it once. As of this repo, the latest is `042_phone_leads_service_type.sql`.
 
+## Site icon, share tags, quote bar and analytics events
+
+- **Site icon:** `favicon.ico`, `favicon.svg` and `apple-touch-icon.png` in the
+  site root, drawn from the brand mark (gold anchor on navy). Every page links
+  them. The web app icons in `assets/app/` come from
+  `apps/resources-src/make-icons.py`; only the ones the manifests and
+  `employee.html` reference are committed.
+- **Share tags:** every public page has a canonical link, Open Graph tags and
+  the large-image card tag. `assets/logo.png` is the logo named in the
+  business data (JSON-LD) on the home, contact and service-areas pages.
+  A new public page also needs a line in `sitemap.xml`; `book.html` is
+  deliberately left out of it.
+- **Bar under the nav:** the 50% offer bar while the offer runs, then a
+  standing free-quote bar. It lives in four places that must read the same:
+  `PromoBanner` in `gulfproclean-shared.jsx`, `site-chrome.js`, and the static
+  bars in `index.html` and `contact.html`. Careers, application, onboarding and
+  vendor pages show no bar once the offer ends, and the quote pages never show
+  the free-quote bar.
+- **Analytics events:** `gpcTrack` in `gulfproclean-shared.jsx` lists the six
+  events (`quote_requested`, `quote_price_shown`, `booking_started`,
+  `payment_started`, `booking_paid`, `contact_sent`). They carry only the side
+  of the site, the checklist, the kind of booking or which form was sent. Never
+  add a name, email, phone, address, price or free text to one.
+- `node test-site-basics.mjs` checks all of the above.
+
 ## Local preview
 
 ```bash
