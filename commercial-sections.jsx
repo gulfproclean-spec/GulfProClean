@@ -436,6 +436,7 @@ function Calculator({ navy, gold, pricing, preset }) {
   const est = (hasScope && window.GPC_PRICING)
     ? GPC_PRICING.quote("commercial", facilityInput, tier)
     : null;
+  useTrackOnce("quote_price_shown", !!(est && est.price > 0 && hasAllInputs), { side: "commercial" });
 
   const addonInput = { ...facilityInput, areas: areasNum };
   const availableAddons = propertyType ? GPC_PRICING.commercialAddonsFor(propertyType) : [];
@@ -545,6 +546,7 @@ function Calculator({ navy, gold, pricing, preset }) {
   const handleBookIt = () => {
     if (specialPricing) { goCustomQuote(); return; }
     if (anyMissing || !hasAllInputs) { setShowReq(true); scrollToFirstMissing(); return; }
+    gpcTrack("booking_started", { side: "commercial", tier, booking });
     const fullAddress = [addressLine1.trim(), unit.trim(), `${city.trim()}, ${stateVal} ${zip.trim()}`].filter(Boolean).join(", ");
     sessionStorage.setItem("gpc_booking_draft", JSON.stringify({
       page: "commercial",
