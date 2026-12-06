@@ -202,27 +202,25 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
     if (!window.GPC_PRICING) return null;
     return GPC_PRICING.quote("commercial", COM_STARTER_PROPERTY, name);
   };
-  // Monthly plan price on the starter property at the card's cadence:
-  // the no-contract monthly per-visit price x visits in a monthly cycle,
-  // the same sum the monthly invoice uses (visits per week x 52/12 weeks).
-  const monthlyFor = (name, calcFrequency) => {
+  // Plan price per service on the starter property: the no-contract monthly
+  // plan's per-visit price at one visit a week. More visits a week lower the
+  // rate per visit, so no plan visit to this property costs more than this.
+  // The cards show a price per service, not a number of cleanings (owner's
+  // decision Dec 5 2026); how often we come is chosen on the pricing page.
+  const perServiceFor = (name) => {
     if (!window.GPC_PRICING) return null;
-    const vpw = parseInt(calcFrequency, 10) || 1;
-    const q = GPC_PRICING.quote("commercial", { ...COM_STARTER_PROPERTY, visitsPerWeek: vpw }, name);
+    const q = GPC_PRICING.quote("commercial", { ...COM_STARTER_PROPERTY, visitsPerWeek: 1 }, name);
     const perVisit = GPC_PRICING.recurringPerVisit(q, "Monthly", 1);
-    return { perVisit, monthly: perVisit * GPC_PRICING.billedVisitsPerCycle("commercial", 1, vpw) };
+    return perVisit > 0 ? perVisit : null;
   };
 
   const subs = [
-    ["Essential", null, "Small offices · Light traffic", "1 cleaning / week · weekly cadence",
-      ["1 cleaning per week", "Ideal for small offices & retail", "Priced by facility scope", "Skip & reschedule anytime", "Cloud-synced schedule"],
-      "1 visit weekly"],
-    ["Preferred", null, "Restaurants · Multi-tenant · Daily traffic", "3 cleanings / week · standard cadence",
-      ["3 cleanings per week", "Best value for most businesses", "Priced by facility scope", "Cloud-synced schedule"],
-      "3 visits weekly"],
-    ["Premium", "Recommended", "High-traffic sites · Portfolios", "5 cleanings / week · weekly cadence",
-      ["5 cleanings per week", "High-traffic & multi-site portfolios", "Priced by facility scope", "Priority arrival windows", "Cloud-synced schedule"],
-      "5 visits weekly"]
+    ["Essential", null, "Small offices · Light traffic",
+      ["Ideal for small offices & retail", "Priced by facility scope", "Skip & reschedule anytime", "Cloud-synced schedule"]],
+    ["Preferred", null, "Restaurants · Multi-tenant · Daily traffic",
+      ["Best value for most businesses", "Priced by facility scope", "Cloud-synced schedule"]],
+    ["Premium", "Recommended", "High-traffic sites · Portfolios",
+      ["High-traffic & multi-site portfolios", "Priced by facility scope", "Priority arrival windows", "Cloud-synced schedule"]]
   ];
   return (
     <section id="plans" style={{ background: CREAM, padding: "56px clamp(20px,5vw,56px)" }}>
@@ -263,18 +261,17 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
             <p style={{ fontSize: 14.5, color: "#7a746a", marginTop: 8, maxWidth: "56ch" }}>Standing coverage for offices, clinics, shops and restaurants, billed as one monthly price. The monthly plan has no contract: cancel anytime, with no minimum term and no fee to end it. A 6- or 12-month term (26 or 52 weeks) lowers the rate further. The more often we come, the lower the rate per visit.</p>
             {GPC_PRICING.newCustomerOfferActive() && <p style={{ fontSize: 14, color: OFFER_RED, fontWeight: 700, marginTop: 6, maxWidth: "56ch" }}>⭐ {NEW_CUSTOMER_LINE}, then the plan rate.</p>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 28, marginTop: 28 }} onClick={() => setBooking("Subscription")}>
-              {subs.map(([name, badge, audience, cadence, features, calcFrequency]) => (
+              {subs.map(([name, badge, audience, features]) => (
                 <div key={name} style={{ border: `1px solid ${badge ? gold : (booking === "Subscription" ? gold : "#d8d3c8")}`, boxShadow: badge ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "30px 26px", background: "#fff", cursor: "pointer", position: "relative" }}>
                   {badge && <span style={{ position: "absolute", top: -12, left: 26, background: gold, color: navy, fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 10px", borderRadius: 20 }}>{badge}</span>}
                   <h4 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 20, color: navy, margin: 0 }}>{name}</h4>
                   <p style={{ fontSize: 12.5, color: "#7a746a", margin: "6px 0 0" }}>{audience}</p>
-                  <p style={{ fontSize: 12.5, color: "#7a746a", margin: "16px 0 0" }}>{cadence}</p>
-                  {(() => { const m = monthlyFor(name, calcFrequency); return m ? (
-                    <p style={{ fontSize: 18, fontWeight: 600, color: "#8a6221", margin: "10px 0 0" }}>From ${Math.round(m.monthly).toLocaleString("en-US")}<span style={{ fontSize: 12, fontWeight: 400, color: "#7a746a" }}> / month · about ${Math.round(m.perVisit)} a visit</span></p>
+                  {(() => { const p = perServiceFor(name); return p ? (
+                    <p style={{ fontSize: 18, fontWeight: 600, color: "#8a6221", margin: "16px 0 0" }}>From ${Math.round(p).toLocaleString("en-US")}<span style={{ fontSize: 12, fontWeight: 400, color: "#7a746a" }}> per service</span></p>
                   ) : null; })()}
                   <TierScopeLine gold={gold} groups={COM_TIER_GROUPS} tier={name} href="commercial-tiers.html#tiers" />
                   <PlanList gold={gold} items={features} />
-                  <a href={quoteLinkFor("commercial", { tier: name, frequency: calcFrequency })} style={{ display: "inline-block", marginTop: 22, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, width: "100%", textAlign: "center", boxSizing: "border-box" }}>Choose {name} — get your price</a>
+                  <a href={quoteLinkFor("commercial", { tier: name })} style={{ display: "inline-block", marginTop: 22, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, width: "100%", textAlign: "center", boxSizing: "border-box" }}>Choose {name} — get your price</a>
                 </div>
               ))}
             </div>
@@ -398,7 +395,7 @@ function Calculator({ navy, gold, pricing, preset }) {
   React.useEffect(() => {
     if (!preset) return;
     setTier(preset.tier);
-    setFrequency(preset.frequency);
+    if (preset.frequency) setFrequency(preset.frequency);
     setBooking("Monthly");
     setPresetNotice(true);
   }, [preset]);
@@ -587,7 +584,7 @@ function Calculator({ navy, gold, pricing, preset }) {
         <p style={{ fontSize: 13.5, color: "rgba(255,255,255,0.7)", marginTop: 8, maxWidth: "60ch" }}>Priced per square foot by how often we clean and the type of property, then checked against your facility's actual scope — restrooms, break rooms, offices and floor area. An estimate; final pricing is confirmed on walkthrough.</p>
         {presetNotice && (
           <div style={{ background: "rgba(255,255,255,0.1)", border: `1px solid ${gold}`, borderRadius: 4, padding: "10px 14px", marginTop: 14, maxWidth: "60ch", fontSize: 13, color: "#fff" }}>
-            We've pre-filled the {preset.tier} plan below. Fill in your facility scope for your exact price.
+            We've selected the {preset.tier} checklist below. {preset.frequency ? "" : "Choose how many visits a week, then fill "}{preset.frequency ? "Fill " : ""}in your facility scope for your exact price.
           </div>
         )}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginTop: 20, background: "#fff", borderRadius: 8, padding: 20 }}>

@@ -9,6 +9,8 @@
 //     the worked example gets its plan discount in full.
 //   - no page calls a plan "most popular" or "most chosen" while there are no
 //     bookings to back that up.
+//   - plan cards name a checklist and a price per service, never a number of
+//     cleanings, and their buttons pre-select the checklist alone.
 //
 //   node test-plans-page-copy.mjs
 import { readFileSync } from 'node:fs';
@@ -84,6 +86,34 @@ if (homeEx) {
 const com = readFileSync(new URL('./commercial-sections.jsx', import.meta.url), 'utf8');
 for (const [name, src] of [['gulfproclean-shared.jsx', shared], ['residential-sections.jsx', res], ['commercial-sections.jsx', com]]) {
   ok(!/most[ -](popular|chosen|booked)/i.test(src), name + ' makes a popularity claim with no bookings behind it');
+}
+
+// 5. Plan cards name a checklist, not a number of cleanings (owner's decision
+//    Dec 5 2026), and their buttons pre-select the checklist alone.
+for (const [name, src] of [['residential-sections.jsx', res], ['commercial-sections.jsx', com]]) {
+  ok(!/\d+ cleanings? (\/|per) (month|week)/i.test(src), name + ' states a number of cleanings on a plan card');
+  ok(!/ cadence"/.test(src), name + ' still has a "cadence" label on a plan card');
+}
+const linkFn = /function quoteLinkFor\(side, \{ tier, frequency \}\) \{[\s\S]*?\n\}/.exec(shared);
+ok(!!linkFn, 'quoteLinkFor not found in gulfproclean-shared.jsx');
+if (linkFn) {
+  const quoteLinkFor = new Function(linkFn[0] + '\nreturn quoteLinkFor;')();
+  ok(quoteLinkFor('residential', { tier: 'Preferred' }) === 'residential-quote.html?tier=Preferred', 'a plan card link should carry the checklist alone');
+  ok(quoteLinkFor('commercial', { tier: 'Premium', frequency: '3 visits weekly' }) === 'commercial-quote.html?tier=Premium&frequency=3+visits+weekly', 'a link with a frequency should still carry it');
+}
+ok(/return tier \? \{ tier, frequency: frequency \|\| "" \} : null;/.test(shared), 'usePlanPreset should accept a link with a checklist and no frequency');
+// The commercial cards' "per service" price is the weekly plan visit: more
+// visits a week must never cost more per visit than the figure shown.
+const starter = /const COM_STARTER_PROPERTY = (\{[^}]*\});/.exec(com);
+ok(!!starter, 'COM_STARTER_PROPERTY not found in commercial-sections.jsx');
+if (starter) {
+  const site = new Function('return ' + starter[1])();
+  for (const tier of ['Essential', 'Preferred', 'Premium']) {
+    const at = (v) => P.recurringPerVisit(P.quote('commercial', { ...site, visitsPerWeek: v }, tier), 'Monthly', 1);
+    const shown = at(1);
+    ok(shown > 0, tier + ': no per-service price');
+    for (const v of [2, 3, 4, 5, 6, 7]) ok(at(v) <= shown + 0.005, `${tier}: ${v} visits a week costs $${at(v).toFixed(2)} a visit, above the $${shown.toFixed(2)} shown`);
+  }
 }
 
 console.log(fails ? `${fails} of ${checks} checks failed` : `plans page copy: all ${checks} checks passed`);
