@@ -4,11 +4,8 @@
 // careers-job.html renders one in full, and apply.html uses it to label the
 // application. Closing a role is a one-line change: set `open: false`.
 //
-// PAY NOTE: Florida's minimum wage rises to $15.00/hour on September 30, 2026
-// (Fla. Const. art. X, s.24). Every range below already starts above it. These
-// are drafts — confirm each against what you actually intend to pay before the
-// posting goes live, because a posted range sets an expectation you will be
-// held to in the interview.
+// PAY NOTE: pay rates are not published on the site (owner's call, Dec 9 2026).
+// Rates go to applicants on the phone screen and in the written offer.
 //
 // BENEFITS NOTE: window.GPC_BENEFITS below is the company-wide benefits and
 // bonus program, rendered in full on careers.html (#benefits) and summarized
@@ -35,7 +32,6 @@ window.GPC_JOBS = [
     type: "Full-time or part-time",
     schedule: "Daytime, Monday–Friday, occasional Saturday",
     location: "Field — customer homes across the Emerald Coast",
-    payMin: 16, payMax: 20, payUnit: "hour",
     drives: true,
     summary:
       "You are the person our residential customers actually meet. You clean houses, condos and second homes to a published standard — Essential, Preferred or Premium — and you come back to the same properties, so you learn each one instead of relearning it every visit.",
@@ -81,7 +77,6 @@ window.GPC_JOBS = [
     type: "Full-time, seasonal peaks",
     schedule: "Turn days — heavy Friday through Monday; hard check-in deadlines",
     location: "Field — vacation rentals from Navarre through 30A and Panama City Beach",
-    payMin: 17, payMax: 21, payUnit: "hour",
     drives: true,
     summary:
       "Turnovers are cleaning against a clock. Guests check out at 10, the next ones arrive at 4, and the listing has to look exactly like its photos when they open the door. This is the role for someone who is fast, methodical, and does not need to be told twice.",
@@ -127,7 +122,6 @@ window.GPC_JOBS = [
     type: "Full-time or part-time",
     schedule: "Evenings after client close, Monday–Friday; some overnight accounts",
     location: "Field — offices, restaurants, retail and professional suites",
-    payMin: 16, payMax: 19, payUnit: "hour",
     drives: true,
     summary:
       "You clean businesses after their people go home. Offices, restaurants, retail floors and professional suites, on a route you run consistently so each account gets the same result every night.",
@@ -172,7 +166,6 @@ window.GPC_JOBS = [
     type: "Full-time",
     schedule: "Scheduled projects — nights and weekends around client operating hours",
     location: "Field — commercial and residential, project-based",
-    payMin: 19, payMax: 24, payUnit: "hour",
     drives: true,
     summary:
       "The specialist work: floor scrub and burnish, carpet extraction, tile and grout, kitchen equipment degreasing, post-construction cleanup and pressure washing. Equipment-heavy, project-based, and paid accordingly.",
@@ -219,7 +212,6 @@ window.GPC_JOBS = [
     type: "Full-time",
     schedule: "Daytime, Monday–Saturday",
     location: "Field — leads a two to four person crew",
-    payMin: 20, payMax: 25, payUnit: "hour",
     drives: true,
     summary:
       "You run a crew and you clean alongside it. You own the quality of everything your crew touches that day, and you are the person the customer talks to when they are standing in the driveway.",
@@ -263,7 +255,6 @@ window.GPC_JOBS = [
     type: "Full-time",
     schedule: "Daytime with on-call rotation during storm season",
     location: "Field — across the full service area",
-    payMin: 22, payMax: 28, payUnit: "hour",
     drives: true,
     summary:
       "Two jobs in one: you inspect our work, and you are the eyes on our Home Watch properties between visits. When something at a property needs attention, you are the one who finds it, documents it, and gets the right person there.",
@@ -310,7 +301,6 @@ window.GPC_JOBS = [
     type: "Full-time",
     schedule: "Monday–Friday business hours, rotating Saturday morning coverage",
     location: "Office / hybrid — Emerald Coast",
-    payMin: 19, payMax: 24, payUnit: "hour",
     drives: false,
     summary:
       "You are the voice of the company on the phone and the person who makes the calendar work. Bookings, reschedules, arrival windows, route sequencing, and the customer who calls because a crew is running twenty minutes late.",
@@ -354,7 +344,6 @@ window.GPC_JOBS = [
     type: "Full-time",
     schedule: "Monday–Friday business hours",
     location: "Office / hybrid — Emerald Coast",
-    payMin: 22, payMax: 27, payUnit: "hour",
     drives: false,
     summary:
       "Our Home Operating System promises customers that when we find something, we can get the right licensed person there. You are how that promise gets kept — you build and manage the vendor bench, and you make sure nobody works on a customer's property without the license and insurance to be there.",
