@@ -41,7 +41,7 @@
     </div>
     <div class="card">
       <h3 class="sub">Paid above Florida minimum</h3>
-      <p class="body">Every posted range starts above Florida's minimum wage, which rises to $15.00/hour on September 30, 2026. Leads, floor care and supervisors are paid meaningfully more.</p>
+      <p class="body">Every role pays above Florida's minimum wage. Leads, floor care and supervisors are paid meaningfully more.</p>
     </div>
     <div class="card">
       <h3 class="sub">Equipment and supplies provided</h3>
@@ -170,7 +170,6 @@
     return '' +
       '<div class="card" style="display:flex;flex-direction:column;">' +
         '<h3 class="sub">' + esc(j.title) + '</h3>' +
-        '<p class="pay">$' + j.payMin + '–$' + j.payMax + ' <span style="font-size:13px;font-weight:400;color:var(--muted)">/ ' + esc(j.payUnit) + '</span></p>' +
         '<div style="margin-top:12px;">' +
           '<span class="pill">' + esc(j.type) + '</span>' +
           '<span class="pill">' + esc(j.location.split('—')[0].trim()) + '</span>' +

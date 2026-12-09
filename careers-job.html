@@ -59,8 +59,6 @@
   el.innerHTML = '' +
     '<span class="kicker">Now hiring</span>' +
     '<h1 class="page" style="font-size:clamp(30px,4.2vw,44px)">' + esc(job.title) + '</h1>' +
-    '<p class="pay" style="font-size:24px;margin-top:16px;">$' + job.payMin + '–$' + job.payMax +
-      ' <span style="font-size:14px;font-weight:400;color:var(--muted)">/ ' + esc(job.payUnit) + '</span></p>' +
     '<div style="margin-top:16px;">' +
       '<span class="pill">' + esc(job.type) + '</span>' +
       '<span class="pill">' + esc(job.schedule) + '</span>' +

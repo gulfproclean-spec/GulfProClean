@@ -23,8 +23,7 @@
   var roleTitle = job ? job.title : 'General application — any open role';
 
   document.getElementById('role-line').innerHTML = job
-    ? 'Applying for: <strong>' + job.title + '</strong> — $' + job.payMin + '–$' + job.payMax + ' / ' + job.payUnit +
-      '. <a href="careers-job.html?role=' + encodeURIComponent(job.slug) + '" style="color:var(--gold-dark)">Read the full description →</a>'
+    ? 'Applying for: <strong>' + job.title + '</strong>. <a href="careers-job.html?role=' + encodeURIComponent(job.slug) + '" style="color:var(--gold-dark)">Read the full description →</a>'
     : 'General application. Tell us what you are good at and we will match you to an opening. ' +
       '<a href="careers.html" style="color:var(--gold-dark)">See current openings →</a>';
   document.title = roleTitle + ' — apply — Gulf ProClean';
