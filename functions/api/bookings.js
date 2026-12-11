@@ -2,7 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import { getCustomerFromSession } from '../_lib/auth.js';
 import { computeBookingPricing, PricingError } from '../_lib/pricing.js';
 import { isFirstTimeCustomer } from '../_lib/first-time.js';
-import { getBookedSlots, findSlotConflict, isBeforeFirstBookableDate } from '../_lib/scheduling.js';
+import { getBookedSlots, findSlotConflict, isBeforeFirstBookableDate, isAllowedStartTime } from '../_lib/scheduling.js';
 import { pickAutoAssignEmployee } from '../_lib/assignment.js';
 import { checkRateLimit, clientIp } from '../_lib/rate-limit.js';
 
@@ -148,6 +148,11 @@ async function createBooking({ env, sql, customer, body }) {
   }
   if (typeof scheduledDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate) || typeof scheduledTime !== 'string' || !scheduledTime) {
     return new Response(JSON.stringify({ error: 'Please choose a date and time for your first visit.' }), { status: 400 });
+  }
+
+  // Start times are every 4 hours (8 AM, 12 PM, 4 PM), never 8 PM to 8 AM.
+  if (![scheduledTime, ...(visitDatesVal || []).map(v => v.time)].every(isAllowedStartTime)) {
+    return new Response(JSON.stringify({ error: 'Please pick one of the offered start times: 8 AM, 12 PM or 4 PM.' }), { status: 400 });
   }
 
   // Days before December 8 are fully booked.

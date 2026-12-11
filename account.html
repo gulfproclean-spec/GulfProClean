@@ -216,19 +216,21 @@ function nextAvailableDays(schedule, count) {
   return out;
 }
 
-const SLOT_INCREMENT_MIN = 240;
+// Start times are every 4 hours and never between 8 PM and 8 AM (Central
+// time) — matches BOOKING_START_TIMES in functions/_lib/scheduling.js, which
+// the server enforces. A time is only offered when it falls inside that
+// day's business hours and the full 4-hour visit finishes by closing time.
+const BOOKING_START_TIMES = ['08:00', '12:00', '16:00'];
+const VISIT_DURATION_MIN = 240;
 
 function timeSlots(start, end) {
-  const [sh, sm] = start.split(':').map(Number);
-  const [eh, em] = end.split(':').map(Number);
-  const slots = [];
-  let h = sh, m = sm;
-  while (h < eh || (h === eh && m < em)) {
-    slots.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-    m += SLOT_INCREMENT_MIN;
-    while (m >= 60) { h += 1; m -= 60; }
-  }
-  return slots;
+  const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+  const startTotal = toMin(start);
+  const endTotal = toMin(end);
+  return BOOKING_START_TIMES.filter(t => {
+    const m = toMin(t);
+    return m >= startTotal && m + VISIT_DURATION_MIN <= endTotal;
+  });
 }
 
 function slotDateTime(date, timeStr) {
