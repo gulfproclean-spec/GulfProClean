@@ -425,8 +425,7 @@ async function loadSchedule() {
 }
 
 // A slot occupies VISIT_DURATION_MIN minutes on the crew's schedule once
-// booked, regardless of how finely start times are offered (see
-// SLOT_OFFER_INCREMENT_MIN below) — matches
+// booked (see BOOKING_START_TIMES below for the start times offered) — matches
 // functions/_lib/scheduling.js's VISIT_DURATION_MINUTES, the server's
 // authoritative check. Blocking is forward-only from the booked start: a
 // 9:00 booking removes 9:00, 10:00, 11:00, and 12:00 as options, but NOT
@@ -475,28 +474,20 @@ function nextAvailableDays(schedule, count) {
   return out;
 }
 
-// Start times are now offered every hour (not every 4 hours) — a customer
-// can pick any hourly start that leaves the full VISIT_DURATION_MIN before
-// closing time. Booking one still blocks a full 4-hour range around it
-// (see isSlotBooked above), so the two constants are deliberately separate:
-// this one controls how many start-time choices a customer sees, that one
-// controls how much of the schedule one booking actually occupies.
-const SLOT_OFFER_INCREMENT_MIN = 60;
+// Start times are every 4 hours and never between 8 PM and 8 AM (Central
+// time) — matches BOOKING_START_TIMES in functions/_lib/scheduling.js, which
+// the server enforces. A time is only offered on a day when it falls inside
+// that day's business hours and the full VISIT_DURATION_MIN visit finishes
+// by closing time.
+const BOOKING_START_TIMES = ['08:00', '12:00', '16:00'];
 
 function timeSlots(start, end) {
-  const [sh, sm] = start.split(':').map(Number);
-  const [eh, em] = end.split(':').map(Number);
-  const startTotal = sh * 60 + sm;
-  const endTotal = eh * 60 + em;
-  const slots = [];
-  // A slot is only offered if the full visit (start + VISIT_DURATION_MIN)
-  // fits before closing time — e.g. with a 6am–6pm window, the last
-  // offered start is 2pm, not 5pm, since a 5pm start would run until 9pm.
-  for (let t = startTotal; t + VISIT_DURATION_MIN <= endTotal; t += SLOT_OFFER_INCREMENT_MIN) {
-    const h = Math.floor(t / 60), m = t % 60;
-    slots.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-  }
-  return slots;
+  const startTotal = timeToMinutes(start);
+  const endTotal = timeToMinutes(end);
+  return BOOKING_START_TIMES.filter(t => {
+    const m = timeToMinutes(t);
+    return m >= startTotal && m + VISIT_DURATION_MIN <= endTotal;
+  });
 }
 
 const MIN_NOTICE_MS = 24 * 60 * 60 * 1000;
@@ -638,11 +629,11 @@ function renderSchedule() {
       ` : ''}
       ${individualMode ? `
         <label>Choose each visit</label>
-        <p class="muted" style="font-size:12.5px;margin-top:-6px">Bookings need at least 24 hours' notice; each visit takes a 4-hour window on the crew's schedule, and start times are offered hourly. Pick a date and time for all ${draft.visitsCount} visits.</p>
+        <p class="muted" style="font-size:12.5px;margin-top:-6px">Bookings need at least 24 hours' notice; each visit takes a 4-hour window on the crew's schedule, and visits start at 8 AM, 12 PM or 4 PM. Pick a date and time for all ${draft.visitsCount} visits.</p>
         ${individualVisitsHtml(days)}
       ` : `
         <label>Choose a day</label>
-        <p class="muted" style="font-size:12.5px;margin-top:-6px">Bookings need at least 24 hours' notice. This confirms your first visit; each visit takes a 4-hour window, and start times are offered hourly.</p>
+        <p class="muted" style="font-size:12.5px;margin-top:-6px">Bookings need at least 24 hours' notice. This confirms your first visit; each visit takes a 4-hour window, and visits start at 8 AM, 12 PM or 4 PM.</p>
         <div class="day-grid">
           ${days.map(d => {
             const hasSlots = availableTimeSlots(d.date, d.cfg).length > 0;
