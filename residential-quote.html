@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Residential pricing — Gulf ProClean</title>
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<title>House Cleaning Prices &amp; Free Quote, NW Florida | Gulf ProClean</title>
 <meta name="description" content="Estimate your residential cleaning price from your room count, square footage, service tier and frequency, then book online." />
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-VJLDN1R9Z4"></script>
@@ -14,9 +17,9 @@
 
   gtag('config', 'G-VJLDN1R9Z4');
 </script>
-<script src="./ds-base.js?v=20261205"></script>
-<script src="./social-links.js?v=20261205"></script>
-<script src="./pricing-model.js?v=20261205"></script>
+<script src="./ds-base.js?v=20261206"></script>
+<script src="./social-links.js?v=20261206"></script>
+<script src="./pricing-model.js?v=20261206"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -39,6 +42,13 @@
   }
 </style>
 <link rel="canonical" href="https://gulfproclean.com/residential-quote.html" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Gulf ProClean" />
+<meta property="og:title" content="House Cleaning Prices &amp; Free Quote, NW Florida | Gulf ProClean" />
+<meta property="og:description" content="Estimate your residential cleaning price from your room count, square footage, service tier and frequency, then book online." />
+<meta property="og:url" content="https://gulfproclean.com/residential-quote.html" />
+<meta property="og:image" content="https://gulfproclean.com/assets/residential-hero.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
 </head>
 <body>
 <div id="root"><div id="gpc-boot" role="status" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;font:15px/1.5 system-ui,sans-serif;color:#153238;text-align:center"><div style="font-weight:700;letter-spacing:.14em;font-size:15px">GULF PROCLEAN</div><div style="width:34px;height:34px;border:3px solid #e6dfd1;border-top-color:#c9a24a;border-radius:50%;animation:gpcspin 0.9s linear infinite"></div><div style="color:#5a6466">Loading the page&hellip;</div><style>@keyframes gpcspin{to{transform:rotate(360deg)}}</style></div></div>
@@ -50,7 +60,7 @@
 (async () => {
   const MODULES = ["gulfproclean-shared.jsx", "residential-sections.jsx"];
   try {
-    const parts = await Promise.all(MODULES.map(p => fetch(p + '?v=20261205').then(r => {
+    const parts = await Promise.all(MODULES.map(p => fetch(p + '?v=20261206').then(r => {
       if (!r.ok) throw new Error('could not load ' + p);
       return r.text();
     })));

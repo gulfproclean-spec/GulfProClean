@@ -97,7 +97,7 @@ function Nav({ navy = NAVY, gold = GOLD, side = "residential", active = "" }) {
   );
 }
 
-function Hero({ navy = NAVY, gold = GOLD, heroPhoto = true, hero, image = "assets/residential-hero.jpg", quoteHref = "residential-quote.html", tiersHref = "residential-tiers.html" }) {
+function Hero({ navy = NAVY, gold = GOLD, heroPhoto = true, hero, image = "assets/residential-hero.jpg", imageAlt = "", quoteHref = "residential-quote.html", tiersHref = "residential-tiers.html" }) {
   const headline = (
     <h1 style={{ fontFamily: "'Libre Franklin', sans-serif", fontWeight: 300, fontSize: "clamp(40px, 6vw, 74px)", lineHeight: 1.08, letterSpacing: "-0.01em", margin: 0, color: heroPhoto ? "#fff" : navy, maxWidth: 780 }}>
       {hero.headline}
@@ -126,13 +126,37 @@ function Hero({ navy = NAVY, gold = GOLD, heroPhoto = true, hero, image = "asset
   }
   return (
     <header style={{ position: "relative", minHeight: "min(960px, 100vh)", overflow: "hidden", display: "flex", flexDirection: "column" }}>
-      <img src={image} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+      <img src={image} alt={imageAlt} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
       <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(20,30,32,0.55) 0%, rgba(20,30,32,0.15) 40%, rgba(20,30,32,0.6) 100%)" }} />
       <div style={{ position: "relative", zIndex: 5, flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "40px clamp(20px,5vw,56px) 56px" }}>
         {headline}{subhead}<div>{bookNow}</div>{ctaRow}
       </div>
     </header>
   );
+}
+
+// -- Analytics events ------------------------------------------------------
+// One named event to Google Analytics per step a visitor completes, so the
+// owner can see which pages and channels lead to quotes and bookings:
+//   quote_requested    Get My Free Quote sent              (AuthGate, here)
+//   quote_price_shown  the calculator showed a full price  (both calculators)
+//   booking_started    Book pressed with a complete quote  (both calculators)
+//   payment_started    sent to Stripe Checkout             (book.html)
+//   booking_paid       payment verified on return          (book.html)
+//   contact_sent       contact form sent                   (contact.html)
+// Parameters are limited to the side of the site, the checklist and the kind
+// of booking. Never a name, email, phone, address, price or anything typed
+// into a free-text box. A missing or blocked gtag is ignored: tracking must
+// never stop a quote or a booking.
+function gpcTrack(name, params) {
+  try { if (typeof window !== "undefined" && typeof window.gtag === "function") window.gtag("event", name, params || {}); } catch (e) {}
+}
+// Sends an event the first time `ready` becomes true on this page view.
+function useTrackOnce(name, ready, params) {
+  const sent = React.useRef(false);
+  React.useEffect(() => {
+    if (ready && !sent.current) { sent.current = true; gpcTrack(name, params); }
+  }, [ready]);
 }
 
 function Kicker({ children, gold }) {
@@ -292,6 +316,7 @@ function AuthGate({ side, children }) {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Something went wrong");
+        gpcTrack("quote_requested", { side: chosenSide });
         try {
           const parts = form.name.trim().split(/\s+/);
           localStorage.setItem(QUOTE_LEAD_KEY, JSON.stringify({
@@ -759,9 +784,30 @@ function gpcOfferRunning() {
   const P = typeof window !== "undefined" ? window.GPC_PRICING : null;
   return P && P.newCustomerOfferActive ? P.newCustomerOfferActive() : Date.now() < Date.parse("2026-12-08T06:00:00Z");
 }
+// Once the offer has ended, the same slim bar stays as a standing free-quote
+// call to action, so every page keeps one. It is left off the quote pages,
+// where the quote form is already the page. site-chrome.js, index.html and
+// contact.html carry the same bar for the plain-HTML pages: keep the wording
+// in step.
 function PromoBanner({ side }) {
-  if (!gpcOfferRunning()) return null;
-  const priceHref = side === "commercial" ? "commercial-quote.html" : side === "residential" ? "residential-quote.html" : "residential-quote.html";
+  const priceHref = side === "commercial" ? "commercial-quote.html" : "residential-quote.html";
+  if (!gpcOfferRunning()) {
+    if (typeof location !== "undefined" && /-quote(\.html)?\/?$/.test(location.pathname)) return null;
+    return (
+      <>
+        <style>{PROMO_CSS}</style>
+        <div role="region" aria-label="Free quote" className="gpc-offer gpc-quote-bar">
+          <div className="gpc-offer-in">
+            <div className="gpc-offer-txt">
+              <span className="gpc-offer-k">Free quote · No account needed</span>
+              <span className="gpc-offer-main">Get your exact price online in under a minute. <span className="gpc-offer-sm">No obligation to book.</span></span>
+            </div>
+            <a className="gpc-offer-btn" href={priceHref}>Get My Free Quote →</a>
+          </div>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <style>{PROMO_CSS}</style>

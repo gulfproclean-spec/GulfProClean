@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Gulf ProClean"><title>Gulf ProClean</title>
+  <rect width="32" height="32" rx="6" fill="#153238"/>
+  <g transform="translate(2 2)" fill="none" stroke="#d9a94a" stroke-linecap="round">
+    <circle cx="14" cy="14" r="12" stroke-width="1.6"/>
+    <circle cx="14" cy="7.4" r="1.8" stroke-width="1.8"/>
+    <path d="M14 9.2V20.5" stroke-width="2.1"/>
+    <path d="M9.4 11.7h9.2" stroke-width="2.1"/>
+    <path d="M6.8 15.2c0 3.9 3.2 6.5 7.2 6.5s7.2-2.6 7.2-6.5" stroke-width="2.1"/>
+  </g>
+</svg>

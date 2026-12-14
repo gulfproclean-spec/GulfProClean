@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <title>Gulf ProClean — book your service</title>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-VJLDN1R9Z4"></script>
@@ -54,6 +57,8 @@ const app = $('#app');
 const params = new URLSearchParams(location.search);
 const returningBookingId = params.get('bookingId');
 const returningSessionId = params.get('session_id');
+// Analytics events carry no personal detail and never throw (see gpcTrack in gulfproclean-shared.jsx).
+function gpcTrack(name, params) { try { if (typeof window.gtag === 'function') window.gtag('event', name, params || {}); } catch (e) {} }
 const returningCanceled = params.get('canceled') === '1';
 
 let draft = null;
@@ -870,6 +875,7 @@ async function confirmBooking() {
     const checkoutData = await checkoutRes.json();
     if (!checkoutRes.ok) throw new Error(checkoutData.error || 'Could not start payment');
     sessionStorage.removeItem('gpc_booking_draft');
+    gpcTrack('payment_started');
     window.location.href = checkoutData.url;
   } catch (e) {
     errEl.textContent = e.message;
@@ -977,6 +983,13 @@ async function handlePaymentReturn() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Could not verify payment');
     state.paymentStatus = data.paid ? 'paid' : 'pending';
+    // One booking_paid event per booking, even if this page is reloaded.
+    if (data.paid) {
+      try {
+        const key = 'gpc_paid_tracked_' + returningBookingId;
+        if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, '1'); gpcTrack('booking_paid'); }
+      } catch (e) {}
+    }
   } catch (e) {
     state.paymentStatus = 'error';
     state.paymentError = e.message;
