@@ -104,7 +104,7 @@ function ServiceTiers({ navy, gold }) {
       <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 32, color: navy, margin: 0, maxWidth: 640 }}>Choose how deep we go</h1>
       <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Each tier includes everything in the tier before it, then adds more. Here is what you get and what each step up adds.</p>
       <PricingRanges navy={navy} gold={gold} side="residential" />
-      <p style={{ fontSize: 13, color: "#7a746a", margin: "-4px 0 0" }}>Ranges span a small studio up to a large single-family home — recurring plans discount further off these numbers. <a href="residential-quote.html" style={{ color: "#8a6221" }}>Get your exact price</a> in under a minute — no account needed.</p>
+      <p style={{ fontSize: 13, color: "#7a746a", margin: "-4px 0 0" }}>Ranges span a small studio up to a large single-family home — recurring plans discount further off these numbers. <a href="residential-quote" style={{ color: "#8a6221" }}>Get your exact price</a> in under a minute — no account needed.</p>
       <TierBuildUp navy={navy} gold={gold} groups={groups} />
       <p style={{ fontSize: 15, fontWeight: 600, color: navy, margin: "40px 0 0" }}>Compare all three at a glance</p>
       <div style={{ overflowX: "auto", marginTop: 16 }}>
@@ -162,7 +162,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         <Kicker gold="#8a6221">Booking</Kicker>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 36, color: navy, margin: 0, maxWidth: 640 }}>Book once, or let us handle it on repeat</h1>
-        <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Pricing scales with your room count and property size — <a href="residential-quote.html" style={{ color: "#8a6221" }}>see your exact price</a> on the pricing page. Plan discounts are a limited-time offer.</p>
+        <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Pricing scales with your room count and property size — <a href="residential-quote" style={{ color: "#8a6221" }}>see your exact price</a> on the pricing page. Plan discounts are a limited-time offer.</p>
 
         {showCards && (
           <div onClick={() => setBooking("One-Time")} style={{ border: `1px solid ${booking === "One-Time" ? gold : "#d8d3c8"}`, boxShadow: booking === "One-Time" ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "28px 30px", background: "#fff", cursor: "pointer", marginTop: 44 }}>
@@ -171,7 +171,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
                 <h3 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 22, color: navy, margin: 0 }}>One-time clean</h3>
                 <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "#3d4a4d", marginTop: 8, maxWidth: "56ch" }}>A single visit — move-in, move-out, a deep clean before guests or a big event. No commitment, scheduled around your date.</p>
               </div>
-              <a href="residential-quote.html" style={{ flex: "none", border: `1px solid ${navy}`, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Get one-time pricing</a>
+              <a href="residential-quote" style={{ flex: "none", border: `1px solid ${navy}`, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Get one-time pricing</a>
             </div>
             <div style={{ display: "flex", gap: 24, marginTop: 20, flexWrap: "wrap" }}>
               {subs.map(([name]) => {
@@ -196,7 +196,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
                 <h3 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 22, color: navy, margin: 0 }}>Vacation rental turnovers</h3>
                 <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "#3d4a4d", marginTop: 8, maxWidth: "56ch" }}>A guest check-out clean between stays: kitchen, baths, floors, trash and a reset for the next guest, with photos of the finished rental. One price per turnover, for hosts and property managers.</p>
               </div>
-              <a href="residential-quote.html" style={{ flex: "none", border: `1px solid ${navy}`, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Get your turnover price</a>
+              <a href="residential-quote" style={{ flex: "none", border: `1px solid ${navy}`, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Get your turnover price</a>
             </div>
             <div style={{ display: "flex", gap: 24, marginTop: 20, flexWrap: "wrap" }}>
               {RES_TURNOVER_EXAMPLES.map(([label, property]) => {
@@ -236,13 +236,13 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
                   {badge && <span style={{ position: "absolute", top: -12, left: 26, background: gold, color: navy, fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 10px", borderRadius: 20 }}>{badge}</span>}
                   <h4 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 20, color: navy, margin: 0 }}>{name}</h4>
                   <p style={{ fontSize: 12.5, color: "#7a746a", margin: "6px 0 0" }}>{audience}</p>
-                  <TierScopeLine gold={gold} groups={RES_TIER_GROUPS} tier={name} href="residential-tiers.html#tiers" />
+                  <TierScopeLine gold={gold} groups={RES_TIER_GROUPS} tier={name} href="residential-tiers#tiers" />
                   <PlanList gold={gold} items={features} />
                   <a href={quoteLinkFor("residential", { tier: name })} style={{ display: "inline-block", marginTop: 22, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, width: "100%", textAlign: "center", boxSizing: "border-box" }}>Choose {name} — get your price</a>
                 </div>
               ))}
             </div>
-            <p style={{ fontSize: 14, color: "#3d4a4d", marginTop: 20, maxWidth: "70ch" }}>Any checklist works on any schedule. You choose how often we come on the <a href="residential-quote.html" style={{ color: "#8a6221" }}>pricing page</a>: every week, every 2 weeks or every 4 weeks.</p>
+            <p style={{ fontSize: 14, color: "#3d4a4d", marginTop: 20, maxWidth: "70ch" }}>Any checklist works on any schedule. You choose how often we come on the <a href="residential-quote" style={{ color: "#8a6221" }}>pricing page</a>: every week, every 2 weeks or every 4 weeks.</p>
           </>
         )}
       </div>
@@ -497,7 +497,7 @@ function Calculator({ navy, gold, pricing, preset }) {
       standardPrice, afterBooking, visitsCount, billedVisits, grossTotal,
       taxRate: 0,
     }));
-    window.location.href = "book.html";
+    window.location.href = "book";
   };
 
   const money = (n) => {
@@ -867,8 +867,8 @@ function HomeOSIntro({ navy, gold }) {
           <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: "clamp(28px,4vw,42px)", color: navy, margin: 0, lineHeight: 1.2 }}>Your Home Runs Better When Everything Is Connected.</h1>
           <p style={{ fontSize: 16.5, lineHeight: 1.7, color: "#3d4a4d", marginTop: 20, maxWidth: "62ch", marginLeft: "auto", marginRight: "auto" }}>Your home is more than a cleaning appointment. Our Home Operating System keeps track of the condition, cleaning, maintenance, supplies, upcoming services, and projects happening at your property—all from one account.</p>
           <div style={{ display: "flex", gap: 16, justifyContent: "center", marginTop: 32, flexWrap: "wrap" }}>
-            <a href="account.html" style={{ background: gold, color: navy, fontWeight: 600, fontSize: 15, padding: "14px 28px", borderRadius: 3 }}>See My Home</a>
-            <a href="residential-quote.html" style={{ border: `1px solid ${navy}`, color: navy, fontWeight: 600, fontSize: 15, padding: "14px 28px", borderRadius: 3 }}>Explore Membership</a>
+            <a href="account" style={{ background: gold, color: navy, fontWeight: 600, fontSize: 15, padding: "14px 28px", borderRadius: 3 }}>See My Home</a>
+            <a href="residential-quote" style={{ border: `1px solid ${navy}`, color: navy, fontWeight: 600, fontSize: 15, padding: "14px 28px", borderRadius: 3 }}>Explore Membership</a>
           </div>
         </Reveal>
       </div>

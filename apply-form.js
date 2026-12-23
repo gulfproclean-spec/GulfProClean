@@ -2,7 +2,7 @@
 // Builds the repeating employer blocks, adapts the form to the selected role,
 // validates, and POSTs to /api/applications.
 (function () {
-  GPC_CHROME.mount('careers.html');
+  GPC_CHROME.mount('careers');
 
   var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var SHIFTS = ['Early morning', 'Daytime', 'Evening', 'Overnight', 'Weekends only'];
@@ -23,9 +23,9 @@
   var roleTitle = job ? job.title : 'General application — any open role';
 
   document.getElementById('role-line').innerHTML = job
-    ? 'Applying for: <strong>' + job.title + '</strong>. <a href="careers-job.html?role=' + encodeURIComponent(job.slug) + '" style="color:var(--gold-dark)">Read the full description →</a>'
+    ? 'Applying for: <strong>' + job.title + '</strong>. <a href="careers-job?role=' + encodeURIComponent(job.slug) + '" style="color:var(--gold-dark)">Read the full description →</a>'
     : 'General application. Tell us what you are good at and we will match you to an opening. ' +
-      '<a href="careers.html" style="color:var(--gold-dark)">See current openings →</a>';
+      '<a href="careers" style="color:var(--gold-dark)">See current openings →</a>';
   document.title = roleTitle + ' — apply — Gulf ProClean';
 
   // The driving-record authorization is only meaningful for roles that drive.

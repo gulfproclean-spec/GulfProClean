@@ -26,7 +26,7 @@
     <span class="kicker">Conditional offer</span>
     <h1 class="page" style="font-size:clamp(28px,4vw,40px)">This link needs to come from us</h1>
     <p class="lead">This page is only reachable from the secure link included with a written conditional offer of employment. If you received an offer and the link is not working, reply to that email or call us and we will send a fresh one.</p>
-    <p style="margin-top:26px;"><a class="btn" href="careers.html">Back to careers</a></p>
+    <p style="margin-top:26px;"><a class="btn" href="careers">Back to careers</a></p>
   </div>
 
   <div id="content" style="display:none;">
@@ -116,7 +116,7 @@
       <p style="margin-top:24px;">
         <button type="submit" class="btn" id="submit-btn">Sign and submit</button>
       </p>
-      <p class="legal" style="margin-top:16px;">A copy of everything you signed is emailed to you immediately. If we later decide not to move forward because of something in the report, you will first receive a copy of the report and a Summary of Your Rights, and at least five business days to respond — see <a href="careers-process.html" style="color:var(--gold-dark)">our hiring process page</a>.</p>
+      <p class="legal" style="margin-top:16px;">A copy of everything you signed is emailed to you immediately. If we later decide not to move forward because of something in the report, you will first receive a copy of the report and a Summary of Your Rights, and at least five business days to respond — see <a href="careers-process" style="color:var(--gold-dark)">our hiring process page</a>.</p>
     </form>
 
     <div id="success" style="display:none;">
@@ -124,7 +124,7 @@
       <h1 class="page" style="font-size:clamp(28px,4vw,38px)">That's everything we needed.</h1>
       <p class="lead">A copy of what you signed is on its way to your email. The consumer reporting agency will send you a separate secure link to enter your identifiers directly to them — that link does not come from us and we never see what you put into it.</p>
       <p class="lead">Most checks come back in two to five business days. We will confirm your start date as soon as it clears.</p>
-      <p style="margin-top:28px;"><a class="btn" href="index.html">Back to the site</a></p>
+      <p style="margin-top:28px;"><a class="btn" href="/">Back to the site</a></p>
     </div>
   </div>
 </main>
@@ -135,7 +135,7 @@
 <script src="site-chrome.js"></script>
 <script>
 (function () {
-  GPC_CHROME.mount('careers.html');
+  GPC_CHROME.mount('careers');
 
   var token = new URLSearchParams(location.search).get('token');
   if (!token) return;   // leaves the gate message showing

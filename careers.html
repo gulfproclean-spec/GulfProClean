@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Careers — Gulf ProClean</title>
 <meta name="description" content="Cleaning, floor care, crew lead, supervisor and office jobs with Gulf ProClean, a veteran-owned cleaning company serving Pensacola to Panama City Beach. Apply online." />
+<link rel="canonical" href="https://gulfproclean.com/careers" />
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-VJLDN1R9Z4"></script>
 <script>
@@ -57,7 +58,7 @@
     </div>
     <div class="card">
       <h3 class="sub">Straight answers</h3>
-      <p class="body">You will know what the job pays, what the schedule is, and where you stand. Our hiring process is written down and <a href="careers-process.html" style="color:var(--gold-dark)">published in full</a>.</p>
+      <p class="body">You will know what the job pays, what the schedule is, and where you stand. Our hiring process is written down and <a href="careers-process" style="color:var(--gold-dark)">published in full</a>.</p>
     </div>
   </div>
 </section>
@@ -110,7 +111,7 @@
     </li>
     <li>
       <h3>Background check and work authorization</h3>
-      <p><strong>Only at this stage</strong> do we ask for identity documents or run a background check. You get a secure link, you give written consent first, and nothing is submitted without it. <a href="careers-process.html" style="color:var(--gold-dark)">Read exactly what we check and why →</a></p>
+      <p><strong>Only at this stage</strong> do we ask for identity documents or run a background check. You get a secure link, you give written consent first, and nothing is submitted without it. <a href="careers-process" style="color:var(--gold-dark)">Read exactly what we check and why →</a></p>
     </li>
     <li>
       <h3>Start date and paid training</h3>
@@ -123,7 +124,7 @@
   <div class="notice">
     <strong>Gulf ProClean is an equal opportunity employer.</strong> We do not discriminate on the basis of race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability, genetic information, marital status, veteran status, or any other characteristic protected by federal law, the Florida Civil Rights Act, or applicable county ordinance. We provide reasonable accommodation to qualified applicants with disabilities — ask at any stage of the process and it will not count against you.
   </div>
-  <p class="legal">Employment with Gulf ProClean is at will. A criminal record does not automatically disqualify you; where a conviction is relevant we consider its nature, how long ago it happened, and its relationship to the specific job before making a decision. Background checks and any employment-eligibility verification happen only after a conditional offer, with your written authorization, and in accordance with the federal Fair Credit Reporting Act. <a href="careers-process.html" style="color:var(--gold-dark)">Full applicant notices →</a></p>
+  <p class="legal">Employment with Gulf ProClean is at will. A criminal record does not automatically disqualify you; where a conviction is relevant we consider its nature, how long ago it happened, and its relationship to the specific job before making a decision. Background checks and any employment-eligibility verification happen only after a conditional offer, with your written authorization, and in accordance with the federal Fair Credit Reporting Act. <a href="careers-process" style="color:var(--gold-dark)">Full applicant notices →</a></p>
 </section>
 
 <div id="site-footer"></div>
@@ -133,7 +134,7 @@
 <script src="careers-data.js"></script>
 <script>
 (function () {
-  GPC_CHROME.mount('careers.html');
+  GPC_CHROME.mount('careers');
   document.getElementById('area-line').textContent = 'Service area: ' + GPC_SERVICE_AREA;
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) {
@@ -177,8 +178,8 @@
         '<p class="body" style="margin-top:12px;">' + esc(j.summary) + '</p>' +
         (j.benefits && j.benefits.length ? '<p class="body" style="margin-top:12px;font-size:13px;color:var(--muted);">+ ' + esc(j.benefits[0]) + '</p>' : '') +
         '<div style="margin-top:auto;padding-top:20px;display:flex;gap:12px;flex-wrap:wrap;">' +
-          '<a class="btn" href="apply.html?role=' + encodeURIComponent(j.slug) + '">Apply</a>' +
-          '<a class="btn-ghost" href="careers-job.html?role=' + encodeURIComponent(j.slug) + '">Full description</a>' +
+          '<a class="btn" href="apply?role=' + encodeURIComponent(j.slug) + '">Apply</a>' +
+          '<a class="btn-ghost" href="careers-job?role=' + encodeURIComponent(j.slug) + '">Full description</a>' +
         '</div>' +
       '</div>';
   }).join('');
@@ -186,10 +187,10 @@
   if (!open.length) {
     document.getElementById('openings-list').innerHTML =
       '<p class="body">We do not have a posted opening right now, but we always want to hear from good technicians — ' +
-      '<a href="apply.html?role=general" style="color:var(--gold-dark)">send us a general application</a>.</p>';
+      '<a href="apply?role=general" style="color:var(--gold-dark)">send us a general application</a>.</p>';
   }
 })();
 </script>
-<script src="/chat-assistant.js?v=8" defer></script>
+<script src="/chat-assistant.js?v=9" defer></script>
 </body>
 </html>

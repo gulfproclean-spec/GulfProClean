@@ -90,7 +90,7 @@ function LargeSiteRates({ navy }) {
       <p style={{ fontSize: 12.5, color: "#7a746a", margin: "12px 0 0", lineHeight: 1.6 }}>
         Over 10,000 sq ft, weekly cleaning starts at {fmt(P.COMMERCIAL_LARGE_SITE_RATES["Standard office"].weeklyOver10k)} for offices and {fmt(P.COMMERCIAL_LARGE_SITE_RATES["Retail / high traffic"].weeklyOver10k)} for retail.
         {" "}Preferred adds {Math.round((P.TIER_MULTIPLIER.Preferred - 1) * 100)}% and Premium {Math.round((P.TIER_MULTIPLIER.Premium - 1) * 100)}%.
-        {" "}<a href="/contact.html" style={{ color: "#8a6221", fontWeight: 600 }}>Request a custom quote</a>
+        {" "}<a href="/contact" style={{ color: "#8a6221", fontWeight: 600 }}>Request a custom quote</a>
       </p>
     </div>
   );
@@ -162,7 +162,7 @@ function ServiceTiers({ navy, gold }) {
       <PricingRanges navy={navy} gold={gold} side="commercial" />
       <RateCard navy={navy} gold={gold} />
       <LargeSiteRates navy={navy} />
-      <p style={{ fontSize: 13, color: "#7a746a", margin: "-4px 0 0" }}>Ranges span a small office up to a large facility — recurring plans discount further off these numbers. <a href="commercial-quote.html" style={{ color: "#8a6221" }}>Get your exact price</a> in under a minute — no account needed.</p>
+      <p style={{ fontSize: 13, color: "#7a746a", margin: "-4px 0 0" }}>Ranges span a small office up to a large facility — recurring plans discount further off these numbers. <a href="commercial-quote" style={{ color: "#8a6221" }}>Get your exact price</a> in under a minute — no account needed.</p>
       <TierBuildUp navy={navy} gold={gold} groups={groups} />
       <p style={{ fontSize: 15, fontWeight: 600, color: navy, margin: "40px 0 0" }}>Compare all three at a glance</p>
       <div style={{ overflowX: "auto", marginTop: 16 }}>
@@ -227,7 +227,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         <Kicker gold="#8a6221">Booking</Kicker>
         <h1 style={{ fontFamily: "inherit", fontWeight: 300, fontSize: 36, color: navy, margin: 0, maxWidth: 640 }}>Book once, or let us handle it on repeat</h1>
-        <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Pricing scales with your facility's scope — <a href="commercial-quote.html" style={{ color: "#8a6221" }}>see your exact price</a> on the pricing page. Plan discounts are a limited-time offer.</p>
+        <p style={{ fontSize: 14, color: "#7a746a", marginTop: 10 }}>Pricing scales with your facility's scope — <a href="commercial-quote" style={{ color: "#8a6221" }}>see your exact price</a> on the pricing page. Plan discounts are a limited-time offer.</p>
 
         {showCards && (
           <div onClick={() => setBooking("One-Time")} style={{ border: `1px solid ${booking === "One-Time" ? gold : "#d8d3c8"}`, boxShadow: booking === "One-Time" ? `0 0 0 3px ${gold}22` : "none", borderRadius: 6, padding: "28px 30px", background: "#fff", cursor: "pointer", marginTop: 44 }}>
@@ -236,7 +236,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
                 <h3 style={{ fontFamily: "inherit", fontWeight: 500, fontSize: 22, color: navy, margin: 0 }}>One-time clean</h3>
                 <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "#3d4a4d", marginTop: 8, maxWidth: "56ch" }}>A single visit — post-construction cleanup, event turnover or a one-off deep clean. No commitment, scheduled around your hours.</p>
               </div>
-              <a href="commercial-quote.html" style={{ flex: "none", border: `1px solid ${navy}`, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Get one-time pricing</a>
+              <a href="commercial-quote" style={{ flex: "none", border: `1px solid ${navy}`, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Get one-time pricing</a>
             </div>
             <div style={{ display: "flex", gap: 24, marginTop: 20, flexWrap: "wrap" }}>
               {subs.map(([name]) => {
@@ -269,7 +269,7 @@ function Plans({ navy, gold, booking, setBooking, onSelectPlan, pricing, showCar
                   {(() => { const p = perServiceFor(name); return p ? (
                     <p style={{ fontSize: 18, fontWeight: 600, color: "#8a6221", margin: "16px 0 0" }}>From ${Math.round(p).toLocaleString("en-US")}<span style={{ fontSize: 12, fontWeight: 400, color: "#7a746a" }}> per service</span></p>
                   ) : null; })()}
-                  <TierScopeLine gold={gold} groups={COM_TIER_GROUPS} tier={name} href="commercial-tiers.html#tiers" />
+                  <TierScopeLine gold={gold} groups={COM_TIER_GROUPS} tier={name} href="commercial-tiers#tiers" />
                   <PlanList gold={gold} items={features} />
                   <a href={quoteLinkFor("commercial", { tier: name })} style={{ display: "inline-block", marginTop: 22, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3, width: "100%", textAlign: "center", boxSizing: "border-box" }}>Choose {name} — get your price</a>
                 </div>
@@ -326,7 +326,7 @@ function AddOns({ navy, gold }) {
         <p style={{ fontSize: 15.5, lineHeight: 1.6, color: "#3d4a4d", marginTop: 14, maxWidth: "58ch" }}>Each business type gets the add-ons that fit it. Your exact price is worked out from your square footage, floors, restrooms and service areas when you build your estimate.</p>
         <AddonRateList navy={navy} />
         <img src="assets/commercial-addons.jpg" alt="Commercial add-on services: post-construction cleanup, exterior window washing, high/low dusting, restroom deep sanitize, trash and dumpster area detail, carpet extraction, kitchen equipment degreasing, pressure washing entryways and dumpster pads" style={{ width: "100%", display: "block", marginTop: 32, borderRadius: 6 }} />
-        <a href="commercial-quote.html" style={{ display: "inline-block", marginTop: 24, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Build your estimate</a>
+        <a href="commercial-quote" style={{ display: "inline-block", marginTop: 24, background: gold, color: navy, fontWeight: 600, fontSize: 14, padding: "11px 20px", borderRadius: 3 }}>Build your estimate</a>
       </div>
     </section>
   );
@@ -527,7 +527,7 @@ function Calculator({ navy, gold, pricing, preset }) {
         startPerVisit: st.perVisit, startMonthly: booking === "One-time" ? null : st.monthly,
       }));
     } catch (err) { /* storage off: the form opens empty */ }
-    window.location.href = "/contact.html?quote=custom";
+    window.location.href = "/contact?quote=custom";
   };
   // Every field is required except Unit and Notes. Marked in red once they
   // press Book It.
@@ -563,7 +563,7 @@ function Calculator({ navy, gold, pricing, preset }) {
       regularPrice: est ? est.regularPrice : standardPrice,
       taxRate: FL_TAX_RATE,
     }));
-    window.location.href = "book.html";
+    window.location.href = "book";
   };
 
   const money = (n) => {
@@ -757,7 +757,7 @@ function Calculator({ navy, gold, pricing, preset }) {
                   );
                 })()}
                 <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "rgba(255,255,255,0.85)", margin: "0 0 14px" }}>Larger facilities get a custom quote built around your site, schedule and scope. Your final price comes with your quote. Send us your details and our team will get back to you.</p>
-                <a href="/contact.html?quote=custom" onClick={goCustomQuote} style={{ display: "inline-block", background: "#b68235", color: "#fff", padding: "12px 20px", borderRadius: 6, fontWeight: 600, textDecoration: "none" }}>Request a custom quote</a>
+                <a href="/contact?quote=custom" onClick={goCustomQuote} style={{ display: "inline-block", background: "#b68235", color: "#fff", padding: "12px 20px", borderRadius: 6, fontWeight: 600, textDecoration: "none" }}>Request a custom quote</a>
               </div>
             ) : !hasAllInputs ? (
               <div style={{ marginTop: 14 }}>

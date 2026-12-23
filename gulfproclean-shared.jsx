@@ -22,24 +22,24 @@ const RULE = "#d8d3c8";
 // every section page — so adding a section means editing this one list.
 const SECTION_PAGES = {
   residential: [
-    { slug: "residential.html",          nav: "Overview",      title: "Residential cleaning",  blurb: "Who we are, what we clean, and how to reach the rest of it." },
-    { slug: "residential-tiers.html",    nav: "Service Tiers", title: "Choose how deep we go", blurb: "Essential, Preferred and Premium compared line by line." },
-    { slug: "residential-plans.html",    nav: "Plans",         title: "One-time or on repeat", blurb: "A single visit, or standing coverage billed monthly. Monthly plans have no contract." },
-    { slug: "residential-addons.html",   nav: "Add-Ons",       title: "Add-on services",       blurb: "Ovens, windows, baseboards, carpets — added to any visit." },
-    { slug: "residential-quote.html",    nav: "Pricing",       title: "Pricing & plans",  blurb: "General pricing and plans for everyone — create a free account for your exact price." },
-    { slug: "residential-home-os.html",  nav: "Home Care",     title: "Home Operating System", blurb: "What we watch between visits, and how cleaning becomes home care." },
+    { slug: "residential",          nav: "Overview",      title: "Residential cleaning",  blurb: "Who we are, what we clean, and how to reach the rest of it." },
+    { slug: "residential-tiers",    nav: "Service Tiers", title: "Choose how deep we go", blurb: "Essential, Preferred and Premium compared line by line." },
+    { slug: "residential-plans",    nav: "Plans",         title: "One-time or on repeat", blurb: "A single visit, or standing coverage billed monthly. Monthly plans have no contract." },
+    { slug: "residential-addons",   nav: "Add-Ons",       title: "Add-on services",       blurb: "Ovens, windows, baseboards, carpets — added to any visit." },
+    { slug: "residential-quote",    nav: "Pricing",       title: "Pricing & plans",  blurb: "General pricing and plans for everyone — create a free account for your exact price." },
+    { slug: "residential-home-os",  nav: "Home Care",     title: "Home Operating System", blurb: "What we watch between visits, and how cleaning becomes home care." },
   ],
   commercial: [
-    { slug: "commercial.html",        nav: "Overview",      title: "Commercial cleaning",   blurb: "Who we are, what we clean, and how to reach the rest of it." },
-    { slug: "commercial-tiers.html",  nav: "Service Tiers", title: "Choose how deep we go", blurb: "Essential, Preferred and Premium compared line by line." },
-    { slug: "commercial-plans.html",  nav: "Plans",         title: "One-time or on repeat", blurb: "A single service, or a standing schedule billed monthly." },
-    { slug: "commercial-addons.html", nav: "Add-Ons",       title: "Add-on services",       blurb: "Post-construction, pressure washing, carpet extraction and more." },
-    { slug: "commercial-quote.html",  nav: "Pricing",    title: "Pricing & plans", blurb: "General pricing and plans for everyone — create a free account for your exact price." },
+    { slug: "commercial",        nav: "Overview",      title: "Commercial cleaning",   blurb: "Who we are, what we clean, and how to reach the rest of it." },
+    { slug: "commercial-tiers",  nav: "Service Tiers", title: "Choose how deep we go", blurb: "Essential, Preferred and Premium compared line by line." },
+    { slug: "commercial-plans",  nav: "Plans",         title: "One-time or on repeat", blurb: "A single service, or a standing schedule billed monthly." },
+    { slug: "commercial-addons", nav: "Add-Ons",       title: "Add-on services",       blurb: "Post-construction, pressure washing, carpet extraction and more." },
+    { slug: "commercial-quote",  nav: "Pricing",    title: "Pricing & plans", blurb: "General pricing and plans for everyone — create a free account for your exact price." },
   ],
 };
 
 function Nav({ navy = NAVY, gold = GOLD, side = "residential", active = "" }) {
-  const other = side === "residential" ? ["Commercial →", "commercial.html"] : ["Residential →", "residential.html"];
+  const other = side === "residential" ? ["Commercial →", "commercial"] : ["Residential →", "residential"];
   const pages = SECTION_PAGES[side];
   const overview = pages[0];
   // Everything past the side's own overview page (tiers, plans, add-ons,
@@ -56,8 +56,8 @@ function Nav({ navy = NAVY, gold = GOLD, side = "residential", active = "" }) {
     document.addEventListener('click', onDocClick);
     return () => document.removeEventListener('click', onDocClick);
   }, [exploreOpen]);
-  const before = [["Home", "index.html"], [overview.nav, overview.slug]];
-  const after = [["Careers", "careers.html"], ["Vendors", "vendors.html"], ["Contact Us", "contact.html"], ["My Account", "account.html"], other];
+  const before = [["Home", "/"], [overview.nav, overview.slug]];
+  const after = [["Careers", "careers"], ["Vendors", "vendors"], ["Contact Us", "contact"], ["My Account", "account"], other];
   const navLink = ([label, href]) => {
     const isActive = href === active;
     return (
@@ -66,7 +66,7 @@ function Nav({ navy = NAVY, gold = GOLD, side = "residential", active = "" }) {
   };
   return (
     <nav style={{ position: "sticky", top: 0, zIndex: 50, display: "flex", alignItems: "center", gap: 22, padding: "18px clamp(20px,5vw,56px)", color: navy, fontSize: 14, background: CREAM, borderBottom: "1px solid #e3ded2", flexWrap: "wrap", rowGap: 8 }}>
-      <a href="index.html" style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, fontSize: 15, letterSpacing: "0.06em", marginRight: "auto", color: navy }}>
+      <a href="/" style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, fontSize: 15, letterSpacing: "0.06em", marginRight: "auto", color: navy }}>
         <svg width="20" height="20" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
           <circle cx="14" cy="14" r="12.5" stroke={gold} strokeWidth="1.3" />
           <circle cx="14" cy="7.4" r="1.7" stroke={gold} strokeWidth="1.4" />
@@ -97,7 +97,7 @@ function Nav({ navy = NAVY, gold = GOLD, side = "residential", active = "" }) {
   );
 }
 
-function Hero({ navy = NAVY, gold = GOLD, heroPhoto = true, hero, image = "assets/residential-hero.jpg", quoteHref = "residential-quote.html", tiersHref = "residential-tiers.html" }) {
+function Hero({ navy = NAVY, gold = GOLD, heroPhoto = true, hero, image = "assets/residential-hero.jpg", quoteHref = "residential-quote", tiersHref = "residential-tiers" }) {
   const headline = (
     <h1 style={{ fontFamily: "'Libre Franklin', sans-serif", fontWeight: 300, fontSize: "clamp(40px, 6vw, 74px)", lineHeight: 1.08, letterSpacing: "-0.01em", margin: 0, color: heroPhoto ? "#fff" : navy, maxWidth: 780 }}>
       {hero.headline}
@@ -207,7 +207,7 @@ class PageErrorBoundary extends React.Component {
           <p style={{ fontSize: 16, lineHeight: 1.6, margin: "0 0 18px" }}>Something went wrong loading this page. Please refresh to try again.</p>
           <button type="button" onClick={() => { try { window.location.reload(); } catch (e) {} }}
             style={{ background: GOLD, color: NAVY, fontWeight: 700, border: "none", borderRadius: 4, padding: "12px 22px", fontSize: 15, cursor: "pointer", fontFamily: "inherit" }}>Refresh</button>
-          <p style={{ fontSize: 13.5, color: "#5a6466", marginTop: 16 }}>Still not working? <a href="contact.html" style={{ color: "#8a6221" }}>Contact us</a>.</p>
+          <p style={{ fontSize: 13.5, color: "#5a6466", marginTop: 16 }}>Still not working? <a href="contact" style={{ color: "#8a6221" }}>Contact us</a>.</p>
         </div>
       </div>
     );
@@ -301,7 +301,7 @@ function AuthGate({ side, children }) {
         } catch (e) {}
         // They picked the other kind of property: open that calculator.
         if (chosenSide !== quoteSide) {
-          window.location.href = chosenSide === "commercial" ? "commercial-quote.html" : "residential-quote.html";
+          window.location.href = chosenSide === "commercial" ? "commercial-quote" : "residential-quote";
           return;
         }
       }
@@ -402,8 +402,8 @@ function AuthGate({ side, children }) {
 // "Type of property" switch at the top of both calculators. The current
 // side is highlighted; the other opens that side's quote page.
 function QuoteSideSwitch({ current }) {
-  const opts = [["residential", "Residential", "Home, condo or vacation rental", "residential-quote.html"],
-                ["commercial", "Commercial", "Office, store, clinic or restaurant", "commercial-quote.html"]];
+  const opts = [["residential", "Residential", "Home, condo or vacation rental", "residential-quote"],
+                ["commercial", "Commercial", "Office, store, clinic or restaurant", "commercial-quote"]];
   return (
     <div style={{ marginBottom: 18 }}>
       <span style={{ display: "block", fontSize: 12.5, color: "#7a746a", marginBottom: 6 }}>Type of property</span>
@@ -710,7 +710,7 @@ function useScrollToHash() {
 // customer chooses how often on the pricing page.
 function quoteLinkFor(side, { tier, frequency }) {
   const q = new URLSearchParams(frequency ? { tier, frequency } : { tier });
-  return `${side}-quote.html?${q.toString()}`;
+  return `${side}-quote?${q.toString()}`;
 }
 
 function usePlanPreset() {
@@ -743,7 +743,7 @@ function useLegacyAnchorRedirect(side) {
     const target = LEGACY_ANCHORS[id];
     if (!target) return;
     const keepHash = id === 'recurring-plans' ? '#recurring-plans' : '';
-    location.replace(`${side}-${target}.html${keepHash}`);
+    location.replace(`${side}-${target}${keepHash}`);
   }, []);
 }
 
@@ -761,7 +761,7 @@ function gpcOfferRunning() {
 }
 function PromoBanner({ side }) {
   if (!gpcOfferRunning()) return null;
-  const priceHref = side === "commercial" ? "commercial-quote.html" : side === "residential" ? "residential-quote.html" : "residential-quote.html";
+  const priceHref = side === "commercial" ? "commercial-quote" : side === "residential" ? "residential-quote" : "residential-quote";
   return (
     <>
       <style>{PROMO_CSS}</style>
@@ -787,20 +787,20 @@ function SiteFooter({ side = "residential" }) {
   return (
     <footer style={{ padding: "48px clamp(20px,5vw,56px) 40px", maxWidth: 1200, margin: "40px auto 0", fontSize: 13, color: "#7a746a", borderTop: `1px solid ${RULE}` }}>
       <div style={{ display: "flex", gap: 22, flexWrap: "wrap", marginBottom: 14 }}>
-        <a href="index.html" style={{ color: GOLD_DARK }}>Home</a>
-        <a href="residential.html" style={{ color: GOLD_DARK }}>Residential</a>
-        <a href="commercial.html" style={{ color: GOLD_DARK }}>Commercial</a>
-        <a href="careers.html" style={{ color: GOLD_DARK }}>Careers</a>
-        <a href="vendors.html" style={{ color: GOLD_DARK }}>Vendors &amp; Subcontractors</a>
-        <a href="service-areas.html" style={{ color: GOLD_DARK }}>Service Areas</a>
-        <a href="contact.html" style={{ color: GOLD_DARK }}>Contact</a>
-        <a href="account.html" style={{ color: GOLD_DARK }}>My Account</a>
+        <a href="/" style={{ color: GOLD_DARK }}>Home</a>
+        <a href="residential" style={{ color: GOLD_DARK }}>Residential</a>
+        <a href="commercial" style={{ color: GOLD_DARK }}>Commercial</a>
+        <a href="careers" style={{ color: GOLD_DARK }}>Careers</a>
+        <a href="vendors" style={{ color: GOLD_DARK }}>Vendors &amp; Subcontractors</a>
+        <a href="service-areas" style={{ color: GOLD_DARK }}>Service Areas</a>
+        <a href="contact" style={{ color: GOLD_DARK }}>Contact</a>
+        <a href="account" style={{ color: GOLD_DARK }}>My Account</a>
       </div>
       {/* Social and review profiles: one list, kept in social-links.js. The HTML is
           built from constants there and every value is escaped. */}
       {window.GPC_SOCIAL && <div dangerouslySetInnerHTML={{ __html: window.GPC_SOCIAL.sectionHtml() }} />}
       Gulf ProClean — a veteran-owned, family-operated business serving {who} from Pensacola to Panama City Beach, including 30A.
-      <div style={{ marginTop: 10 }}>Gulf ProClean is an equal opportunity employer. <a href="careers-process.html" style={{ color: GOLD_DARK }}>Hiring process &amp; applicant notices →</a></div>
+      <div style={{ marginTop: 10 }}>Gulf ProClean is an equal opportunity employer. <a href="careers-process" style={{ color: GOLD_DARK }}>Hiring process &amp; applicant notices →</a></div>
     </footer>
   );
 }
@@ -866,7 +866,7 @@ function SectionPage({ side, current, children }) {
       <Nav side={side} active={current} />
       <PromoBanner side={side} />
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "22px clamp(20px,5vw,56px) 0", fontSize: 13, color: "#7a746a" }}>
-        <a href="index.html" style={{ color: GOLD_DARK }}>Home</a>
+        <a href="/" style={{ color: GOLD_DARK }}>Home</a>
         <span style={{ margin: "0 8px" }}>/</span>
         <a href={SECTION_PAGES[side][0].slug} style={{ color: GOLD_DARK }}>{side === "commercial" ? "Commercial" : "Residential"}</a>
         <span style={{ margin: "0 8px" }}>/</span>

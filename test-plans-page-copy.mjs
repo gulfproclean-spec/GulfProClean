@@ -98,8 +98,8 @@ const linkFn = /function quoteLinkFor\(side, \{ tier, frequency \}\) \{[\s\S]*?\
 ok(!!linkFn, 'quoteLinkFor not found in gulfproclean-shared.jsx');
 if (linkFn) {
   const quoteLinkFor = new Function(linkFn[0] + '\nreturn quoteLinkFor;')();
-  ok(quoteLinkFor('residential', { tier: 'Preferred' }) === 'residential-quote.html?tier=Preferred', 'a plan card link should carry the checklist alone');
-  ok(quoteLinkFor('commercial', { tier: 'Premium', frequency: '3 visits weekly' }) === 'commercial-quote.html?tier=Premium&frequency=3+visits+weekly', 'a link with a frequency should still carry it');
+  ok(quoteLinkFor('residential', { tier: 'Preferred' }) === 'residential-quote?tier=Preferred', 'a plan card link should carry the checklist alone');
+  ok(quoteLinkFor('commercial', { tier: 'Premium', frequency: '3 visits weekly' }) === 'commercial-quote?tier=Premium&frequency=3+visits+weekly', 'a link with a frequency should still carry it');
 }
 ok(/return tier \? \{ tier, frequency: frequency \|\| "" \} : null;/.test(shared), 'usePlanPreset should accept a link with a checklist and no frequency');
 // The commercial cards' "per service" price is the weekly plan visit: more

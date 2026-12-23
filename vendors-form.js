@@ -1,6 +1,6 @@
 // vendors-form.js — behaviour for vendors-bid.html
 (function () {
-  GPC_CHROME.mount('vendors.html');
+  GPC_CHROME.mount('vendors');
 
   var AREAS = ['Pensacola', 'Gulf Breeze', 'Navarre', 'Fort Walton Beach', 'Destin',
                '30A / Santa Rosa Beach', 'Panama City Beach', 'Panama City', 'Inland / other'];

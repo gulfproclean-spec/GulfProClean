@@ -22,7 +22,7 @@
 <div id="site-nav"></div>
 <main class="wrap narrow" style="padding-top:40px;padding-bottom:40px;">
   <p style="font-size:13px;color:var(--muted);margin:0 0 26px;">
-    <a href="careers.html" style="color:var(--gold-dark)">← All openings</a>
+    <a href="careers" style="color:var(--gold-dark)">← All openings</a>
   </p>
   <div id="job"></div>
 </main>
@@ -33,7 +33,7 @@
 <script src="careers-data.js"></script>
 <script>
 (function () {
-  GPC_CHROME.mount('careers.html');
+  GPC_CHROME.mount('careers');
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -50,7 +50,7 @@
   if (!job) {
     el.innerHTML = '<h1 class="page">That posting isn\'t open</h1>' +
       '<p class="lead">It may have been filled, or the link may be out of date. ' +
-      '<a href="careers.html" style="color:var(--gold-dark)">See what is open now →</a></p>';
+      '<a href="careers" style="color:var(--gold-dark)">See what is open now →</a></p>';
     return;
   }
 
@@ -66,25 +66,25 @@
       (job.drives ? '<span class="pill">Driving required</span>' : '') +
     '</div>' +
     '<p class="lead">' + esc(job.summary) + '</p>' +
-    '<p style="margin-top:28px;"><a class="btn" href="apply.html?role=' + encodeURIComponent(job.slug) + '">Apply for this role</a></p>' +
+    '<p style="margin-top:28px;"><a class="btn" href="apply?role=' + encodeURIComponent(job.slug) + '">Apply for this role</a></p>' +
     list('What you will do', job.responsibilities) +
     list('What we need from you', job.requirements) +
     list('Nice to have', job.preferred) +
     list('Physical demands', job.physical) +
     list('Benefits &amp; bonuses for this role', job.benefits) +
     (job.benefits && job.benefits.length
-      ? '<p class="body" style="margin-top:12px;">Specific amounts, accrual rates and eligibility are covered by HR once you\'re hired — this is the general picture: <a href="careers.html#benefits" style="color:var(--gold-dark)">see the full benefits &amp; bonus overview →</a></p>'
+      ? '<p class="body" style="margin-top:12px;">Specific amounts, accrual rates and eligibility are covered by HR once you\'re hired — this is the general picture: <a href="careers#benefits" style="color:var(--gold-dark)">see the full benefits &amp; bonus overview →</a></p>'
       : '') +
     '<div class="notice" style="margin-top:40px;">' +
       '<strong>Before you apply, so nothing is a surprise:</strong> this role is contingent on a criminal background check and on verifying your authorization to work in the United States. ' +
       'Both happen <em>after</em> we make you a conditional offer, not now — and the background check only runs once you have signed a written authorization. ' +
-      '<a href="careers-process.html" style="color:var(--gold-dark)">See exactly what we check and how we decide →</a>' +
+      '<a href="careers-process" style="color:var(--gold-dark)">See exactly what we check and how we decide →</a>' +
     '</div>' +
     '<p class="legal" style="margin-top:24px;">Gulf ProClean is an equal opportunity employer and does not discriminate on the basis of race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability, genetic information, marital status, veteran status, or any other protected characteristic. Employment is at will. Reasonable accommodation is available on request at any stage of the hiring process. The pay range above reflects what we expect to pay for this role; actual pay depends on experience. Benefits and bonus categories are described in general terms; specific amounts, accrual rates and eligibility are provided by HR once hired, are not a contract or a guarantee of continued employment, and may change at Gulf ProClean\'s discretion.</p>' +
-    '<p style="margin-top:30px;"><a class="btn" href="apply.html?role=' + encodeURIComponent(job.slug) + '">Apply for this role</a> ' +
-      '<a class="btn-ghost" href="careers.html" style="margin-left:10px;">See other openings</a></p>';
+    '<p style="margin-top:30px;"><a class="btn" href="apply?role=' + encodeURIComponent(job.slug) + '">Apply for this role</a> ' +
+      '<a class="btn-ghost" href="careers" style="margin-left:10px;">See other openings</a></p>';
 })();
 </script>
-<script src="/chat-assistant.js?v=8" defer></script>
+<script src="/chat-assistant.js?v=9" defer></script>
 </body>
 </html>
