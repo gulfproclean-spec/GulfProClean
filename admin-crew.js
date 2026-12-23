@@ -62,7 +62,7 @@
       var help = document.createElement('p');
       help.id = 'crew-help';
       help.style.cssText = 'font-size:13px;color:#7a746a;margin:0 0 10px';
-      help.innerHTML = 'Technicians sign in to the <strong>Gulf ProClean Crew</strong> app (or <a href="employee.html" style="color:#8a6221">employee.html</a>) with the email and password you set here. "Set password" also works as a reset — it signs them out everywhere.';
+      help.innerHTML = 'Technicians sign in to the <strong>Gulf ProClean Crew</strong> app (or <a href="employee" style="color:#8a6221">employee.html</a>) with the email and password you set here. "Set password" also works as a reset — it signs them out everywhere.';
       roster.insertAdjacentElement('beforebegin', help);
     }
     var bookings = document.getElementById('crew-bookings');

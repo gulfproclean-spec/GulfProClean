@@ -47,12 +47,14 @@ for (const f of ['index.html', 'contact.html', 'account.html', 'book.html', 'sit
   const s = fs.readFileSync(new URL('./' + f, import.meta.url), 'utf8');
   assert.ok(!s.includes('href="index.html#get-started">Get My Free Quote'), f);
 }
-// Never a blank page: a loading screen until the page draws, an error
-// boundary if drawing fails, and a time limit on the sign-in check.
+// Never a blank page: the page's own content is already in the file as a
+// ready-to-read copy (written by prerender.mjs; test-prerender.mjs checks it)
+// until the page draws, an error boundary if drawing fails, and a time limit
+// on the sign-in check.
 for (const f of fs.readdirSync(new URL('.', import.meta.url)).filter(n => n.endsWith('.html'))) {
   const s = fs.readFileSync(new URL('./' + f, import.meta.url), 'utf8');
   if (!s.includes('const MODULES = [')) continue;
-  assert.ok(s.includes('id="gpc-boot"'), f + ' shows a loading screen');
+  assert.ok(s.includes('<div id="root"><!--gpc-prerender:start hash='), f + ' carries a ready-to-read copy of the page');
   assert.ok(s.includes('<PageErrorBoundary>'), f + ' wraps the page in the error boundary');
   assert.ok(s.includes("fetch(p + '?v="), f + ' cache-busts the JSX modules');
   assert.ok(/pricing-model\.js\?v=/.test(s), f + ' cache-busts pricing-model.js');

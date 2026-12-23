@@ -48,7 +48,7 @@
       <p class="result" id="lsq-result" aria-live="polite"></p>
       <p class="sub" id="lsq-detail"></p>
       <p class="note" id="lsq-note"></p>
-      <a class="btn" id="lsq-request" href="/contact.html?quote=custom">Get an actual quote</a>
+      <a class="btn" id="lsq-request" href="/contact?quote=custom">Get an actual quote</a>
       <p class="sub" style="margin-top:8px">Opens the quote request form with these details filled in.</p>
     </div>
 
@@ -100,7 +100,7 @@
     e.preventDefault();
     if (window.GPC_CUSTOM_QUOTE) GPC_CUSTOM_QUOTE.save({ sqft: sqft, propertyType: el('lsq-type').value, visitsPerWeek: v,
       tier: el('lsq-tier').value, startPerVisit: st.perVisit, startMonthly: st.monthly });
-    window.location.href = '/contact.html?quote=custom';
+    window.location.href = '/contact?quote=custom';
   });
   ['lsq-sqft', 'lsq-type', 'lsq-visits', 'lsq-tier'].forEach(function (id) {
     el(id).addEventListener('input', update); el(id).addEventListener('change', update);

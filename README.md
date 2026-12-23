@@ -13,6 +13,7 @@ business hours.
 - `gulfproclean-shared.jsx` — nav, hero, services, quote, reveal, the data hooks, and the `SectionPage` / `SectionPager` / `SectionIndex` chrome shared by both sides
 - `residential-sections.jsx`, `commercial-sections.jsx` — the sections themselves (service tiers, plans, add-ons, calculator, and the residential Home Operating System)
 - `careers.html`, `careers-job.html`, `apply.html`, `careers-process.html`, `onboarding.html` — hiring (see **Hiring** below)
+- `prerender.mjs`, `test-prerender.mjs` — the ready-to-read copy of each React page and its checks (see **Ready-to-read copies and page addresses** below)
 - `vendors.html`, `vendors-bid.html` — the subcontractor bench (see **Vendors** below)
 - `careers-data.js`, `vendors-data.js` — open roles and trade/licensing data, each the single source for its pages
 - `site-chrome.js`, `site-pages.css` — nav/footer and styling for the plain-HTML pages
@@ -44,6 +45,45 @@ business hours.
 - `functions/api/requests.js`, `functions/api/requests/[id].js` — admin-only view of refund and plan-change requests. The PATCH refuses to mark one settled without the id of the Stripe object that settled it, because this app never moves money itself
 - `functions/_lib/auth.js`, `functions/_lib/email.js`, `functions/_lib/stripe.js`, `functions/_lib/stripe-customer.js`, `functions/_lib/payments.js` — shared helpers
 - `migrations/*.sql` — schema: `site_content`, `customers`, `sessions`, `bookings`, `schedule_settings`, `pricing_tiers`, `refund_requests`, `contact_messages`, `job_applications`, `prehire_authorizations`, `vendor_submissions`, `plan_change_requests`, `applicant_accounts`, `applicant_sessions`, `vendor_accounts`, `vendor_sessions`. **After pulling new migrations, run them against the live database** — paste each new `.sql` file's contents into the Neon console's SQL Editor (console.neon.tech → your project → SQL Editor) and run it once. As of this repo, the latest is `042_phone_leads_service_type.sql`.
+
+## Ready-to-read copies and page addresses
+
+**Why.** `residential.html`, `commercial.html` and the nine section pages draw
+their content in the browser. A reader that runs no scripts (most AI answer
+tools, link-preview bots, some crawlers) used to receive only "Loading the
+page…". Each of those pages now carries its finished markup inside
+`<div id="root">`, between `<!--gpc-prerender:start hash=…-->` and
+`<!--gpc-prerender:end-->`. Visitors see that copy first; React then draws the
+live page over it exactly as before. Nothing about the build changes: the
+copy is committed, and Cloudflare still publishes the folder as it is.
+
+**Keeping it current.** The copy is made from the page's own script, the JSX
+modules it loads, `pricing-model.js`, `social-links.js` and `ds-base.js`.
+After changing any of them:
+
+```bash
+npm install --no-save jsdom@24 react@18.3.1 react-dom@18.3.1 @babel/standalone@7.28.6
+node prerender.mjs          # rewrites the copy in each page
+node prerender.mjs --check  # renders again, and boots each page over its copy
+node test-prerender.mjs     # needs nothing installed
+```
+
+Use `--no-save`: those packages are tools for that script and must stay out
+of `package.json`, which Cloudflare installs on every deploy.
+`test-prerender.mjs` fails while a copy is older than its sources, so a stale
+copy cannot be merged unnoticed. The copy uses the built-in default copy and
+tier prices; if either is changed from `admin.html`, update the defaults in
+the code and run the script again, or readers without scripts keep the old
+text. Do not edit the copy by hand.
+
+**Page addresses.** The live site answers at `/residential`, `/contact` and so
+on; the `.html` form redirects there. Every link, canonical tag, `og:url`,
+business-data URL, `sitemap.xml` and `llms.txt` uses the short form, and the
+home page is `/`. New links should do the same (`href="careers"`, not
+`href="careers.html"`). `serve.js` maps a path with no extension to its
+`.html` file, so local preview matches. Server code under `functions/` still
+names some `.html` addresses (Stripe return URLs, emails); those keep working
+through the redirect.
 
 ## Local preview
 

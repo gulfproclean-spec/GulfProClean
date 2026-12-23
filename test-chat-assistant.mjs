@@ -198,7 +198,7 @@ for (const [q, place] of [['do you clean in Seaside?', 'Seaside'], ['do you serv
 { const t = flat(C.reply('what areas do you serve', { side: null, misses: 0 }).bubbles);
   for (const w of ['30A', 'Seaside', 'Pensacola Beach', 'Perdido Key', 'Okaloosa Island', 'Inlet Beach', 'See every area we serve'])
     if (!t.includes(w)) { fail++; console.log('FAIL area answer missing', w); } }
-if (C.pages.areas?.href !== '/service-areas.html') { fail++; console.log('FAIL areas link'); }
+if (C.pages.areas?.href !== '/service-areas') { fail++; console.log('FAIL areas link'); }
 
 console.log(fail ? `${fail} failure(s)` : `all ${CASES.length} questions routed correctly, plan comparisons match the site`);
 process.exit(fail ? 1 : 0);

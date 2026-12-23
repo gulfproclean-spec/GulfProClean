@@ -45,21 +45,21 @@
 
   // Every link the assistant can show. Answers refer to these by key.
   var PAGES = {
-    contact:     { href: '/contact.html', text: 'Send us a message' },
-    areas:       { href: '/service-areas.html', text: 'See every area we serve' },
-    resQuote:    { href: '/residential-quote.html', text: 'Get my home price' },
-    comQuote:    { href: '/commercial-quote.html', text: 'Get my business price' },
-    resPlans:    { href: '/residential-plans.html', text: 'Home plans' },
-    comPlans:    { href: '/commercial-plans.html', text: 'Business plans' },
-    resTiers:    { href: '/residential-tiers.html', text: 'Compare home tiers' },
-    comTiers:    { href: '/commercial-tiers.html', text: 'Compare business tiers' },
-    resAddons:   { href: '/residential-addons.html', text: 'Home add-ons' },
-    comAddons:   { href: '/commercial-addons.html', text: 'Business add-ons' },
-    residential: { href: '/residential.html', text: 'Home cleaning' },
-    commercial:  { href: '/commercial.html', text: 'Commercial cleaning' },
-    account:     { href: '/account.html', text: 'My Account' },
-    careers:     { href: '/careers.html', text: 'Open jobs' },
-    vendors:     { href: '/vendors.html', text: 'Vendors & subcontractors' }
+    contact:     { href: '/contact', text: 'Send us a message' },
+    areas:       { href: '/service-areas', text: 'See every area we serve' },
+    resQuote:    { href: '/residential-quote', text: 'Get my home price' },
+    comQuote:    { href: '/commercial-quote', text: 'Get my business price' },
+    resPlans:    { href: '/residential-plans', text: 'Home plans' },
+    comPlans:    { href: '/commercial-plans', text: 'Business plans' },
+    resTiers:    { href: '/residential-tiers', text: 'Compare home tiers' },
+    comTiers:    { href: '/commercial-tiers', text: 'Compare business tiers' },
+    resAddons:   { href: '/residential-addons', text: 'Home add-ons' },
+    comAddons:   { href: '/commercial-addons', text: 'Business add-ons' },
+    residential: { href: '/residential', text: 'Home cleaning' },
+    commercial:  { href: '/commercial', text: 'Commercial cleaning' },
+    account:     { href: '/account', text: 'My Account' },
+    careers:     { href: '/careers', text: 'Open jobs' },
+    vendors:     { href: '/vendors', text: 'Vendors & subcontractors' }
   };
   function L(key, text) { return { link: key, text: text }; }
 
@@ -1301,7 +1301,7 @@
     var foot = el('p', 'gpc-chat-foot');
     foot.appendChild(document.createTextNode('Chats are saved to help us improve our answers. '));
     var priv = document.createElement('a');
-    priv.href = '/privacy.html#chat';
+    priv.href = '/privacy#chat';
     priv.textContent = 'Privacy policy';
     foot.appendChild(priv);
 

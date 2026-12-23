@@ -40,13 +40,21 @@ const server = http.createServer((req, res) => {
     res.end(resolved.status === 400 ? 'Bad request' : 'Forbidden');
     return;
   }
-  const { filePath } = resolved;
-  fs.readFile(filePath, (err, data) => {
-    if (err) { res.writeHead(404); res.end('Not found'); return; }
-    const ext = path.extname(filePath);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
-    res.end(data);
-  });
+  // The live site serves every page at its address without ".html"
+  // (/residential, /contact ...) and the site's own links use that form, so
+  // a path with no extension falls back to the matching .html file here too.
+  const candidates = path.extname(resolved.filePath) ? [resolved.filePath] : [resolved.filePath, resolved.filePath + '.html'];
+  const tryNext = (i) => {
+    const filePath = candidates[i];
+    fs.readFile(filePath, (err, data) => {
+      if (err && i + 1 < candidates.length) return tryNext(i + 1);
+      if (err) { res.writeHead(404); res.end('Not found'); return; }
+      const ext = path.extname(filePath);
+      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+      res.end(data);
+    });
+  };
+  tryNext(0);
 });
 
 if (require.main === module) {
